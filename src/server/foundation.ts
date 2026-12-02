@@ -100,9 +100,7 @@ export async function foundation(
 
 export async function foundationSnapshot(ctx: Context) {
   const { db, user, org } = ctx;
-  const catalogue = ctx.grants.some((g) =>
-    ["admin", "catalogue"].includes(g),
-  );
+  const catalogue = ctx.grants.some((g) => ["admin", "catalogue"].includes(g));
   const admin = ctx.grants.includes("admin");
   const rows = async (sql: string, args: unknown[] = []) =>
     (await db.query(sql, args)).rows;
@@ -113,7 +111,9 @@ export async function foundationSnapshot(ctx: Context) {
     brands: await rows(
       "SELECT b.id,b.name,m.name AS manufacturer FROM brands b LEFT JOIN manufacturers m ON m.id=b.manufacturer_id ORDER BY b.name LIMIT 100",
     ),
-    models: await rows("SELECT id,name FROM vehicle_models ORDER BY name LIMIT 250"),
+    models: await rows(
+      "SELECT id,name FROM vehicle_models ORDER BY name LIMIT 250",
+    ),
     variants: await rows(
       "SELECT v.id,v.name,v.source,m.name AS model FROM vehicle_variants v JOIN vehicle_models m ON m.id=v.model_id ORDER BY v.name LIMIT 100",
     ),
