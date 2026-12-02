@@ -33,8 +33,9 @@ export function Digitise({ org }: { org: string }) {
       if (
         file.size > 3_000_000 ||
         !["image/png", "image/jpeg", "image/webp"].includes(file.type)
-      )
+      ) {
         throw Error("Choose a supported image up to 3 MB.");
+      }
       const bitmap = await createImageBitmap(file);
       const pixels = bitmap.width * bitmap.height;
       bitmap.close();
@@ -61,9 +62,8 @@ export function Digitise({ org }: { org: string }) {
   return (
     <div className="task">
       <p>
-        Extract text locally from an authorized image or PDF page screenshot,
-        or paste text copied from an authorized PDF. Review the source and
-        transcribe each row into the draft form. OCR never publishes parts.
+        Extract text from an authorized image, or paste text from a PDF.
+        Review the source before entering a draft row. OCR never publishes parts.
       </p>
       <label>
         Source image
