@@ -109,8 +109,9 @@ export function Task({
     </form>
   );
 }
-export function Login() {
-  const [register, setRegister] = useState(false),
+type LoginProps = { initialRegister?: boolean };
+export function Login({ initialRegister = false }: LoginProps) {
+  const [register, setRegister] = useState(initialRegister),
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false);
   const router = useRouter();
@@ -120,12 +121,14 @@ export function Login() {
       onSubmit={async (e) => {
         e.preventDefault();
         setBusy(true);
+        setMessage("");
         const data = Object.fromEntries(new FormData(e.currentTarget));
         try {
           await send(
             "/api/auth/" + (register ? "sign-up" : "sign-in") + "/email",
             data,
           );
+          window.dispatchEvent(new Event("partsai-session-changed"));
           router.refresh();
         } catch (err) {
           setMessage(
@@ -136,6 +139,9 @@ export function Login() {
         }
       }}
     >
+      <h2 className="auth-form-title">
+        {register ? "Create your account" : "Sign in"}
+      </h2>
       {register && (
         <label>
           Name
@@ -171,29 +177,44 @@ export function Login() {
           {register ? "Use an existing account" : "Register a new account"}
         </button>
       </div>
-      <output>{message}</output>
+      <output aria-live="polite">{message}</output>
     </form>
   );
 }
-export function Logout() {
+export function Logout({
+  className = "text-link",
+  redirectToWorkspace = false,
+}: {
+  className?: string;
+  redirectToWorkspace?: boolean;
+} = {}) {
   const router = useRouter();
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
   return (
     <>
       <button
-        className="text-link"
+        type="button"
+        className={className}
+        disabled={busy}
         onClick={async () => {
+          setBusy(true);
+          setError("");
           try {
             await send("/api/auth/sign-out", {});
+            window.dispatchEvent(new Event("partsai-session-changed"));
+            if (redirectToWorkspace) router.replace("/workspace/?mode=signin");
             router.refresh();
           } catch {
             setError("Sign-out failed. Try again.");
+          } finally {
+            setBusy(false);
           }
         }}
       >
         Sign out
       </button>
-      <output>{error}</output>
+      {error && <output role="alert">{error}</output>}
     </>
   );
 }

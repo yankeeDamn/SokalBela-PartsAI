@@ -1,4 +1,5 @@
 import { Media } from "@/components/pilot/Media";
+import { Capture } from "@/components/pilot/Capture";
 import Link from "next/link";
 import { currentUser } from "@/server/auth";
 import { pool } from "@/server/db";
@@ -106,6 +107,9 @@ export default async function Workspace({
           <p>
             {data.kind} · {data.role}
           </p>
+          <Panel title="Mobile part capture and identification">
+            <Capture org={org} />
+          </Panel>
           <Panel title="Technical identification">
             {task("identify", "Request identification", [
               f("markings", "Part markings, dimensions or assembly reference"),

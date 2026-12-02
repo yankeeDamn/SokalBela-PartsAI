@@ -1,4 +1,9 @@
+"use client";
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+import { Logout } from "./pilot/Forms";
 
 export function Brand() {
   return (
@@ -12,28 +17,87 @@ export function Brand() {
     </Link>
   );
 }
+
 export function Header() {
+  const pilotOnly = process.env.NEXT_PUBLIC_PILOT_ONLY === "1";
+  const pathname = usePathname();
+  const [user, setUser] = useState<{ name: string } | null>(null);
+
+  useEffect(() => {
+    if (pilotOnly) return;
+    let request: AbortController | undefined;
+    const refresh = async () => {
+      request?.abort();
+      const active = new AbortController();
+      request = active;
+      try {
+        const response = await fetch("/api/navigation-session", {
+          cache: "no-store",
+          signal: active.signal,
+        });
+        const data = response.ok ? await response.json() : null;
+        if (!active.signal.aborted) setUser(data?.user ?? null);
+      } catch {
+        if (!active.signal.aborted) setUser(null);
+      }
+    };
+    void refresh();
+    window.addEventListener("partsai-session-changed", refresh);
+    window.addEventListener("focus", refresh);
+    window.addEventListener("pageshow", refresh);
+    return () => {
+      request?.abort();
+      window.removeEventListener("partsai-session-changed", refresh);
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("pageshow", refresh);
+    };
+  }, [pathname, pilotOnly]);
+
   return (
     <header className="masthead">
-      <div className="nav-wrap">
+      <div className="nav-wrap account-header">
         <Brand />
-        <nav aria-label="Main navigation">
+        <nav aria-label="Main navigation" className="main-nav">
           <Link href="/#search">Catalogue</Link>
           <Link href="/#workflow">How it works</Link>
-          {process.env.NEXT_PUBLIC_PILOT_ONLY !== "1" && (
-            <>
-              <Link href="/discover/">Published parts</Link>
-              <Link href="/workspace/">Workspace</Link>
-            </>
-          )}
+          {!pilotOnly && <Link href="/discover/">Published parts</Link>}
+          <Link href="/pilot/supplier/">Join as a Supplier</Link>
         </nav>
-        <Link className="supplier-link" href="/pilot/supplier/">
-          Join as a Supplier <span aria-hidden="true">↗</span>
-        </Link>
+        {!pilotOnly && (
+          <nav aria-label="Account navigation" className="account-nav">
+            {user ? (
+              <>
+                <Link className="button primary" href="/workspace/">
+                  Dashboard
+                </Link>
+                <Link className="button secondary" href="/workspace/#profile">
+                  Profile
+                </Link>
+                <Logout className="button secondary" redirectToWorkspace />
+              </>
+            ) : (
+              <>
+                <Link
+                  className="button secondary"
+                  href="/workspace/?mode=signin"
+                >
+                  Sign In
+                </Link>
+                <Link
+                  className="button primary"
+                  href="/workspace/?mode=register"
+                >
+                  Register
+                </Link>
+              </>
+            )}
+          </nav>
+        )}
       </div>
     </header>
   );
 }
+
 export function Footer() {
   return (
     <footer>
