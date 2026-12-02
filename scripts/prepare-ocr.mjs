@@ -4,7 +4,10 @@ import sharp from "sharp";
 
 const output = "public/ocr";
 await mkdir(output, { recursive: true });
-await cp("node_modules/tesseract.js/dist/worker.min.js", join(output, "worker.min.js"));
+await cp(
+  "node_modules/tesseract.js/dist/worker.min.js",
+  join(output, "worker.min.js"),
+);
 const core = "node_modules/tesseract.js-core";
 for (const file of await readdir(core)) {
   if (/\.wasm(?:\.js)?$/.test(file)) {
@@ -13,9 +16,10 @@ for (const file of await readdir(core)) {
 }
 const language = "node_modules/@tesseract.js-data/eng";
 const files = await readdir(language, { recursive: true });
-const model = files.find(
-  (file) => file.endsWith("eng.traineddata.gz") && file.includes("best_int"),
-) ?? files.find((file) => file.endsWith("eng.traineddata.gz"));
+const model =
+  files.find(
+    (file) => file.endsWith("eng.traineddata.gz") && file.includes("best_int"),
+  ) ?? files.find((file) => file.endsWith("eng.traineddata.gz"));
 if (!model) throw new Error("Local English OCR model is unavailable");
 await cp(join(language, model), join(output, "eng.traineddata.gz"));
 for (const size of [192, 512]) {
