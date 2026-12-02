@@ -6,20 +6,24 @@ export const dynamic = "force-dynamic";
 export default async function Workspace({
   searchParams,
 }: {
-  searchParams: Promise<{ org?: string }>;
+  searchParams: Promise<{ org?: string; mode?: string }>;
 }) {
-  const u = await currentUser();
+  const [u, p] = await Promise.all([currentUser(), searchParams]);
+  const register = p.mode === "register";
   if (!u)
     return (
       <main id="main" className="content document">
-        <h1>Access your workspace</h1>
-        <Login />
+        <h1>{register ? "Create your account" : "Sign in to your workspace"}</h1>
+        <p>For workshops, suppliers and fleet owners.</p>
+        <Login
+          key={register ? "register" : "signin"}
+          initialRegister={register}
+        />
       </main>
     );
-  const [orgs, inv, p] = await Promise.all([
+  const [orgs, inv] = await Promise.all([
     memberships(u.id),
     invitations(u.id),
-    searchParams,
   ]);
   const selected = orgs.find((o) => o.id === p.org) ?? orgs[0];
   const options = (values: string[]) =>
@@ -41,7 +45,11 @@ export default async function Workspace({
       >
         Open catalogue and sourcing
       </Link>
-      <p>Membership ID: {u.id}</p>
+      <section id="profile" className="workspace-panel">
+        <h2>Profile</h2>
+        <p>Name: {u.name}</p>
+        <p>Membership ID: {u.id}</p>
+      </section>
       <nav className="actions">
         {orgs.map((o) => (
           <Link className="button secondary" key={o.id} href={"?org=" + o.id}>
