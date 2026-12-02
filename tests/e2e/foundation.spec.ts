@@ -3,7 +3,7 @@ import { account, post, success } from "../support/pilot";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 
-test("foundation controls enforce admin grants and independent claim review", async ({
+test("foundation grants and independent claim review", async ({
   playwright,
 }, info) => {
   test.skip(info.project.name !== "desktop");
@@ -113,9 +113,8 @@ test("foundation controls enforce admin grants and independent claim review", as
       ).status(),
     ).toBe(403);
     await act(reviewer.c, r, "approve-claim", { id: claim.id });
-    expect(
-      (await supplier.c.get("/api/v1/parts/" + part.id)).status(),
-    ).toBe(404);
+    const unpublished = await supplier.c.get("/api/v1/parts/" + part.id);
+    expect(unpublished.status()).toBe(404);
     expect(
       (
         await post(
