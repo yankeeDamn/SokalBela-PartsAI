@@ -42,6 +42,12 @@ export default async function Workspace({
       >
         Open catalogue and sourcing
       </Link>
+      <Link
+        className="text-link"
+        href={"/foundation/" + (selected ? "?org=" + selected.id : "")}
+      >
+        Automotive data centre
+      </Link>
       <section id="profile" className="workspace-panel">
         <h2>Profile</h2>
         <p>Name: {u.name}</p>
