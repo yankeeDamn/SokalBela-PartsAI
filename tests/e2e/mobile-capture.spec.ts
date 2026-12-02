@@ -1,0 +1,56 @@
+import { test, expect } from "@playwright/test";
+import { account, success } from "../support/pilot";
+
+test("manual capture confirmation uses the existing tenant request workflow", async ({
+  playwright,
+  browser,
+}, info) => {
+  test.skip(info.project.name !== "desktop");
+  const owner = await account(playwright, "Mobile capture fixture");
+  const org = await success(owner.c, "/api/v1/organizations", {
+    name: "Mobile capture workshop",
+    kind: "workshop",
+    region: "Test",
+  });
+  const context = await browser.newContext({
+    storageState: await owner.c.storageState(),
+    viewport: { width: 390, height: 844 },
+  });
+  try {
+    const page = await context.newPage();
+    await page.goto("http://127.0.0.1:4173/operations/?org=" + org.id);
+    await page.getByText("Mobile part capture and identification").click();
+    const panel = page.locator("details").filter({
+      hasText: "Mobile part capture and identification",
+    });
+    await expect(panel.getByRole("button", { name: "Read markings (OCR)" })).toBeDisabled();
+    await expect(panel.getByRole("button", { name: "Read barcode" })).toBeDisabled();
+    await panel.getByLabel("Confirm part markings").fill("FIXTURE AB12345");
+    await panel.getByRole("button", { name: "Submit identification request" }).click();
+    await expect(panel.getByText("Identification request saved", { exact: false })).toBeVisible();
+    const result = await owner.c.get("/api/v1/workspace", {
+      headers: { "x-organization": org.id },
+    });
+    expect(result.ok()).toBeTruthy();
+    expect((await result.json()).identifications).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ markings: "FIXTURE AB12345" }),
+      ]),
+    );
+    const manifest = await owner.c.get("/manifest.webmanifest");
+    expect(manifest.ok()).toBeTruthy();
+    expect((await manifest.json()).display).toBe("standalone");
+    for (const asset of [
+      "/ocr/worker.min.js",
+      "/ocr/eng.traineddata.gz",
+      "/ocr/icon-192.png",
+      "/ocr/icon-512.png",
+      "/sw.js",
+    ]) {
+      expect((await owner.c.get(asset)).ok(), asset).toBeTruthy();
+    }
+  } finally {
+    await context.close();
+    await owner.c.dispose();
+  }
+});
