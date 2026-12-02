@@ -8,7 +8,8 @@ type Detector = {
   detect: (image: ImageBitmap) => Promise<{ rawValue: string }[]>;
 };
 type DetectorConstructor = new () => Detector;
-type OCRWorker = Awaited<ReturnType<typeof import("tesseract.js").createWorker>>;
+type CreateWorker = typeof import("tesseract.js").createWorker;
+type OCRWorker = Awaited<ReturnType<CreateWorker>>;
 
 export function Capture({ org }: { org: string }) {
   const router = useRouter();
