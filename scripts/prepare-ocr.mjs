@@ -8,6 +8,10 @@ await cp(
   "node_modules/tesseract.js/dist/worker.min.js",
   join(output, "worker.min.js"),
 );
+for (const name of ["pdf.min.mjs", "pdf.worker.min.mjs"]) {
+  await cp(join("node_modules/pdfjs-dist/build", name), join(output, name));
+}
+await cp("node_modules/pdfjs-dist/LICENSE", join(output, "PDFJS-LICENSE.txt"));
 const core = "node_modules/tesseract.js-core";
 for (const file of await readdir(core)) {
   if (/\.wasm(?:\.js)?$/.test(file)) {

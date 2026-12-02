@@ -4,8 +4,11 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { send } from "./Forms";
 
-type CreateWorker = typeof import("tesseract.js").createWorker;
-type OCRWorker = Awaited<ReturnType<CreateWorker>>;
+import {
+  isPdf,
+  readSourcePage,
+  textLimit,
+} from "@/modules/digitisation/read-source";
 
 const fields = [
   "manufacturer",
@@ -19,64 +22,109 @@ const fields = [
 
 export function Digitise({ org }: { org: string }) {
   const [text, setText] = useState("");
+  const [pickerKey, setPickerKey] = useState(0);
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const router = useRouter();
 
-  async function readImage() {
+  const [page, setPage] = useState("1");
+  const [pages, setPages] = useState<number>();
+  const [pageRead, setPageRead] = useState(false);
+  const pdf = file && isPdf(file);
+
+  function selectSource(next: File | null) {
+    setFile(next);
+    if (!next) setPickerKey((n) => n + 1);
+    setPage("1");
+    setPages(undefined);
+    setPageRead(false);
+    setText("");
+    setMessage("");
+  }
+
+  async function extract() {
     if (!file || busy) return;
     setBusy(true);
+    setPageRead(false);
     setMessage("");
-    let worker: OCRWorker | undefined;
+    setText("");
     try {
-      if (
-        file.size > 3_000_000 ||
-        !["image/png", "image/jpeg", "image/webp"].includes(file.type)
-      ) {
-        throw Error("Choose a supported image up to 3 MB.");
-      }
-      const bitmap = await createImageBitmap(file);
-      const pixels = bitmap.width * bitmap.height;
-      bitmap.close();
-      if (pixels > 16_000_000) throw Error("Image exceeds 16 megapixels.");
-      const { createWorker } = await import("tesseract.js");
-      worker = await createWorker("eng", 1, {
-        workerPath: "/ocr/worker.min.js",
-        corePath: "/ocr",
-        langPath: "/ocr",
-        workerBlobURL: false,
-        cacheMethod: "none",
-      });
-      const result = await worker.recognize(file);
-      setText(result.data.text.slice(0, 12000));
-      setMessage("Review the extraction. Nothing has been submitted.");
+      const result = await readSourcePage(file, Number(page));
+      if (!result.text.trim())
+        throw Error(
+          "No readable markings found. Enter the information manually.",
+        );
+      setPages(result.pages);
+      setText(result.text.trim().slice(0, textLimit));
+      setPageRead(true);
+      const details =
+        result.confidence === null
+          ? "PDF text extracted."
+          : `OCR confidence ${Math.round(result.confidence)}%.`;
+      setMessage(
+        details +
+          (result.text.length > textLimit
+            ? " Showing the first 12,000 characters."
+            : "") +
+          " Review the markings before queuing a draft.",
+      );
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "OCR failed.");
+      setMessage(
+        error instanceof Error ? error.message : "Unable to read this source.",
+      );
     } finally {
-      await worker?.terminate().catch(() => undefined);
       setBusy(false);
     }
   }
-
   return (
     <div className="task">
-      <p>Extract text from an authorized image or paste PDF text.</p>
-      <p>Review every draft. OCR never publishes parts.</p>
+      <p>Choose an authorized source. The file is read on this device.</p>
+
       <label>
-        Source image
+        Source image or PDF
         <input
           type="file"
-          accept="image/png,image/jpeg,image/webp"
+          accept="image/png,image/jpeg,image/webp,application/pdf,.pdf"
           disabled={busy}
-          onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+          key={pickerKey}
+          onChange={(e) => selectSource(e.target.files?.[0] ?? null)}
         />
       </label>
+      {file && (
+        <button
+          type="button"
+          className="text-link"
+          disabled={busy}
+          onClick={() => selectSource(null)}
+        >
+          Clear source and enter manually
+        </button>
+      )}
+      {pdf && (
+        <label>
+          PDF page {pages ? `(1–${pages})` : ""}
+          <input
+            type="number"
+            min={1}
+            max={pages}
+            step={1}
+            disabled={busy}
+            value={page}
+            onChange={(e) => {
+              setPage(e.target.value);
+              setPageRead(false);
+              setText("");
+              setMessage("");
+            }}
+          />
+        </label>
+      )}
       <button
         type="button"
         className="button secondary"
         disabled={!file || busy}
-        onClick={() => void readImage()}
+        onClick={() => void extract()}
       >
         Extract text locally
       </button>
@@ -90,6 +138,7 @@ export function Digitise({ org }: { org: string }) {
         />
       </label>
       <form
+        key={[file?.name, file?.lastModified, page].join("|")}
         className="task"
         onSubmit={async (e) => {
           e.preventDefault();
@@ -101,6 +150,9 @@ export function Digitise({ org }: { org: string }) {
             const row = Object.fromEntries(
               fields.map((key) => [key, String(values.get(key) ?? "").trim()]),
             );
+            if (pdf && !pageRead)
+              throw Error("Read and confirm the selected PDF page first.");
+            if (pdf) row.page = page;
             await send("/api/v1/catalogue/import", { rows: [row] }, org);
             setMessage("Queued draft row. Process and review in operations.");
             form.reset();
@@ -116,10 +168,24 @@ export function Digitise({ org }: { org: string }) {
         {fields.map((key) => (
           <label key={key}>
             {key.replaceAll("_", " ")}
-            <input required name={key} maxLength={1200} />
+            <input
+              required
+              name={key}
+              defaultValue={
+                key === "document_reference" ? file?.name : undefined
+              }
+              maxLength={1200}
+            />
           </label>
         ))}
-        <button className="button primary" disabled={busy}>
+        <label>
+          <input type="checkbox" required /> I checked the markings, source and
+          permission for this draft.
+        </label>
+        <button
+          className="button primary"
+          disabled={busy || Boolean(pdf && !pageRead)}
+        >
           Queue reviewed draft row
         </button>
       </form>

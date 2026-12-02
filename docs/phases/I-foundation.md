@@ -12,10 +12,7 @@ and existing part publication. No catalogue seed records are introduced.
 ## I.2 — Catalogue Digitisation Studio
 
 Reuse governed CSV/XLSX imports, draft processing and duplicate checks.
-Add browser-only English OCR from authorized source images and PDF page
-screenshots, editable extracted text and a manually confirmed draft row
-submitted to the existing import queue. Full PDF file parsing, multipage
-batch extraction and automated mapping remain unimplemented.
+Read authorized images and individual pages of multipage PDFs on the contributor’s device. Text PDFs use PDF.js. Scanned pages use local English Tesseract OCR and show confidence. Contributors can correct markings, confirm permission and queue a draft row with the document and page reference. Whole-document batch extraction and automatic field mapping remain open.
 
 ## I.3 — Technical Image Library
 
@@ -42,8 +39,8 @@ explicit dataset rights. Evaluate on held-out part families using exact
 marking accuracy, recall@5, false match rate and abstention rate. Never
 present an inferred fitment or alternative as verified.
 
-Future candidates: PDF.js for local text extraction and page rendering;
-OpenCV for local image preprocessing; a reviewed permissively licensed
+PDF.js now provides local page extraction and rendering. Future candidates include
+OpenCV for local image preprocessing and a reviewed permissively licensed
 embedding model via ONNX Runtime for similarity retrieval. Check code and
 model-weight licenses independently before adoption. Evaluate CPU/memory
 on the actual free hosting tier; no new provider or model downloads,
