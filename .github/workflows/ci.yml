@@ -43,4 +43,8 @@ jobs:
         env:
           CHROMIUM_PATH: /usr/bin/google-chrome
         run: npm run test:e2e
+      - name: Rehearse restore and measure published search on disposable data
+        env:
+          POSTGRES_TEST_CONTAINER: ${{ job.services.postgres.id }}
+        run: node scripts/release-drill.mjs
       - run: npm run build:public
