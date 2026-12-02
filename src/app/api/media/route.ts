@@ -1,0 +1,110 @@
+import sharp from "sharp";
+import { z } from "zod";
+import { requireUser } from "@/server/auth";
+import { asMember, audit, memberRole, Problem } from "@/server/db";
+import { failure, json, throttle } from "@/server/http";
+export async function POST(req: Request) {
+  try {
+    const u = await requireUser();
+    if (
+      req.headers.get("origin") !==
+      new URL(process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000").origin
+    )
+      throw new Problem(403, "Origin mismatch");
+    await throttle("media:" + u.id, 15);
+    const org = z.uuid().parse(req.headers.get("x-organization"));
+    const part = z.uuid().parse(req.headers.get("x-part"));
+    const view = z
+      .enum(["front", "rear", "side", "dimensions", "exploded", "illustration"])
+      .parse(req.headers.get("x-view"));
+    const attribution = z
+      .string()
+      .trim()
+      .min(1)
+      .max(300)
+      .parse(decodeURIComponent(req.headers.get("x-source") ?? ""));
+    const licence = z
+      .string()
+      .trim()
+      .min(1)
+      .max(300)
+      .parse(decodeURIComponent(req.headers.get("x-rights") ?? ""));
+    return json(
+      await asMember(u.id, org, async (ctx) => {
+        memberRole(ctx, [
+          "owner",
+          "inventory",
+          "annotator",
+          "manufacturer_rep",
+          "org_admin",
+        ]);
+        const p = await ctx.db.query(
+          "SELECT id FROM parts WHERE id=$1 AND owner_org=$2 AND state IN ('draft','needs_correction') FOR UPDATE",
+          [part, org],
+        );
+        if (!p.rowCount) throw new Problem(404, "Editable draft unavailable");
+        const quota = await ctx.db.query(
+          "SELECT count(*) FROM part_media WHERE part_id=$1",
+          [part],
+        );
+        if (Number(quota.rows[0].count) >= 12)
+          throw new Problem(409, "Twelve images per part allowed");
+        const reader = req.body?.getReader();
+        if (!reader) throw new Problem(400, "Missing image");
+        const chunks: Uint8Array[] = [];
+        let size = 0;
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          size += value.byteLength;
+          if (size > 3_000_000) {
+            await reader.cancel();
+            throw new Problem(413, "Image exceeds 3 MB");
+          }
+          chunks.push(value);
+        }
+        const input = Buffer.concat(chunks);
+        const source = sharp(input, { limitInputPixels: 16000000 });
+        const meta = await source
+          .metadata()
+          .catch(() => ({ format: "invalid" }));
+        if (!["jpeg", "png", "webp"].includes(meta.format ?? ""))
+          throw new Problem(415, "Upload JPEG, PNG or WebP");
+        const img = await source
+          .rotate()
+          .resize({
+            width: 1800,
+            height: 1800,
+            fit: "inside",
+            withoutEnlargement: true,
+          })
+          .webp({ quality: 86 })
+          .toBuffer();
+        const thumb = await sharp(img)
+          .resize(300, 240, { fit: "inside" })
+          .webp()
+          .toBuffer();
+        const r = await ctx.db.query(
+          "INSERT INTO part_media(part_id,owner_org,contributor,view_type,attribution,licence,illustrative,dataset_rights,image,thumbnail) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id",
+          [
+            part,
+            org,
+            u.id,
+            view,
+            attribution,
+            licence,
+            view === "illustration",
+            req.headers.get("x-dataset-rights") === "yes",
+            img,
+            thumb,
+          ],
+        );
+        await audit(ctx, "add-media", r.rows[0].id);
+        return r.rows[0];
+      }),
+      201,
+    );
+  } catch (e) {
+    return failure(e);
+  }
+}

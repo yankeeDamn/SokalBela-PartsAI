@@ -29,6 +29,12 @@ export default async function Workspace({
       <p className="kicker">Member workspace</p>
       <h1>{u.name}’s workspace</h1>
       <Logout />
+      <Link
+        className="text-link"
+        href={"/operations/" + (selected ? "?org=" + selected.id : "")}
+      >
+        Open catalogue and sourcing
+      </Link>
       <p>Membership ID: {u.id}</p>
       <nav className="actions">
         {orgs.map((o) => (
