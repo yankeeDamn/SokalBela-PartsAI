@@ -1,0 +1,145 @@
+import { test, expect } from "@playwright/test";
+import { account, post, success } from "../support/pilot";
+import { randomUUID } from "node:crypto";
+import pg from "pg";
+
+test("foundation controls enforce admin grants and independent claim review", async ({
+  playwright,
+}, info) => {
+  test.skip(info.project.name !== "desktop");
+  test.setTimeout(120000);
+  const url = new URL(process.env.MIGRATION_DATABASE_URL!);
+  if (
+    !["localhost", "127.0.0.1"].includes(url.hostname) ||
+    url.pathname !== "/partsai_test"
+  )
+    throw Error("Disposable local test database required");
+  const db = new pg.Client({ connectionString: url.href });
+  const nonce = randomUUID().slice(0, 8);
+  const admin = await account(playwright, "Foundation admin");
+  const reviewer = await account(playwright, "Foundation reviewer");
+  const supplier = await account(playwright, "Foundation supplier");
+  const contexts = [admin, reviewer, supplier];
+  await db.connect();
+  try {
+    const organizations = await Promise.all(
+      contexts.map((actor, i) =>
+        success(actor.c, "/api/v1/organizations", {
+          name: "Fixture " + nonce + "-" + i,
+          kind: i === 2 ? "supplier" : "workshop",
+          region: "Fixture",
+        }),
+      ),
+    );
+    const [a, r, s] = organizations.map((o) => o.id);
+    await db.query(
+      "INSERT INTO platform_roles(user_id,role) VALUES($1,'admin'),($2,'verifier')",
+      [admin.id, reviewer.id],
+    );
+    const act = (
+      c: typeof admin.c,
+      org: string,
+      op: string,
+      fields: unknown,
+    ) => success(c, "/api/v1/workspace/" + op, fields, org);
+    const make = await act(admin.c, a, "manufacturer", {
+      name: "Synthetic " + nonce,
+    });
+    const model = await act(admin.c, a, "vehicle", {
+      name: "Synthetic model",
+      manufacturer: make.id,
+    });
+    const category = await act(admin.c, a, "category", {
+      name: "Synthetic " + nonce,
+    });
+    expect(
+      (
+        await post(
+          supplier.c,
+          "/api/v1/workspace/brand",
+          { name: "Denied", manufacturer: make.id },
+          s,
+        )
+      ).status(),
+    ).toBe(403);
+    await act(admin.c, a, "brand", {
+      name: "Synthetic " + nonce,
+      manufacturer: make.id,
+    });
+    await act(admin.c, a, "variant", {
+      model: model.id,
+      name: "Synthetic variant",
+      source: "Disposable fixture",
+    });
+    await act(admin.c, a, "attribute", {
+      category: category.id,
+      name: "Diameter",
+      unit: "mm",
+    });
+    const part = await act(supplier.c, s, "draft", {
+      manufacturer: make.id,
+      category: category.id,
+      name: "Synthetic bearing",
+      number: "FIX-" + nonce,
+      source: "Disposable fixture",
+      permission: "Test only",
+    });
+    const claim = await act(supplier.c, s, "add-claim", {
+      part: part.id,
+      kind: "compatibility",
+      label: "Model",
+      value: "Synthetic model",
+      vehicle: model.id,
+      source: "Disposable fixture",
+      public_source: "Test only",
+    });
+    await act(supplier.c, s, "review", {
+      id: part.id,
+      step: "submitted",
+    });
+    await act(admin.c, a, "review", {
+      id: part.id,
+      step: "under_review",
+      reviewer: reviewer.id,
+    });
+    expect(
+      (
+        await post(
+          admin.c,
+          "/api/v1/workspace/approve-claim",
+          { id: claim.id },
+          a,
+        )
+      ).status(),
+    ).toBe(403);
+    await act(reviewer.c, r, "approve-claim", { id: claim.id });
+    expect(
+      (await supplier.c.get("/api/v1/parts/" + part.id)).status(),
+    ).toBe(404);
+    expect(
+      (
+        await post(
+          supplier.c,
+          "/api/v1/workspace/account-status",
+          { id: admin.id, status: "suspend", reason: "Denied" },
+          s,
+        )
+      ).status(),
+    ).toBe(403);
+    await act(admin.c, a, "account-status", {
+      id: supplier.id,
+      status: "suspend",
+      reason: "Disposable test",
+    });
+    const denied = await supplier.c.get("/api/v1/organizations");
+    expect(denied.status()).toBe(401);
+    await act(admin.c, a, "account-status", {
+      id: supplier.id,
+      status: "restore",
+      reason: "Disposable test",
+    });
+  } finally {
+    await db.end();
+    await Promise.all(contexts.map((actor) => actor.c.dispose()));
+  }
+});
