@@ -834,3 +834,129 @@ figcaption {
     padding-block: 8px;
   }
 }
+
+/* Authenticated workspace only; public catalogue styling stays unchanged. */
+.dashboard-shell {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+  gap: 24px;
+  padding-block: 32px 56px;
+  min-height: 75vh;
+}
+.dashboard-side {
+  align-self: start;
+  position: sticky;
+  top: 16px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.dashboard-side nav {
+  display: grid;
+  gap: 6px;
+}
+.dashboard-side a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.dashboard-side a:hover,
+.dashboard-side a[aria-current="page"] {
+  background: var(--panel);
+  color: var(--link);
+}
+.dashboard-main {
+  min-width: 0;
+}
+.dashboard-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.dashboard-heading h1 {
+  font-size: clamp(1.8rem, 4vw, 3rem);
+  overflow-wrap: anywhere;
+}
+.role-chip {
+  font-size: 0.78rem;
+  font-weight: 700;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--link);
+  border-radius: 99px;
+  padding: 5px 12px;
+}
+.dashboard-metrics,
+.dashboard-modules {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-block: 20px;
+}
+.dashboard-metrics article,
+.dashboard-modules a {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 18px;
+  background: var(--surface);
+}
+.dashboard-metrics p,
+.dashboard-modules span {
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+.dashboard-metrics strong {
+  display: block;
+  font-size: 2rem;
+  font-variant-numeric: tabular-nums;
+  margin-top: 8px;
+}
+.dashboard-modules a {
+  display: grid;
+  gap: 8px;
+}
+.dashboard-modules a:hover {
+  border-color: var(--link);
+}
+.dashboard-modules a span:last-child {
+  color: var(--link);
+  font-weight: 650;
+}
+.dashboard-main h2 {
+  font-size: 1.35rem;
+  margin-block: 12px;
+}
+.dashboard-main .workspace-panel {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 760px) {
+  .dashboard-shell {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    padding-block: 20px 36px;
+  }
+  .dashboard-side {
+    position: static;
+    padding: 12px;
+  }
+  .dashboard-side nav {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .dashboard-metrics article,
+  .dashboard-modules a {
+    padding: 12px;
+  }
+}
+@media (max-width: 420px) {
+  .dashboard-modules {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
