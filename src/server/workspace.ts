@@ -1,0 +1,96 @@
+import { platform, audit, asMember, Problem, type Context } from "./db";
+import { draft, draftSchema, review, short, uuid, note } from "./catalogue";
+import { imports } from "./imports";
+export async function act(
+  ctx: Context,
+  op: string,
+  f: Record<string, unknown>,
+) {
+  const { db, org } = ctx;
+  if (op === "approve-media") {
+    platform(ctx, "verifier");
+    const id = uuid.parse(f.id);
+    const result = await db.query(
+      "UPDATE part_media m SET approved_at=now(),reviewer=$2 FROM parts p WHERE m.part_id=p.id AND m.id=$1 AND p.state='under_review' AND p.reviewer=$2 AND m.contributor<>$2 RETURNING m.id",
+      [id, ctx.user],
+    );
+    if (!result.rowCount)
+      throw new Problem(403, "Assigned independent reviewer required");
+    await audit(ctx, "approve-media", id);
+    return { id };
+  }
+  if (["manufacturer", "category", "vehicle"].includes(op)) {
+    platform(ctx, "catalogue");
+    const name = short.parse(f.name);
+    let result;
+    if (op === "vehicle")
+      result = await db.query(
+        "INSERT INTO vehicle_models(manufacturer_id,name) VALUES($1,$2) RETURNING id",
+        [uuid.parse(f.manufacturer), name],
+      );
+    else
+      result = await db.query(
+        op === "manufacturer"
+          ? "INSERT INTO manufacturers(name) VALUES($1) RETURNING id"
+          : "INSERT INTO categories(name) VALUES($1) RETURNING id",
+        [name],
+      );
+    await audit(ctx, op, result.rows[0].id);
+    return result.rows[0];
+  }
+  if (op === "draft") return draft(ctx, draftSchema.parse(f));
+  if (op === "review")
+    return review(
+      ctx,
+      uuid.parse(f.id),
+      short.parse(f.step),
+      String(f.evidence ?? ""),
+      String(f.reviewer ?? ""),
+    );
+  if (op === "import" || op === "process-import") return imports(ctx, op, f);
+  throw new Problem(404, "Unknown operation");
+}
+export async function snapshot(user: string, org: string) {
+  return asMember(user, org, async (ctx) => {
+    const { db } = ctx;
+    const admin = ctx.grants.some((r) => ["admin", "catalogue"].includes(r));
+    const reviewer = ctx.grants.includes("verifier") || admin;
+    const list = async (sql: string, args: unknown[] = []) =>
+      (await db.query(sql, args)).rows;
+    return {
+      role: ctx.role,
+      kind: ctx.kind,
+      grants: ctx.grants,
+      media: await list(
+        "SELECT id,part_id,view_type,attribution,licence,approved_at FROM part_media WHERE owner_org=$1 OR EXISTS(SELECT 1 FROM parts WHERE parts.id=part_media.part_id AND parts.reviewer=$2) ORDER BY created_at DESC LIMIT 100",
+        [org, user],
+      ),
+      parts: await list(
+        "SELECT id,name,original_number,state,reviewer,contributor,source,permission FROM parts WHERE state<>'published' AND (owner_org=$1 OR reviewer=$2 OR platform_access('catalogue')) ORDER BY created_at DESC LIMIT 50",
+        [org, user],
+      ),
+      jobs: await list(
+        "SELECT j.id,j.created_at,count(*) FILTER(WHERE r.status='pending') AS pending,count(*) FILTER(WHERE r.status='error') AS errors,count(*) FILTER(WHERE r.status='draft') AS drafts FROM import_jobs j JOIN import_rows r ON r.job_id=j.id WHERE org_id=$1 GROUP BY j.id ORDER BY j.created_at DESC LIMIT 20",
+        [org],
+      ),
+      errors: await list(
+        "SELECT job_id,row_no,message FROM import_rows WHERE status='error' ORDER BY job_id,row_no LIMIT 50",
+      ),
+      reviewers: admin
+        ? await list(
+            "SELECT DISTINCT u.id,u.name FROM platform_roles r JOIN users u ON u.id=r.user_id WHERE r.role IN ('admin','verifier') AND NOT u.suspended ORDER BY u.name LIMIT 50",
+          )
+        : [],
+      reviewHistory: reviewer
+        ? await list(
+            "SELECT part_id,decision,evidence,created_at FROM reviews ORDER BY created_at DESC LIMIT 25",
+          )
+        : [],
+      audit: ctx.grants.includes("admin")
+        ? await list(
+            "SELECT action,subject,created_at FROM audit_logs ORDER BY id DESC LIMIT 30",
+          )
+        : [],
+    };
+  });
+}
