@@ -61,10 +61,8 @@ export function Digitise({ org }: { org: string }) {
 
   return (
     <div className="task">
-      <p>
-        Extract text from an authorized image, or paste text from a PDF.
-        Review the source before entering a draft row. OCR never publishes parts.
-      </p>
+      <p>Extract text from an authorized image or paste PDF text.</p>
+      <p>Review every draft. OCR never publishes parts.</p>
       <label>
         Source image
         <input
@@ -108,9 +106,8 @@ export function Digitise({ org }: { org: string }) {
             form.reset();
             router.refresh();
           } catch (error) {
-            setMessage(
-              error instanceof Error ? error.message : "Queue failed.",
-            );
+            const detail = error instanceof Error ? error.message : "Failed.";
+            setMessage(detail);
           } finally {
             setBusy(false);
           }
