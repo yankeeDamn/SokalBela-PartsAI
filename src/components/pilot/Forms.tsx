@@ -109,11 +109,8 @@ export function Task({
     </form>
   );
 }
-export function Login({
-  initialRegister = false,
-}: {
-  initialRegister?: boolean;
-}) {
+type LoginProps = { initialRegister?: boolean };
+export function Login({ initialRegister = false }: LoginProps) {
   const [register, setRegister] = useState(initialRegister),
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false);
@@ -124,6 +121,7 @@ export function Login({
       onSubmit={async (e) => {
         e.preventDefault();
         setBusy(true);
+        setMessage("");
         const data = Object.fromEntries(new FormData(e.currentTarget));
         try {
           await send(
@@ -141,6 +139,9 @@ export function Login({
         }
       }}
     >
+      <h2 className="auth-form-title">
+        {register ? "Create your account" : "Sign in"}
+      </h2>
       {register && (
         <label>
           Name
