@@ -5,9 +5,10 @@ export default function Privacy() {
       <p className="kicker">Public pilot</p>
       <h1>Privacy notice</h1>
       <p>
-        Sample searches and enquiry preparation run in your browser. The
-        application stores no search history, enquiry database or account
-        cookies in this phase.
+        The sample catalogue and enquiry brief run on your device. When you
+        register for a workspace, the server stores account details,
+        organization membership, session records and the business records you
+        submit. Workspace authentication uses a session cookie.
       </p>
       <h2>Sharing a brief</h2>
       <p>

@@ -1,0 +1,9 @@
+# B · Identity and tenant boundary
+
+Base audit on 2026-12-02 at main 58e8037 confirmed merges #1–#3 and no subsequent changes. Reviewed the App Router, public pilot pages, templates, environment parser, CI and 13 existing documents. A clean installation passed formatting, ESLint, strict types, 13 unit tests, build and all ten desktop/phone browser cases. npm audit --omit=dev returned zero advisories for that lockfile. The historical release checklist remains the Phase A record.
+
+The full build uses the Next Node runtime. Use npm run build:public to produce the public-only export. Deploy them as separate targets. Better Auth manages hashed passwords, one-hour database sessions, sign-out and session revocation. Its PostgreSQL adapter works with the same pool Drizzle uses for typed identity reads. SQL migrations cover explicit grants, auditing and policies. The web login inherits partsai_runtime; the migration owner is operator-only. Do not grant it to the running application. The repository's test-login script only accepts the named local test database.
+
+An owner invites a registered user by ID. Acceptance is bound to that identity and expiry. Organization switching selects a membership that the server verifies again on each private request. Public signup grants no platform authority. Privileged platform roles require an independently authorized operator. SMTP_URL and MAIL_FROM enable external email verification and recovery. The operator must verify actual delivery on staging.
+
+Run npm ci, npm run migrate with the exact migration database name and URL, provision the restricted application login, then configure DATABASE_URL, AUTH_SECRET and NEXT_PUBLIC_APP_URL. Build and start with npm run build and npm start. Use separate credentials per environment. CI provisions only disposable PostgreSQL. A dedicated free Neon staging project was created earlier; no external migration or deployment is part of this PR.
