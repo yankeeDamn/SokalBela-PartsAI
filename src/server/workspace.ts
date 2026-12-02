@@ -48,6 +48,14 @@ export async function act(
       String(f.reviewer ?? ""),
     );
   if (op === "import" || op === "process-import") return imports(ctx, op, f);
+  if (op === "identify") {
+    const r = await db.query(
+      "INSERT INTO identifications(org_id,markings) VALUES($1,$2) RETURNING id",
+      [org, note.parse(f.markings)],
+    );
+    await audit(ctx, "identify", r.rows[0].id);
+    return r.rows[0];
+  }
   throw new Problem(404, "Unknown operation");
 }
 export async function snapshot(user: string, org: string) {
@@ -75,6 +83,9 @@ export async function snapshot(user: string, org: string) {
       ),
       errors: await list(
         "SELECT job_id,row_no,message FROM import_rows WHERE status='error' ORDER BY job_id,row_no LIMIT 50",
+      ),
+      identifications: await list(
+        "SELECT id,markings,created_at FROM identifications ORDER BY created_at DESC LIMIT 25",
       ),
       reviewers: admin
         ? await list(
