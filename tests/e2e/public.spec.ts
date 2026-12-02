@@ -1,0 +1,97 @@
+import { test, expect } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+
+test("discovers a sample, shows evidence and recovers from an empty result", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(
+    "Find the Right Part.",
+  );
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await expect(page.locator(".plate img")).toBeVisible();
+  expect(
+    await page
+      .locator(".plate img")
+      .evaluate((img) => (img as HTMLImageElement).naturalWidth),
+  ).toBeGreaterThan(0);
+  await page.getByRole("link", { name: "Search Spare Parts" }).click();
+  await page.getByRole("searchbox").fill("ब्रेक ड्रम");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(page.locator("summary")).toHaveCount(1);
+  await page.locator("summary").click();
+  await expect(
+    page.getByText("Fictional identity.", { exact: false }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Hydraulics" }).click();
+  await expect(
+    page.getByText("No sample matches.", { exact: false }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Clear search and filters" }).click();
+  await expect(page.locator("summary")).toHaveCount(6);
+  expect(errors).toEqual([]);
+});
+for (const kind of ["supplier", "demo"]) {
+  test(
+    "prepares a " + kind + " enquiry and downloads its contents",
+    async ({ page }) => {
+      await page.goto("/");
+      await page
+        .getByRole("link", {
+          name:
+            kind === "supplier"
+              ? "Join as a Supplier"
+              : "Request a Business Demo",
+        })
+        .first()
+        .click();
+      await expect(page).toHaveURL(new RegExp("/pilot/" + kind + "/$"));
+      await page.getByLabel("Business name").fill("Fictional Workshop");
+      await page
+        .getByLabel("Business contact email")
+        .fill("pilot@example.invalid");
+      await page
+        .getByLabel("What would you like to discuss?")
+        .fill("Brake drum catalogue");
+      await page.getByRole("button", { name: "Prepare enquiry" }).click();
+      const saving = page.waitForEvent("download");
+      await page.getByRole("button", { name: "Download brief" }).click();
+      const download = await saving;
+      expect(await readFile((await download.path())!, "utf8")).toContain(
+        "Business: Fictional Workshop",
+      );
+      await page.getByLabel("Business name").fill("Changed");
+      await expect(
+        page.getByRole("button", { name: "Download brief" }),
+      ).toHaveCount(0);
+    },
+  );
+}
+test("opens both pilot notices", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Privacy", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Privacy notice" }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Terms", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Pilot terms" }),
+  ).toBeVisible();
+});
+
+test("serves blank collection templates for both formats", async ({
+  request,
+}) => {
+  const csv = await request.get("/templates/catalogue.csv");
+  expect(csv.ok()).toBe(true);
+  expect((await csv.text()).trim().split("\n")).toHaveLength(1);
+  const xlsx = await request.get("/templates/catalogue.xlsx");
+  expect(xlsx.ok()).toBe(true);
+  expect((await xlsx.body()).subarray(0, 2).toString()).toBe("PK");
+});

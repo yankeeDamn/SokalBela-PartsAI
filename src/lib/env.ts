@@ -1,39 +1,43 @@
 import { z } from "zod";
 
 const schema = z.object({
-  NODE_ENV: z
-    .enum(["development", "test", "production"])
-    .default("development"),
   APP_ENV: z
     .enum(["development", "staging", "production"])
     .default("development"),
-  NEXT_PUBLIC_APP_URL: z.string().url().default("http://localhost:3000"),
-  DATABASE_URL: z.string().optional(),
-  AUTH_SECRET: z.string().optional(),
+  NEXT_PUBLIC_APP_URL: z
+    .url({ protocol: /^https?$/ })
+    .default("http://localhost:3000"),
+  NEXT_PUBLIC_PILOT_EMAIL: z.union([z.email(), z.literal("")]).default(""),
   AI_PROVIDER_ENABLED: z
-    .enum(["true", "false"])
+    .literal("false")
     .default("false")
-    .transform((v) => v === "true"),
+    .transform(() => false),
 });
 
-export type Env = z.infer<typeof schema>;
-
-export function parseEnv(source: Record<string, string | undefined>): Env {
-  const result = schema.safeParse(source);
-  if (!result.success) {
-    const issues = result.error.issues
-      .map((i) => `${i.path.join(".")}: ${i.message}`)
-      .join("; ");
-    throw new Error(`Invalid environment configuration: ${issues}`);
+export function parseEnv(source: Record<string, string | undefined>) {
+  const config = schema.safeParse(source);
+  if (!config.success) {
+    throw new Error(
+      "Invalid environment setting(s): " +
+        config.error.issues.map((issue) => issue.path.join(".")).join(", "),
+    );
   }
-  const env = result.data;
+  const env = config.data;
+  const url = new URL(env.NEXT_PUBLIC_APP_URL);
+  if (
+    url.username ||
+    url.password ||
+    url.pathname !== "/" ||
+    url.search ||
+    url.hash
+  ) {
+    throw new Error("NEXT_PUBLIC_APP_URL must be an origin");
+  }
   if (
     env.APP_ENV !== "development" &&
-    (!env.DATABASE_URL || !env.AUTH_SECRET)
+    (url.protocol !== "https:" || !source.NEXT_PUBLIC_APP_URL)
   ) {
-    throw new Error(
-      "DATABASE_URL and AUTH_SECRET are required outside development",
-    );
+    throw new Error("Set an explicit HTTPS origin for staging or production");
   }
   return env;
 }
