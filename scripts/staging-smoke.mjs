@@ -118,9 +118,8 @@ try {
         headers: { "x-organization": buyer.org },
       });
       assert.ok(own.ok());
-      assert.ok(
-        (await own.json()).identifications.some((x) => x.markings.includes(nonce)),
-      );
+      const ownRecords = (await own.json()).identifications;
+      assert.ok(ownRecords.some((x) => x.markings.includes(nonce)));
       const other = await seller.c.get("/api/v1/workspace", {
         headers: { "x-organization": seller.org },
       });
@@ -181,9 +180,13 @@ try {
           exact: true,
         })
         .waitFor({ timeout: 90000 });
-      const marking = await panel.getByLabel("Confirm part markings").inputValue();
+      const marking = await panel
+        .getByLabel("Confirm part markings")
+        .inputValue();
       assert.match(marking.replace(/\s/g, ""), /AB12345/i);
-      await panel.getByRole("button", { name: "Submit identification request" }).click();
+      await panel
+        .getByRole("button", { name: "Submit identification request" })
+        .click();
       await panel
         .getByText("Identification request saved", { exact: false })
         .waitFor();
@@ -191,7 +194,10 @@ try {
         width: document.documentElement.clientWidth,
         scroll: document.documentElement.scrollWidth,
       }));
-      assert.ok(dimensions.scroll <= dimensions.width + 2, "Horizontal overflow");
+      assert.ok(
+        dimensions.scroll <= dimensions.width + 2,
+        "Horizontal overflow",
+      );
       await page.evaluate(() => navigator.serviceWorker.ready);
       await context.setOffline(true);
       await page.goto(origin + "/workspace/?offline-test=" + nonce);
