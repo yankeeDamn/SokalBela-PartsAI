@@ -142,6 +142,136 @@ export default async function Workspace({
               ))}
             </Panel>
           )}
+          {!supplier &&
+            ["owner", "advisor", "procurement", "fleet_manager"].includes(
+              data.role,
+            ) && (
+              <Panel title="Create RFQ">
+                {task("rfq", "Open RFQ", [
+                  part,
+                  f("quantity", "Required quantity", {
+                    type: "number",
+                    min: 1,
+                  }),
+                  f("region", "Delivery region"),
+                  f("deadline", "Quotation deadline", {
+                    type: "date",
+                    optional: true,
+                  }),
+                  f("requiredBy", "Preferred date", {
+                    type: "date",
+                    optional: true,
+                  }),
+                  f("requirements", "Additional requirements", {
+                    optional: true,
+                  }),
+                ])}
+              </Panel>
+            )}
+          <Panel title={supplier ? "Invited RFQs" : "My RFQs and quotations"}>
+            {!data.rfqs.length && <p>No RFQs for this organization yet.</p>}
+            {data.rfqs.map((r) => (
+              <article key={r.id}>
+                <h3>{r.name}</h3>
+                <p>
+                  {r.quantity} units · {r.region} · {r.status} ·{" "}
+                  {r.requirements}
+                </p>
+                {supplier &&
+                  ["owner", "sales"].includes(data.role) &&
+                  ["open", "quoted"].includes(r.status) &&
+                  task(
+                    "quote",
+                    "Submit quotation",
+                    [
+                      f("unit", "Unit price in paise", {
+                        type: "number",
+                        min: 0,
+                      }),
+                      f("quantity", "Available quantity", {
+                        type: "number",
+                        min: r.quantity,
+                      }),
+                      f("tax", "GST in basis points (18% = 1800)", {
+                        type: "number",
+                        min: 0,
+                        max: 10000,
+                      }),
+                      f("discount", "Discount in basis points", {
+                        type: "number",
+                        min: 0,
+                        max: 10000,
+                        initial: "0",
+                      }),
+                      f("shipping", "Shipping in paise", {
+                        type: "number",
+                        min: 0,
+                      }),
+                      f("valid", "Valid through", { type: "date" }),
+                      f("days", "Delivery in days", { type: "number", min: 0 }),
+                      f("warranty", "Warranty terms"),
+                      f("terms", "Payment terms"),
+                    ],
+                    { rfq: r.id },
+                  )}
+                {data.quotes
+                  .filter((q) => q.rfq_id === r.id)
+                  .map((q) => (
+                    <div className="quote" key={q.id}>
+                      <strong>
+                        {q.supplier_name} · {price(q.total_paise)} total
+                      </strong>
+                      <p>
+                        {price(q.unit_paise)} per unit · GST {q.tax_bps / 100}%
+                        · freight {price(q.shipping_paise)} · {q.delivery_days}{" "}
+                        days · valid through{" "}
+                        {new Date(q.valid_until).toISOString().slice(0, 10)}
+                      </p>
+                      <p>
+                        Warranty: {q.warranty}. Payment: {q.terms}.
+                      </p>
+                      {!supplier &&
+                        ["open", "quoted"].includes(r.status) &&
+                        [
+                          "owner",
+                          "procurement",
+                          "fleet_manager",
+                          "advisor",
+                        ].includes(data.role) &&
+                        task("accept", "Accept quotation", [], { id: q.id })}
+                    </div>
+                  ))}
+              </article>
+            ))}
+          </Panel>
+          <Panel title="Purchase orders">
+            {!data.orders.length && <p>No purchase orders yet.</p>}
+            {data.orders.map((o) => (
+              <article key={o.id}>
+                <strong>{o.id}</strong>
+                <p>{o.status} · Supplier-direct payment</p>
+                {(supplier
+                  ? {
+                      confirmed: ["processing"],
+                      processing: ["dispatched"],
+                      dispatched: ["delivered"],
+                    }
+                  : {
+                      confirmed: ["cancelled", "disputed"],
+                      processing: ["disputed"],
+                      dispatched: ["disputed"],
+                      delivered: ["received", "disputed"],
+                    })[o.status as "confirmed"]?.map((s) => (
+                  <div key={s}>
+                    {task("order-status", "Mark " + s, [], {
+                      id: o.id,
+                      status: s,
+                    })}
+                  </div>
+                ))}
+              </article>
+            ))}
+          </Panel>
           {admin && (
             <Panel title="Catalogue administration">
               {task("manufacturer", "Add manufacturer", [

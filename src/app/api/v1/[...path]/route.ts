@@ -3,7 +3,7 @@ import { requireUser } from "@/server/auth";
 import { asMember, pool, Problem } from "@/server/db";
 import { search, uuid } from "@/server/catalogue";
 import { createOrg, invite, acceptInvite } from "@/server/organizations";
-import { snapshot, act } from "@/server/workspace";
+import { snapshot, act, quoteProjection } from "@/server/workspace";
 import { body, json, failure, throttle } from "@/server/http";
 type Args = { params: Promise<{ path: string[] }> };
 export const dynamic = "force-dynamic";
@@ -67,7 +67,28 @@ export async function GET(req: Request, { params }: Args) {
     const org = uuid.parse(req.headers.get("x-organization"));
     if (key === "workspace" && path.length === 1)
       return json(await snapshot(user.id, org));
-    throw new Problem(404, "Unknown resource");
+    return json(
+      await asMember(user.id, org, async ({ db }) => {
+        if (key === "rfqs" && sub === "quotes" && path.length === 3)
+          return (
+            await db.query(
+              "SELECT " +
+                quoteProjection +
+                " FROM quotations q JOIN organizations s ON s.id=q.supplier JOIN rfqs r ON r.id=q.rfq_id WHERE q.rfq_id=$1 ORDER BY q.created_at DESC LIMIT 50",
+              [uuid.parse(id)],
+            )
+          ).rows;
+        if (!["rfqs", "orders"].includes(key) || path.length !== 2)
+          throw new Problem(404, "Unknown resource");
+        const sql =
+          key === "rfqs"
+            ? "SELECT id,part_id,quantity,region,status,requirements,required_by FROM rfqs WHERE id=$1"
+            : "SELECT id,rfq_id,quote_id,status,created_at FROM purchase_orders WHERE id=$1";
+        const r = await db.query(sql, [uuid.parse(id)]);
+        if (!r.rowCount) throw new Problem(404, "Record unavailable");
+        return r.rows[0];
+      }),
+    );
   } catch (e) {
     return failure(e);
   }
