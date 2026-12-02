@@ -1,0 +1,16 @@
+CREATE TABLE identifications(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),org_id uuid NOT NULL REFERENCES organizations,markings text NOT NULL,created_at timestamptz NOT NULL DEFAULT now());
+ALTER TABLE identifications ENABLE ROW LEVEL SECURITY;
+CREATE POLICY own_request ON identifications USING(org_id=active_org());
+GRANT SELECT,INSERT ON identifications TO partsai_runtime;
+CREATE TABLE saved_parts(org_id uuid NOT NULL REFERENCES organizations,user_id text NOT NULL REFERENCES users,part_id uuid NOT NULL REFERENCES parts,PRIMARY KEY(org_id,user_id,part_id));
+ALTER TABLE saved_parts ENABLE ROW LEVEL SECURITY;
+CREATE POLICY saved_owner ON saved_parts USING(org_id=active_org() AND user_id=actor_id());
+GRANT SELECT,INSERT,DELETE ON saved_parts TO partsai_runtime;
+CREATE TABLE part_claims(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),part_id uuid NOT NULL REFERENCES parts,kind text NOT NULL CHECK(kind IN ('oem','compatibility','alternative','specification')),label text NOT NULL,value text NOT NULL,vehicle_model uuid REFERENCES vehicle_models,alternative uuid REFERENCES parts,source text NOT NULL,public_source text NOT NULL,contributor text NOT NULL REFERENCES users,reviewer text REFERENCES users,approved_at timestamptz,CHECK(reviewer IS NULL OR reviewer<>contributor));
+CREATE INDEX claim_lookup ON part_claims(part_id,kind);
+ALTER TABLE part_claims ENABLE ROW LEVEL SECURITY;
+CREATE POLICY claim_read ON part_claims FOR SELECT USING((approved_at IS NOT NULL AND EXISTS(SELECT 1 FROM parts p WHERE p.id=part_id AND p.state='published')) OR contributor=actor_id() OR platform_access('catalogue') OR EXISTS(SELECT 1 FROM parts p WHERE p.id=part_id AND p.reviewer=actor_id()));
+CREATE POLICY claim_add ON part_claims FOR INSERT WITH CHECK(contributor=actor_id() AND approved_at IS NULL AND EXISTS(SELECT 1 FROM parts p WHERE p.id=part_id AND p.owner_org=active_org()));
+CREATE POLICY claim_review ON part_claims FOR UPDATE USING(platform_access('verifier') AND contributor<>actor_id() AND EXISTS(SELECT 1 FROM parts p WHERE p.id=part_id AND p.reviewer=actor_id()));
+GRANT INSERT,SELECT ON part_claims TO partsai_runtime;
+GRANT UPDATE(reviewer,approved_at) ON part_claims TO partsai_runtime;

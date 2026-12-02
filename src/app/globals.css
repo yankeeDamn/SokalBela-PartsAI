@@ -711,3 +711,57 @@ figcaption {
   color: var(--link);
   text-decoration: underline;
 }
+.workspace-panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  margin: 16px 0;
+  padding: 16px 20px;
+  overflow-wrap: anywhere;
+}
+.workspace-panel summary {
+  font-weight: 700;
+  min-height: 44px;
+  align-content: center;
+}
+.workspace-panel article,
+.quote {
+  margin: 12px 0;
+  padding: 14px;
+  border-left: 3px solid var(--link);
+  background: var(--panel);
+}
+.task {
+  display: grid;
+  gap: 12px;
+  max-width: 640px;
+  margin: 16px 0;
+}
+.task label {
+  display: grid;
+  gap: 4px;
+}
+.task input,
+.task select {
+  min-height: 44px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--ink);
+  min-width: 0;
+}
+.task button {
+  justify-self: start;
+}
+.workspace-panel output,
+.task output {
+  display: block;
+  color: var(--link);
+}
+.pilot-section > h1 {
+  font-size: clamp(2rem, 5vw, 4rem);
+}
+.workspace-panel p {
+  margin-block: 6px;
+}

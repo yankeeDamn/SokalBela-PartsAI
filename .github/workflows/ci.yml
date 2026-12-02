@@ -1,4 +1,4 @@
-name: Verify foundation
+name: Verify pilot
 on:
   pull_request:
   push:
@@ -8,11 +8,24 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: local-ci-only
+          POSTGRES_DB: partsai_test
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       NEXT_TELEMETRY_DISABLED: "1"
-      APP_ENV: staging
-      NEXT_PUBLIC_APP_URL: https://phase-a.example.invalid
+      APP_ENV: development
+      NEXT_PUBLIC_APP_URL: http://127.0.0.1:4173
+      AUTH_SECRET: disposable-local-ci-only-never-use-this-in-a-hosted-environment
+      MIGRATION_DATABASE_NAME: partsai_test
+      MIGRATION_DATABASE_URL: postgres://postgres:local-ci-only@127.0.0.1:5432/partsai_test
+      DATABASE_URL: postgres://partsai_test_login:local-ci-runtime@127.0.0.1:5432/partsai_test
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -24,8 +37,10 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      - run: npm run migrate && npm run migrate && node scripts/test-login.mjs
       - run: npm run build
-      - name: Test the public site in the runner's Chrome
+      - name: Verify E2E on a real database
         env:
           CHROMIUM_PATH: /usr/bin/google-chrome
         run: npm run test:e2e
+      - run: npm run build:public
