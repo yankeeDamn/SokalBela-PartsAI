@@ -8,6 +8,7 @@ type Detector = {
   detect: (image: ImageBitmap) => Promise<{ rawValue: string }[]>;
 };
 type DetectorConstructor = new () => Detector;
+type OCRWorker = Awaited<ReturnType<typeof import("tesseract.js").createWorker>>;
 
 export function Capture({ org }: { org: string }) {
   const router = useRouter();
@@ -29,9 +30,7 @@ export function Capture({ org }: { org: string }) {
     setBusy(true);
     setMessage("");
     let bitmap: ImageBitmap | undefined;
-    let worker:
-      | Awaited<ReturnType<typeof import("tesseract.js").createWorker>>
-      | undefined;
+    let worker: OCRWorker | undefined;
     try {
       bitmap = await createImageBitmap(file);
       if (bitmap.width * bitmap.height > 16_000_000) {
@@ -61,10 +60,11 @@ export function Capture({ org }: { org: string }) {
         });
         result = (await worker.recognize(file)).data.text;
       }
-      if (!result.trim())
+      if (!result.trim()) {
         throw Error("No text found. Enter the markings manually.");
+      }
       setMarkings(result.trim().slice(0, 1200));
-      setMessage("Review and correct the extracted markings before submitting.");
+      setMessage("Review and correct the markings before submitting.");
     } catch (error) {
       setMessage(
         error instanceof Error ? error.message : "Unable to read image.",
