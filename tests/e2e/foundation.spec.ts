@@ -5,6 +5,7 @@ import pg from "pg";
 
 test("foundation grants and independent claim review", async ({
   playwright,
+  browser,
 }, info) => {
   test.skip(info.project.name !== "desktop");
   test.setTimeout(120000);
@@ -38,6 +39,31 @@ test("foundation grants and independent claim review", async ({
     );
     const act = (c: typeof admin.c, org: string, op: string, fields: unknown) =>
       success(c, "/api/v1/workspace/" + op, fields, org);
+    for (const { actor, org, isAdmin } of [
+      { actor: admin, org: a, isAdmin: true },
+      { actor: supplier, org: s, isAdmin: false },
+    ]) {
+      const context = await browser.newContext({
+        storageState: await actor.c.storageState(),
+        viewport: { width: 360, height: 800 },
+      });
+      try {
+        const page = await context.newPage();
+        await page.goto("http://127.0.0.1:4173/workspace/?org=" + org);
+        const nav = page.getByRole("navigation", {
+          name: "Workspace navigation",
+        });
+        const adminLink = nav.getByRole("link", { name: "Super Admin" });
+        await expect(adminLink).toHaveCount(isAdmin ? 1 : 0);
+        const dimensions = await page.evaluate(() => ({
+          width: document.documentElement.clientWidth,
+          scroll: document.documentElement.scrollWidth,
+        }));
+        expect(dimensions.scroll).toBeLessThanOrEqual(dimensions.width + 2);
+      } finally {
+        await context.close();
+      }
+    }
     const make = await act(admin.c, a, "manufacturer", {
       name: "Synthetic " + nonce,
     });
