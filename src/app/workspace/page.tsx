@@ -13,7 +13,7 @@ export default async function Workspace({
   if (!u)
     return (
       <main id="main" className="content document">
-        <h1>{register ? "Create your account" : "Sign in to your workspace"}</h1>
+        <h1>Access your workspace</h1>
         <p>For workshops, suppliers and fleet owners.</p>
         <Login
           key={register ? "register" : "signin"}
@@ -21,10 +21,7 @@ export default async function Workspace({
         />
       </main>
     );
-  const [orgs, inv] = await Promise.all([
-    memberships(u.id),
-    invitations(u.id),
-  ]);
+  const [orgs, inv] = await Promise.all([memberships(u.id), invitations(u.id)]);
   const selected = orgs.find((o) => o.id === p.org) ?? orgs[0];
   const options = (values: string[]) =>
     values.map((name) => ({ id: name, name }));
