@@ -13,7 +13,7 @@ Scope: independent public foundation, based on the existing scaffold at 35e819c,
 | Runtime dependencies           | npm audit --omit=dev reported zero known advisories at execution time.                                                                                                     |
 | Data and cost                  | No database project, tables, migrations or production changes. No paid services configured.                                                                                |
 
-The local system browser launcher lacked its executable and the Playwright browser CDN returned HTTP 403. Browser checks used a separately installed headless Chromium 158 executable with CHROMIUM_PATH. CI is configured to use the Playwright-managed version. Check the PR's own Actions run for hosted evidence.
+The local system browser launcher lacked its executable and the Playwright browser CDN returned HTTP 403. Browser checks used a separately installed headless Chromium 158 executable with CHROMIUM_PATH. CI uses Chrome from the GitHub-hosted Ubuntu 24.04 runner image. Check the PR's own Actions run for hosted evidence.
 
 ## Release limits
 
