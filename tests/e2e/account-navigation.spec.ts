@@ -24,7 +24,7 @@ test("public account actions are accessible on desktop and mobile", async ({
   expect(dimensions.scroll).toBeLessThanOrEqual(dimensions.width + 2);
 });
 
-test("authenticated account navigation and sign-out use the existing session", async ({
+test("authenticated navigation and sign-out", async ({
   playwright,
   page,
   context,
@@ -48,9 +48,8 @@ test("authenticated account navigation and sign-out use the existing session", a
     const session = await page.request.get("/api/navigation-session");
     expect(session.ok()).toBeTruthy();
     expect((await session.json()).user).toBeNull();
-    expect(
-      (await page.request.get("/api/v1/organizations")).status(),
-    ).toBe(401);
+    const organizations = await page.request.get("/api/v1/organizations");
+    expect(organizations.status()).toBe(401);
   } finally {
     await fixture.c.dispose();
   }
