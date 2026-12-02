@@ -23,11 +23,19 @@ test("manual capture confirmation uses the existing tenant request workflow", as
     const panel = page.locator("details").filter({
       hasText: "Mobile part capture and identification",
     });
-    await expect(panel.getByRole("button", { name: "Read markings (OCR)" })).toBeDisabled();
-    await expect(panel.getByRole("button", { name: "Read barcode" })).toBeDisabled();
+    await expect(
+      panel.getByRole("button", { name: "Read markings (OCR)" }),
+    ).toBeDisabled();
+    await expect(
+      panel.getByRole("button", { name: "Read barcode" }),
+    ).toBeDisabled();
     await panel.getByLabel("Confirm part markings").fill("FIXTURE AB12345");
-    await panel.getByRole("button", { name: "Submit identification request" }).click();
-    await expect(panel.getByText("Identification request saved", { exact: false })).toBeVisible();
+    await panel
+      .getByRole("button", { name: "Submit identification request" })
+      .click();
+    await expect(
+      panel.getByText("Identification request saved", { exact: false }),
+    ).toBeVisible();
     const result = await owner.c.get("/api/v1/workspace", {
       headers: { "x-organization": org.id },
     });
