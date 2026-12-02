@@ -21,6 +21,7 @@ try {
     "src/components/Catalogue.tsx",
     "src/components/Enquiry.tsx",
     "src/components/Identity.tsx",
+    "src/components/pilot/Forms.tsx",
     "public/templates",
     "public/media",
   ]) {
