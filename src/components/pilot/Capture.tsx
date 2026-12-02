@@ -29,9 +29,9 @@ export function Capture({ org }: { org: string }) {
     setBusy(true);
     setMessage("");
     let bitmap: ImageBitmap | undefined;
-    let worker: Awaited<
-      ReturnType<typeof import("tesseract.js").createWorker>
-    > | undefined;
+    let worker:
+      | Awaited<ReturnType<typeof import("tesseract.js").createWorker>>
+      | undefined;
     try {
       bitmap = await createImageBitmap(file);
       if (bitmap.width * bitmap.height > 16_000_000) {
@@ -43,7 +43,9 @@ export function Capture({ org }: { org: string }) {
           window as Window & { BarcodeDetector?: DetectorConstructor }
         ).BarcodeDetector;
         if (!Detector) {
-          throw Error("Barcode scanning is unavailable here. Enter the number manually or use OCR.");
+          throw Error(
+            "Barcode scanning is unavailable here. Enter the number manually or use OCR.",
+          );
         }
         result = (await new Detector().detect(bitmap))
           .map((item) => item.rawValue)
@@ -59,11 +61,14 @@ export function Capture({ org }: { org: string }) {
         });
         result = (await worker.recognize(file)).data.text;
       }
-      if (!result.trim()) throw Error("No text found. Enter the markings manually.");
+      if (!result.trim())
+        throw Error("No text found. Enter the markings manually.");
       setMarkings(result.trim().slice(0, 1200));
       setMessage("Review and correct the extracted markings before submitting.");
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Unable to read image.");
+      setMessage(
+        error instanceof Error ? error.message : "Unable to read image.",
+      );
     } finally {
       bitmap?.close();
       await worker?.terminate().catch(() => undefined);
@@ -73,6 +78,7 @@ export function Capture({ org }: { org: string }) {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const form = event.currentTarget;
     if (busy || !markings.trim()) return;
     setBusy(true);
     setMessage("");
@@ -85,7 +91,7 @@ export function Capture({ org }: { org: string }) {
       setMessage("Identification request saved · " + result.id);
       setMarkings("");
       setFile(null);
-      event.currentTarget.reset();
+      form.reset();
       router.refresh();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Unable to save.");
@@ -111,7 +117,11 @@ export function Capture({ org }: { org: string }) {
             const next = event.target.files?.[0] ?? null;
             setFile(null);
             setMessage("");
-            if (next && (next.size > 3_000_000 || !["image/jpeg", "image/png", "image/webp"].includes(next.type))) {
+            if (
+              next &&
+              (next.size > 3_000_000 ||
+                !["image/jpeg", "image/png", "image/webp"].includes(next.type))
+            ) {
               setMessage("Select a JPEG, PNG or WebP image up to 3 MB.");
               return;
             }
@@ -120,22 +130,41 @@ export function Capture({ org }: { org: string }) {
         />
       </label>
       <div className="actions">
-        <button type="button" className="button secondary" disabled={!file || busy} onClick={() => void extract("ocr")}>
+        <button
+          type="button"
+          className="button secondary"
+          disabled={!file || busy}
+          onClick={() => void extract("ocr")}
+        >
           Read markings (OCR)
         </button>
-        <button type="button" className="button secondary" disabled={!file || busy} onClick={() => void extract("barcode")}>
+        <button
+          type="button"
+          className="button secondary"
+          disabled={!file || busy}
+          onClick={() => void extract("barcode")}
+        >
           Read barcode
         </button>
       </div>
       <label>
         Confirm part markings
-        <textarea required maxLength={1200} value={markings} disabled={busy} onChange={(event) => setMarkings(event.target.value)} />
+        <textarea
+          required
+          maxLength={1200}
+          value={markings}
+          disabled={busy}
+          onChange={(event) => setMarkings(event.target.value)}
+        />
       </label>
       <button className="button primary" disabled={busy || !markings.trim()}>
         {busy ? "Working…" : "Submit identification request"}
       </button>
       <output aria-live="polite">{message}</output>
-      <p>To install, use your browser’s Install app or Add to Home Screen menu if available.</p>
+      <p>
+        To install, use your browser’s Install app or Add to Home Screen menu if
+        available.
+      </p>
     </form>
   );
 }
