@@ -1,20 +1,25 @@
 import type { Metadata } from "next";
+import { Footer, Header } from "@/components/Identity";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "SokalBela Parts AI",
+  title: { default: "SokalBela Parts AI", template: "%s · SokalBela Parts AI" },
   description:
-    "Verified automotive data, intelligent parts discovery and smart procurement in one connected platform.",
+    "Automotive parts discovery for Indian heavy commercial vehicles, trailers and tippers.",
 };
-
 export default function RootLayout({
   children,
-}: {
-  children: React.ReactNode;
-}) {
+}: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className="h-full antialiased">
-      <body className="min-h-full flex flex-col">{children}</body>
+    <html lang="en">
+      <body>
+        <a className="skip" href="#main">
+          Skip to content
+        </a>
+        <Header />
+        {children}
+        <Footer />
+      </body>
     </html>
   );
 }
