@@ -36,12 +36,8 @@ test("foundation grants and independent claim review", async ({
       "INSERT INTO platform_roles(user_id,role) VALUES($1,'admin'),($2,'verifier')",
       [admin.id, reviewer.id],
     );
-    const act = (
-      c: typeof admin.c,
-      org: string,
-      op: string,
-      fields: unknown,
-    ) => success(c, "/api/v1/workspace/" + op, fields, org);
+    const act = (c: typeof admin.c, org: string, op: string, fields: unknown) =>
+      success(c, "/api/v1/workspace/" + op, fields, org);
     const make = await act(admin.c, a, "manufacturer", {
       name: "Synthetic " + nonce,
     });
