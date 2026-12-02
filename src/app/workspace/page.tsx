@@ -31,6 +31,12 @@ export default async function Workspace({
       <Logout />
       <Link
         className="text-link"
+        href={"/studio/" + (selected ? "?org=" + selected.id : "")}
+      >
+        Data studio
+      </Link>
+      <Link
+        className="text-link"
         href={"/operations/" + (selected ? "?org=" + selected.id : "")}
       >
         Open catalogue and sourcing

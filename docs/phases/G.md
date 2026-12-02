@@ -1,0 +1,5 @@
+# G · Data studio and governance
+
+/studio scopes tasks to the assigned annotator and platform catalogue staff. Assignment requires published, independently approved media with explicit dataset rights. Tasks support labels, transcription, document classification, quality and normalized image rectangles. Independent reviewers accept or return work with notes. Dataset name/version is unique, membership is immutable to the application and export rechecks publication, image approval, task approval and redistribution rights. JSON contains only reviewed labels, geometry, asset identifiers and approved attribution. Workspace private data is outside the export projection. Super Admin metrics are database aggregates and sensitive activity is appended to the audit log.
+
+The operator must independently validate actual redistribution terms and review labels and attributions for personal data before any real dataset export. JSON is implemented. Dedicated COCO/YOLO packaging is a later export format.
