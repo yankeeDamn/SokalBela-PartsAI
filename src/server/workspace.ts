@@ -59,6 +59,8 @@ export async function act(
   }
   return command(ctx, op, f);
 }
+export const quoteProjection = `q.id,q.rfq_id,q.supplier,s.name AS supplier_name,s.verified AS supplier_verified,q.unit_paise,q.quantity AS available_quantity,r.quantity AS requested_quantity,q.tax_bps,q.discount_bps,q.shipping_paise,q.currency,
+ round(q.unit_paise::numeric*r.quantity*(1-q.discount_bps::numeric/10000)*(1+q.tax_bps::numeric/10000))+q.shipping_paise AS total_paise,q.valid_until,q.delivery_days,q.warranty,q.terms`;
 export async function snapshot(user: string, org: string) {
   return asMember(user, org, async (ctx) => {
     const { db } = ctx;
@@ -81,6 +83,17 @@ export async function snapshot(user: string, org: string) {
       listings: await list(
         "SELECT l.id,p.name,l.stock,l.unit_paise,l.updated_at FROM listings l JOIN parts p ON p.id=l.part_id WHERE supplier=$1 ORDER BY updated_at DESC LIMIT 50",
         [org],
+      ),
+      rfqs: await list(
+        "SELECT r.id,p.name,r.region,r.quantity,r.status,r.required_by,r.requirements FROM rfqs r JOIN parts p ON p.id=r.part_id ORDER BY r.created_at DESC LIMIT 50",
+      ),
+      quotes: await list(
+        "SELECT " +
+          quoteProjection +
+          " FROM quotations q JOIN organizations s ON s.id=q.supplier JOIN rfqs r ON r.id=q.rfq_id ORDER BY q.created_at DESC LIMIT 50",
+      ),
+      orders: await list(
+        "SELECT id,rfq_id,quote_id,status,created_at FROM purchase_orders ORDER BY created_at DESC LIMIT 50",
       ),
       jobs: await list(
         "SELECT j.id,j.created_at,count(*) FILTER(WHERE r.status='pending') AS pending,count(*) FILTER(WHERE r.status='error') AS errors,count(*) FILTER(WHERE r.status='draft') AS drafts FROM import_jobs j JOIN import_rows r ON r.job_id=j.id WHERE org_id=$1 GROUP BY j.id ORDER BY j.created_at DESC LIMIT 20",
