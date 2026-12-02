@@ -8,8 +8,6 @@ type Detector = {
   detect: (image: ImageBitmap) => Promise<{ rawValue: string }[]>;
 };
 type DetectorConstructor = new () => Detector;
-type CreateWorker = typeof import("tesseract.js").createWorker;
-type OCRWorker = Awaited<ReturnType<CreateWorker>>;
 
 export function Capture({ org }: { org: string }) {
   const router = useRouter();
@@ -31,7 +29,6 @@ export function Capture({ org }: { org: string }) {
     setBusy(true);
     setMessage("");
     let bitmap: ImageBitmap | undefined;
-    let worker: OCRWorker | undefined;
     try {
       bitmap = await createImageBitmap(file);
       if (bitmap.width * bitmap.height > 16_000_000) {
@@ -51,15 +48,9 @@ export function Capture({ org }: { org: string }) {
           .map((item) => item.rawValue)
           .join(" ");
       } else {
-        const { createWorker } = await import("tesseract.js");
-        worker = await createWorker("eng", 1, {
-          workerPath: "/ocr/worker.min.js",
-          corePath: "/ocr",
-          langPath: "/ocr",
-          workerBlobURL: false,
-          cacheMethod: "none",
-        });
-        result = (await worker.recognize(file)).data.text;
+        const { readMarkings } =
+          await import("@/modules/digitisation/read-source");
+        result = (await readMarkings(file)).text;
       }
       if (!result.trim()) {
         throw Error("No text found. Enter the markings manually.");
@@ -72,7 +63,6 @@ export function Capture({ org }: { org: string }) {
       );
     } finally {
       bitmap?.close();
-      await worker?.terminate().catch(() => undefined);
       setBusy(false);
     }
   }
