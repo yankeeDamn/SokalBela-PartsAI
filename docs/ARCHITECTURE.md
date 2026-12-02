@@ -23,3 +23,7 @@ References: [Next installation](https://nextjs.org/docs/app/getting-started/inst
 ## Dependencies and outstanding risks
 
 Authorized catalogue files, reviewed evidence, verified supplier contacts, operator mailbox, a dedicated database and hosting account are external inputs for later gates. Indian market names indicate intended coverage. Sensitive data and searches can leak through logs, caches or permissive queries; B–I require tenant tests, log minimization and restore drills. Demonstration search has no performance implications for a production corpus. Hosted CI availability and free-tier quotas depend on the owner's account. Phase A requires no paid service. See ROADMAP and RELEASE_CHECKLIST for gates.
+
+## Server implementation
+
+The public prototype described above is the Phase A baseline. The application now also offers a Node server build with database-backed membership. See [the Phase B implementation record](phases/B.md).
