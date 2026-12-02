@@ -181,7 +181,7 @@ export default async function FoundationCentre({
         </Link>
       </section>
       {data.admin && (
-        <section className="workspace-panel">
+        <section id="super-admin" className="workspace-panel">
           <h2>Super Admin Control Centre</h2>
           <p>Administrator accounts are protected from suspension here.</p>
           {data.users.map((r) => (
