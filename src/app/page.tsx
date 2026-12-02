@@ -1,177 +1,133 @@
-const industries = [
-  "Indian heavy commercial vehicles",
-  "Trailers and tippers",
-  "Axles, hubs and bearings",
-  "Brake and air systems",
-  "Suspension components",
-  "Hydraulics and fifth wheels",
-];
-
-const features = [
-  [
-    "Intelligent search",
-    "Part number, name, vehicle and multilingual (English, Hindi, Bengali) search.",
-  ],
-  [
-    "Verified data",
-    "Identity, specifications and fitment are verified separately. Unverified data is never shown as verified.",
-  ],
-  [
-    "Catalogue digitisation",
-    "Import Excel and CSV catalogues with row-level validation and duplicate detection.",
-  ],
-  [
-    "Quotation management",
-    "Request quotes from eligible suppliers and compare total cost, delivery and warranty.",
-  ],
-];
-
-const steps = [
-  "Search or scan a part marking",
-  "Review verified details",
-  "Request quotations",
-  "Compare and order direct from the supplier",
-];
+import Link from "next/link";
+import Image from "next/image";
+import { Catalogue } from "@/components/Catalogue";
 
 export default function Home() {
   return (
-    <>
-      <header className="flex items-center justify-between px-6 py-4 border-b border-muted/30">
-        <span className="font-bold text-lg">SokalBela Parts AI</span>
-        <nav aria-label="Primary" className="flex gap-4 text-sm">
-          <a href="#search">Search</a>
-          <a href="#features">Features</a>
-          <a href="#how">How it works</a>
-          <a href="#contact">Contact</a>
-        </nav>
-      </header>
-      <main>
-        <section className="px-6 py-20 max-w-5xl mx-auto">
-          <p className="text-accent text-sm font-semibold">
-            Every Part. Every Machine. One Intelligence Network.
-          </p>
-          <h1 className="mt-3 text-4xl md:text-5xl font-bold">
-            Find the Right Part. Connect with the Right Supplier.
-          </h1>
-          <p className="mt-4 text-lg text-muted max-w-2xl">
-            SokalBela Parts AI brings verified automotive data, intelligent
-            parts discovery and smart procurement into one connected platform.
-          </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <a
-              href="#search"
-              className="rounded-md bg-accent px-5 py-3 font-semibold text-[#081525]"
-            >
-              Search Spare Parts
-            </a>
-            <a
-              href="#contact"
-              className="rounded-md border border-accent px-5 py-3 font-semibold"
-            >
-              Join as a Supplier
-            </a>
-            <a
-              href="#contact"
-              className="rounded-md border border-accent px-5 py-3 font-semibold"
-            >
-              Request a Business Demo
-            </a>
+    <main id="main">
+      <section className="hero">
+        <div className="content hero-layout">
+          <div className="hero-copy">
+            <p className="kicker">
+              <span className="signal" /> Heavy commercial vehicle parts
+            </p>
+            <h1>
+              Find the Right Part.
+              <br />
+              <em>
+                Connect with the
+                <br className="wide-break" /> Right Supplier.
+              </em>
+            </h1>
+            <p className="intro">
+              SokalBela Parts AI brings verified automotive data, intelligent
+              parts discovery and smart procurement into one connected platform.
+            </p>
+            <div className="actions">
+              <a className="button primary" href="#search">
+                Search Spare Parts <span aria-hidden="true">→</span>
+              </a>
+              <Link className="button secondary" href="/pilot/demo/">
+                Request a Business Demo
+              </Link>
+            </div>
           </div>
-        </section>
-
-        <section id="search" className="px-6 py-12 max-w-5xl mx-auto">
-          <h2 className="text-2xl font-bold">Intelligent spare parts search</h2>
-          <form role="search" className="mt-4 flex gap-2">
-            <label htmlFor="q" className="sr-only">
-              Part number, name or vehicle
-            </label>
-            <input
-              id="q"
-              name="q"
-              placeholder="Part number, name or vehicle"
-              className="flex-1 rounded-md border border-muted/50 bg-surface px-4 py-3"
+          <figure className="plate">
+            <div className="plate-caption">
+              <span>Component study</span>
+              <span>Wheel end</span>
+            </div>
+            <Image
+              src="/media/bearing.webp"
+              alt="Original illustration of a tapered roller bearing showing the rollers and inner race"
+              width={870}
+              height={720}
+              priority
+              unoptimized
             />
-            <button
-              type="submit"
-              disabled
-              aria-disabled="true"
-              className="rounded-md bg-accent2 px-5 py-3 font-semibold text-white"
-            >
-              Search
-            </button>
-          </form>
-          <p className="mt-2 text-sm text-muted">
-            Search is not yet connected. No catalogue data is shown; any future
-            sample data will be labelled as demonstration data.
-          </p>
-        </section>
-
-        <section className="px-6 py-12 max-w-5xl mx-auto">
-          <h2 className="text-2xl font-bold">Supported industries</h2>
-          <ul className="mt-4 grid gap-3 sm:grid-cols-2 md:grid-cols-3">
-            {industries.map((i) => (
-              <li key={i} className="rounded-md bg-surface p-4">
-                {i}
-              </li>
-            ))}
-          </ul>
-          <p className="mt-3 text-sm text-muted">
-            Target catalogue coverage only; no manufacturer partnership or
-            authorization is implied.
-          </p>
-        </section>
-
-        <section id="features" className="px-6 py-12 max-w-5xl mx-auto">
-          <h2 className="text-2xl font-bold">Product features</h2>
-          <div className="mt-4 grid gap-4 md:grid-cols-2">
-            {features.map(([t, d]) => (
-              <article key={t} className="rounded-md bg-surface p-5">
-                <h3 className="font-semibold">{t}</h3>
-                <p className="mt-1 text-muted">{d}</p>
+            <figcaption>
+              <span>Tapered roller bearing</span>
+              <small>Illustrative model</small>
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+      <div className="industry">
+        <div className="content industry-inner">
+          <span>Industry focus</span>
+          <strong>Heavy trucks</strong>
+          <strong>Trailers</strong>
+          <strong>Tippers</strong>
+          <strong>Industrial components</strong>
+        </div>
+      </div>
+      <Catalogue />
+      <section id="workflow" className="workflow">
+        <div className="content">
+          <p className="kicker">How the pilot works</p>
+          <h2>From a marking to a quotation</h2>
+          <div className="steps">
+            {[
+              [
+                "Discover a part",
+                "Try the sample catalogue in English, Bengali or Hindi. Original references stay visible, including leading zeros.",
+              ],
+              [
+                "Review the evidence",
+                "The planned workshop workflow checks identity, measurements and vehicle fitment separately before sourcing.",
+              ],
+              [
+                "Compare supplier terms",
+                "The planned RFQ workflow compares price, delivery and warranty. Buyers order and pay the supplier directly.",
+              ],
+            ].map(([title, body], i) => (
+              <article key={title}>
+                <span className="step-num">0{i + 1}</span>
+                <h3>{title}</h3>
+                <p>{body}</p>
               </article>
             ))}
           </div>
-        </section>
-
-        <section id="how" className="px-6 py-12 max-w-5xl mx-auto">
-          <h2 className="text-2xl font-bold">How the platform works</h2>
-          <ol className="mt-4 list-decimal pl-6 space-y-1">
-            {steps.map((s) => (
-              <li key={s}>{s}</li>
-            ))}
-          </ol>
-        </section>
-
-        <section className="px-6 py-12 max-w-5xl mx-auto grid gap-4 md:grid-cols-2">
-          <div className="rounded-md bg-surface p-5">
-            <h2 className="text-xl font-bold">For workshops</h2>
-            <p className="mt-1 text-muted">
-              Identify parts faster and compare supplier quotations on a
-              mobile-first interface.
+        </div>
+      </section>
+      <section className="content pilot-section">
+        <p className="kicker">Pilot enquiries</p>
+        <h2>Bring your business into the pilot</h2>
+        <div className="programs">
+          <article>
+            <h3>Workshops &amp; fleets</h3>
+            <p>
+              Bring a hard-to-identify part or a repeat purchasing requirement
+              to a business demo.
             </p>
-          </div>
-          <div className="rounded-md bg-surface p-5">
-            <h2 className="text-xl font-bold">For suppliers</h2>
-            <p className="mt-1 text-muted">
-              Receive relevant RFQs and manage listings, stock and prices
-              separately from the global catalogue.
+            <Link href="/pilot/demo/">Request a Business Demo →</Link>
+          </article>
+          <article>
+            <h3>Suppliers &amp; manufacturers</h3>
+            <p>
+              Propose an authorized catalogue for digitisation or register
+              interest in responding to workshop RFQs.
             </p>
-          </div>
-        </section>
-
-        <section id="contact" className="px-6 py-12 max-w-5xl mx-auto">
-          <h2 className="text-2xl font-bold">
-            Business registration and pilot enquiry
-          </h2>
-          <p className="mt-2 text-muted">
-            Enquiry form and contact details will be added once confirmed by the
-            owner.
-          </p>
-        </section>
-      </main>
-      <footer className="px-6 py-6 text-sm text-muted border-t border-muted/30">
-        © SokalBela Parts AI · Privacy Policy and Terms (to be published)
-      </footer>
-    </>
+            <Link href="/pilot/supplier/">Join as a Supplier →</Link>
+          </article>
+        </div>
+        <p className="templates">
+          Catalogue collection templates{" "}
+          <a href="/templates/catalogue.csv" download>
+            CSV
+          </a>{" "}
+          <a href="/templates/catalogue.xlsx" download>
+            Excel
+          </a>
+        </p>
+        <p className="future">
+          Future enterprise APIs will support scoped access to published
+          catalogue data.
+        </p>
+        <p className="tagline">
+          Every Part. Every Machine. One Intelligence Network.
+        </p>
+      </section>
+    </main>
   );
 }
