@@ -2,12 +2,14 @@ import { platform, audit, asMember, Problem, type Context } from "./db";
 import { draft, draftSchema, review, short, uuid, note } from "./catalogue";
 import { imports } from "./imports";
 import { command } from "./procurement";
+import { foundation, foundationOps } from "./foundation";
 export async function act(
   ctx: Context,
   op: string,
   f: Record<string, unknown>,
 ) {
   const { db, org } = ctx;
+  if (foundationOps.includes(op)) return foundation(ctx, op, f);
   if (op === "approve-media") {
     platform(ctx, "verifier");
     const id = uuid.parse(f.id);
