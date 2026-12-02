@@ -73,6 +73,9 @@ export default async function Workspace({
       <p className="kicker">Business operations</p>
       <h1>Catalogue and sourcing</h1>
       <div className="actions">
+        <Link className="text-link" href="/discover/">
+          Search published parts
+        </Link>
         <Link className="text-link" href="/workspace/">
           Account and organizations
         </Link>
@@ -97,6 +100,16 @@ export default async function Workspace({
           <p>
             {data.kind} · {data.role}
           </p>
+          <Panel title="Technical identification">
+            {task("identify", "Request identification", [
+              f("markings", "Part markings, dimensions or assembly reference"),
+            ])}
+            {data.identifications.map((r) => (
+              <p key={r.id}>
+                {r.markings} · {r.id}
+              </p>
+            ))}
+          </Panel>
           {admin && (
             <Panel title="Catalogue administration">
               {task("manufacturer", "Add manufacturer", [

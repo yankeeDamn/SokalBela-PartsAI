@@ -21,7 +21,10 @@ export function Header() {
           <Link href="/#search">Catalogue</Link>
           <Link href="/#workflow">How it works</Link>
           {process.env.NEXT_PUBLIC_PILOT_ONLY !== "1" && (
-            <Link href="/workspace/">Workspace</Link>
+            <>
+              <Link href="/discover/">Published parts</Link>
+              <Link href="/workspace/">Workspace</Link>
+            </>
           )}
         </nav>
         <Link className="supplier-link" href="/pilot/supplier/">

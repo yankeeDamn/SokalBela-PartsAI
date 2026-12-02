@@ -128,11 +128,11 @@ export async function search(
     c = category ? uuid.parse(category) : null;
   const result = await pool().query(
     `SELECT p.id,p.original_number,p.name,m.name AS manufacturer,c.name AS category,p.reviewed_at,
- CASE WHEN p.normalized_number=$2 THEN 'Exact marking' WHEN lower(p.name)=lower($1) THEN 'Exact name' ELSE 'Catalogue match' END AS match
- FROM parts p JOIN manufacturers m ON m.id=p.manufacturer_id JOIN categories c ON c.id=p.category_id
+ CASE WHEN p.original_number=$1 THEN 'Exact original marking' WHEN claim.kind IS NOT NULL THEN 'Reviewed '||claim.kind WHEN p.normalized_number=$2 THEN 'Normalized marking' WHEN lower(p.name)=lower($1) THEN 'Exact name' ELSE 'Catalogue match' END AS match
+ FROM parts p JOIN manufacturers m ON m.id=p.manufacturer_id JOIN categories c ON c.id=p.category_id LEFT JOIN LATERAL (SELECT k.kind FROM part_claims k WHERE k.part_id=p.id AND k.approved_at IS NOT NULL AND lower(k.value)=lower($1) ORDER BY CASE k.kind WHEN 'oem' THEN 1 WHEN 'alternative' THEN 2 WHEN 'compatibility' THEN 3 ELSE 4 END LIMIT 1) claim ON true
  WHERE p.state='published' AND ($3::uuid IS NULL OR p.category_id=$3) AND ($5='' OR lower(m.name)=lower($5))
- AND ($1='' OR p.normalized_number=$2 OR to_tsvector('simple',p.name||' '||p.aliases) @@ plainto_tsquery('simple',$1) OR p.name % $1)
- ORDER BY (p.normalized_number=$2) DESC,(lower(p.name)=lower($1)) DESC,similarity(p.name,$1) DESC,p.id LIMIT 25 OFFSET $4`,
+ AND ($1='' OR claim.kind IS NOT NULL OR strpos(lower(p.original_number),lower($1))>0 OR lower(m.name)=lower($1) OR lower(c.name)=lower($1) OR p.normalized_number=$2 OR to_tsvector('simple',p.name||' '||p.aliases) @@ plainto_tsquery('simple',$1) OR p.name % $1)
+ ORDER BY (p.original_number=$1) DESC, CASE claim.kind WHEN 'oem' THEN 1 WHEN 'alternative' THEN 2 WHEN 'compatibility' THEN 3 ELSE 4 END,(p.normalized_number=$2) DESC,(lower(p.name)=lower($1)) DESC,similarity(p.name,$1) DESC,p.id LIMIT 25 OFFSET $4`,
     [t, normalizePartNumber(t), c, offset, brand],
   );
   return result.rows;

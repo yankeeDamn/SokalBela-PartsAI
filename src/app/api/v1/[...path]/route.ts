@@ -11,6 +11,48 @@ export async function GET(req: Request, { params }: Args) {
   try {
     const { path } = await params;
     const [key, id, sub] = path;
+    const url = new URL(req.url);
+    const offset = z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(10000)
+      .parse(url.searchParams.get("offset") ?? 0);
+    if (["parts", "manufacturers", "vehicles", "categories"].includes(key)) {
+      await throttle("public-catalogue", 1200);
+      if (key === "parts" && id === "search" && path.length === 2)
+        return json(
+          await search(
+            url.searchParams.get("q") ?? "",
+            url.searchParams.get("category"),
+            offset,
+            url.searchParams.get("brand") ?? "",
+          ),
+        );
+      if (key === "parts" && path.length === 2) {
+        const r = await pool().query(
+          "SELECT p.id,p.name,p.original_number,p.aliases,p.reviewed_at,m.name AS manufacturer,c.name AS category FROM parts p JOIN manufacturers m ON m.id=p.manufacturer_id JOIN categories c ON c.id=p.category_id WHERE p.id=$1 AND p.state='published'",
+          [uuid.parse(id)],
+        );
+        if (!r.rowCount) throw new Problem(404, "Part unavailable");
+        return json({ ...r.rows[0], fitment: "Unverified" });
+      }
+      const sql: Record<string, string> = {
+        manufacturers: "SELECT id,name FROM manufacturers",
+        categories: "SELECT id,name FROM categories",
+        vehicles: "SELECT id,name,manufacturer_id FROM vehicle_models",
+      };
+      if (path.length === 1 && sql[key])
+        return json(
+          (
+            await pool().query(
+              sql[key] + " ORDER BY name,id LIMIT 100 OFFSET $1",
+              [offset],
+            )
+          ).rows,
+        );
+      throw new Problem(404, "Unknown resource");
+    }
     const user = await requireUser();
     await throttle(user.id, 180);
     if (key === "organizations" && path.length === 1)
