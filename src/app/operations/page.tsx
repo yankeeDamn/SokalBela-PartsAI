@@ -62,12 +62,18 @@ export default async function Workspace({
         loadOptions("SELECT id,name FROM categories ORDER BY name LIMIT 250"),
       ])
     : [[], []];
+  const part = f("part", "Published catalogue ID", { initial: p.part });
   const task = (
     op: string,
     title: string,
     fields: Field[] = [],
     fixed: Record<string, string> = {},
   ) => <Task op={op} title={title} fields={fields} fixed={fixed} org={org} />;
+  const price = (v: unknown) =>
+    new Intl.NumberFormat("en-IN", {
+      style: "currency",
+      currency: "INR",
+    }).format(Number(v) / 100);
   return (
     <main id="main" className="content pilot-section">
       <p className="kicker">Business operations</p>
@@ -110,6 +116,32 @@ export default async function Workspace({
               </p>
             ))}
           </Panel>
+          {supplier && owner && (
+            <Panel title="Supplier verification">
+              {task("supplier-profile", "Submit for review", [
+                f("contact", "Business contact"),
+                f("reference", "Evidence reference and scope of supply"),
+              ])}
+            </Panel>
+          )}
+          {supplier && ["owner", "inventory"].includes(data.role) && (
+            <Panel title="My stock and prices">
+              {task("listing", "Save listing", [
+                part,
+                f("stock", "Available quantity", { type: "number", min: 0 }),
+                f("price", "Unit price in paise (₹1 = 100 paise)", {
+                  type: "number",
+                  min: 0,
+                }),
+              ])}
+              {data.listings.map((r) => (
+                <p key={r.id}>
+                  {r.name} · {r.stock} units · {price(r.unit_paise)} · updated{" "}
+                  {new Date(r.updated_at).toISOString().slice(0, 10)}
+                </p>
+              ))}
+            </Panel>
+          )}
           {admin && (
             <Panel title="Catalogue administration">
               {task("manufacturer", "Add manufacturer", [
@@ -120,6 +152,17 @@ export default async function Workspace({
                 f("manufacturer", "Manufacturer", { options: makes }),
                 f("name", "Model name"),
               ])}
+              {data.suppliers.map((s) => (
+                <article key={s.id}>
+                  <strong>{s.name}</strong>
+                  <p>
+                    {s.reference} · {s.contact}
+                  </p>
+                  {task("approve-supplier", "Verify supplier evidence", [], {
+                    id: s.id,
+                  })}
+                </article>
+              ))}
             </Panel>
           )}
           {(admin ||

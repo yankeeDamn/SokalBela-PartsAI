@@ -1,6 +1,7 @@
 import { platform, audit, asMember, Problem, type Context } from "./db";
 import { draft, draftSchema, review, short, uuid, note } from "./catalogue";
 import { imports } from "./imports";
+import { command } from "./procurement";
 export async function act(
   ctx: Context,
   op: string,
@@ -56,7 +57,7 @@ export async function act(
     await audit(ctx, "identify", r.rows[0].id);
     return r.rows[0];
   }
-  throw new Problem(404, "Unknown operation");
+  return command(ctx, op, f);
 }
 export async function snapshot(user: string, org: string) {
   return asMember(user, org, async (ctx) => {
@@ -77,6 +78,10 @@ export async function snapshot(user: string, org: string) {
         "SELECT id,name,original_number,state,reviewer,contributor,source,permission FROM parts WHERE state<>'published' AND (owner_org=$1 OR reviewer=$2 OR platform_access('catalogue')) ORDER BY created_at DESC LIMIT 50",
         [org, user],
       ),
+      listings: await list(
+        "SELECT l.id,p.name,l.stock,l.unit_paise,l.updated_at FROM listings l JOIN parts p ON p.id=l.part_id WHERE supplier=$1 ORDER BY updated_at DESC LIMIT 50",
+        [org],
+      ),
       jobs: await list(
         "SELECT j.id,j.created_at,count(*) FILTER(WHERE r.status='pending') AS pending,count(*) FILTER(WHERE r.status='error') AS errors,count(*) FILTER(WHERE r.status='draft') AS drafts FROM import_jobs j JOIN import_rows r ON r.job_id=j.id WHERE org_id=$1 GROUP BY j.id ORDER BY j.created_at DESC LIMIT 20",
         [org],
@@ -87,6 +92,11 @@ export async function snapshot(user: string, org: string) {
       identifications: await list(
         "SELECT id,markings,created_at FROM identifications ORDER BY created_at DESC LIMIT 25",
       ),
+      suppliers: admin
+        ? await list(
+            "SELECT o.id,o.name,o.region,e.reference,e.contact FROM supplier_evidence e JOIN organizations o ON o.id=e.org_id WHERE NOT o.verified ORDER BY e.updated_at LIMIT 50",
+          )
+        : [],
       reviewers: admin
         ? await list(
             "SELECT DISTINCT u.id,u.name FROM platform_roles r JOIN users u ON u.id=r.user_id WHERE r.role IN ('admin','verifier') AND NOT u.suspended ORDER BY u.name LIMIT 50",
