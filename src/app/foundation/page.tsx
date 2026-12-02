@@ -38,12 +38,15 @@ export default async function FoundationCentre({
     names.map((name) => ({ id: name, name }));
   const contributor =
     data.catalogue ||
-    (active.kind === "supplier" && ["owner", "inventory"].includes(active.role));
+    (active.kind === "supplier" &&
+      ["owner", "inventory"].includes(active.role));
   return (
     <main id="main" className="content document">
       <p className="kicker">Foundation centres</p>
       <h1>Automotive data centre</h1>
-      <p>{active.name} · {active.role}</p>
+      <p>
+        {active.name} · {active.role}
+      </p>
       <nav className="actions" aria-label="Organization selection">
         {all.map((org) => (
           <Link key={org.id} href={"/foundation/?org=" + org.id}>
@@ -52,7 +55,10 @@ export default async function FoundationCentre({
         ))}
       </nav>
       <div className="actions">
-        <Link className="button secondary" href={"/operations/?org=" + active.id}>
+        <Link
+          className="button secondary"
+          href={"/operations/?org=" + active.id}
+        >
           Existing catalogue and sourcing
         </Link>
         <Link className="button secondary" href={"/studio/?org=" + active.id}>
@@ -84,13 +90,20 @@ export default async function FoundationCentre({
           </>
         )}
         {data.brands.map((r) => (
-          <p key={r.id}>{r.name} · {r.manufacturer}</p>
+          <p key={r.id}>
+            {r.name} · {r.manufacturer}
+          </p>
         ))}
         {data.variants.map((r) => (
-          <p key={r.id}>{r.model} · {r.name} · {r.source}</p>
+          <p key={r.id}>
+            {r.model} · {r.name}
+            {data.catalogue && " · " + r.source}
+          </p>
         ))}
         {data.attributes.map((r) => (
-          <p key={r.id}>{r.category} · {r.name} ({r.unit})</p>
+          <p key={r.id}>
+            {r.category} · {r.name} ({r.unit})
+          </p>
         ))}
         {contributor &&
           task("add-claim", "Save evidence claim", [
@@ -98,7 +111,12 @@ export default async function FoundationCentre({
             {
               key: "kind",
               label: "Claim type",
-              options: choices("oem", "compatibility", "alternative", "specification"),
+              options: choices(
+                "oem",
+                "compatibility",
+                "alternative",
+                "specification",
+              ),
             },
             field("label", "Label"),
             field("value", "Verified source value"),
@@ -109,8 +127,12 @@ export default async function FoundationCentre({
           ])}
         {data.claims.map((r) => (
           <article key={r.id}>
-            <strong>{r.name} · {r.label}: {r.value}</strong>
-            <p>{r.kind} · {r.approved_at ? "Approved" : "Pending review"}</p>
+            <strong>
+              {r.name} · {r.label}: {r.value}
+            </strong>
+            <p>
+              {r.kind} · {r.approved_at ? "Approved" : "Pending review"}
+            </p>
             <p>{r.public_source}</p>
             {data.verifier &&
               !r.approved_at &&
@@ -138,7 +160,9 @@ export default async function FoundationCentre({
             <Link href={"/api/media/" + r.id + "?org=" + active.id}>
               {r.name} · {r.view_type}
             </Link>
-            <p>{r.attribution} · {r.licence}</p>
+            <p>
+              {r.attribution} · {r.licence}
+            </p>
             <p>
               {r.approved_at ? "Approved" : "Pending"} · Dataset rights:{" "}
               {r.dataset_rights ? "Yes" : "No"} ·{" "}
@@ -163,7 +187,9 @@ export default async function FoundationCentre({
           {data.users.map((r) => (
             <article key={r.id}>
               <strong>{r.name}</strong>
-              <p>{r.suspended ? "Suspended" : "Active"} · {r.id}</p>
+              <p>
+                {r.suspended ? "Suspended" : "Active"} · {r.id}
+              </p>
               {!r.protected &&
                 r.id !== user.id &&
                 task(
@@ -176,9 +202,14 @@ export default async function FoundationCentre({
           ))}
           <h3>Organizations</h3>
           {data.organizations.map((r) => (
-            <p key={r.id}>{r.name} · {r.kind} · {r.region} · {r.verified ? "Verified" : "Unverified"}</p>
+            <p key={r.id}>
+              {r.name} · {r.kind} · {r.region} ·{" "}
+              {r.verified ? "Verified" : "Unverified"}
+            </p>
           ))}
-          <Link href={"/studio/?org=" + active.id}>Platform metrics and dataset review</Link>
+          <Link href={"/studio/?org=" + active.id}>
+            Platform metrics and dataset review
+          </Link>
         </section>
       )}
     </main>
