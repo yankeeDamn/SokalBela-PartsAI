@@ -71,7 +71,9 @@ try {
     assert.ok((await anonymous.get("/")).ok());
     assert.equal((await anonymous.get("/api/v1/organizations")).status(), 401);
     assert.equal(
-      (await anonymous.get("/api/media/00000000-0000-4000-8000-000000000000")).status(),
+      (
+        await anonymous.get("/api/media/00000000-0000-4000-8000-000000000000")
+      ).status(),
       404,
     );
   });
@@ -106,26 +108,36 @@ try {
         headers: { "x-organization": buyer.org },
       });
       assert.equal(denied.status(), 403);
-      await ok(buyer.c, "/api/v1/parts/identify", {
-        markings: "STAGING TEST " + nonce,
-      }, buyer.org);
+      await ok(
+        buyer.c,
+        "/api/v1/parts/identify",
+        { markings: "STAGING TEST " + nonce },
+        buyer.org,
+      );
       const own = await buyer.c.get("/api/v1/workspace", {
         headers: { "x-organization": buyer.org },
       });
       assert.ok(own.ok());
-      assert.ok((await own.json()).identifications.some((x) => x.markings.includes(nonce)));
+      assert.ok(
+        (await own.json()).identifications.some((x) => x.markings.includes(nonce)),
+      );
       const other = await seller.c.get("/api/v1/workspace", {
         headers: { "x-organization": seller.org },
       });
       assert.ok(other.ok());
       assert.equal((await other.json()).identifications.length, 0);
-      await ok(seller.c, "/api/v1/workspace/supplier-profile", {
-        reference: "STAGING TEST ONLY",
-        contact: "STAGING TEST ONLY",
-      }, seller.org);
-      const forbidden = await post(seller.c, "/api/v1/workspace/approve-supplier", {
-        id: seller.org,
-      }, seller.org);
+      await ok(
+        seller.c,
+        "/api/v1/workspace/supplier-profile",
+        { reference: "STAGING TEST ONLY", contact: "STAGING TEST ONLY" },
+        seller.org,
+      );
+      const forbidden = await post(
+        seller.c,
+        "/api/v1/workspace/approve-supplier",
+        { id: seller.org },
+        seller.org,
+      );
       assert.equal(forbidden.status(), 403);
     });
     await check("mobile workspace, OCR and offline navigation", async () => {
@@ -139,7 +151,9 @@ try {
         hasTouch: true,
       });
       const page = await context.newPage();
-      await page.goto(origin + "/operations/?org=" + buyer.org, { timeout: 90000 });
+      await page.goto(origin + "/operations/?org=" + buyer.org, {
+        timeout: 90000,
+      });
       await page.getByText("Mobile part capture and identification").click();
       const panel = page.locator("details").filter({
         hasText: "Mobile part capture and identification",
@@ -162,11 +176,17 @@ try {
         buffer: Buffer.from(png, "base64"),
       });
       await panel.getByRole("button", { name: "Read markings (OCR)" }).click();
-      await panel.getByText("Review and correct the markings before submitting.", { exact: true }).waitFor({ timeout: 90000 });
+      await panel
+        .getByText("Review and correct the markings before submitting.", {
+          exact: true,
+        })
+        .waitFor({ timeout: 90000 });
       const marking = await panel.getByLabel("Confirm part markings").inputValue();
       assert.match(marking.replace(/\s/g, ""), /AB12345/i);
       await panel.getByRole("button", { name: "Submit identification request" }).click();
-      await panel.getByText("Identification request saved", { exact: false }).waitFor();
+      await panel
+        .getByText("Identification request saved", { exact: false })
+        .waitFor();
       const dimensions = await page.evaluate(() => ({
         width: document.documentElement.clientWidth,
         scroll: document.documentElement.scrollWidth,
