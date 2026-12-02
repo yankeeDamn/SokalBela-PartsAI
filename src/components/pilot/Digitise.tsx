@@ -4,6 +4,9 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { send } from "./Forms";
 
+type CreateWorker = typeof import("tesseract.js").createWorker;
+type OCRWorker = Awaited<ReturnType<CreateWorker>>;
+
 const fields = [
   "manufacturer",
   "category",
@@ -25,11 +28,12 @@ export function Digitise({ org }: { org: string }) {
     if (!file || busy) return;
     setBusy(true);
     setMessage("");
-    let worker: Awaited<
-      ReturnType<typeof import("tesseract.js").createWorker>
-    > | undefined;
+    let worker: OCRWorker | undefined;
     try {
-      if (file.size > 3_000_000 || !["image/png", "image/jpeg", "image/webp"].includes(file.type))
+      if (
+        file.size > 3_000_000 ||
+        !["image/png", "image/jpeg", "image/webp"].includes(file.type)
+      )
         throw Error("Choose a supported image up to 3 MB.");
       const bitmap = await createImageBitmap(file);
       const pixels = bitmap.width * bitmap.height;
@@ -70,7 +74,12 @@ export function Digitise({ org }: { org: string }) {
           onChange={(e) => setFile(e.target.files?.[0] ?? null)}
         />
       </label>
-      <button type="button" className="button secondary" disabled={!file || busy} onClick={() => void readImage()}>
+      <button
+        type="button"
+        className="button secondary"
+        disabled={!file || busy}
+        onClick={() => void readImage()}
+      >
         Extract text locally
       </button>
       <label>
@@ -99,7 +108,9 @@ export function Digitise({ org }: { org: string }) {
             form.reset();
             router.refresh();
           } catch (error) {
-            setMessage(error instanceof Error ? error.message : "Queue failed.");
+            setMessage(
+              error instanceof Error ? error.message : "Queue failed.",
+            );
           } finally {
             setBusy(false);
           }
