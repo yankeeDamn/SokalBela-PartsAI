@@ -765,3 +765,72 @@ figcaption {
 .workspace-panel p {
   margin-block: 6px;
 }
+
+/* Session-aware navigation: keep account actions visible at every width. */
+.account-header {
+  gap: 18px;
+  flex-wrap: wrap;
+  padding-block: 12px;
+}
+.account-header .main-nav {
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px 18px;
+}
+.account-header .account-nav {
+  margin: 0;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.account-header .account-nav .button {
+  min-height: 44px;
+  padding: 9px 13px;
+  white-space: nowrap;
+}
+.account-header .account-nav .primary:hover {
+  color: var(--navy);
+}
+.account-header .account-nav output {
+  flex-basis: 100%;
+  color: #fecaca;
+}
+#profile {
+  scroll-margin-top: 16px;
+}
+#profile h2 {
+  font-size: 1.25rem;
+}
+@media (max-width: 1100px) {
+  .account-header .main-nav {
+    order: 3;
+    flex-basis: 100%;
+    justify-content: flex-start;
+    margin: 0;
+  }
+  .account-header .account-nav {
+    margin-left: auto;
+  }
+}
+@media (max-width: 650px) {
+  .account-header {
+    gap: 10px;
+  }
+  .account-header .account-nav {
+    flex-basis: 100%;
+    order: 2;
+    margin: 0;
+  }
+  .account-header .account-nav .button {
+    flex: 1 1 auto;
+  }
+  .account-header .main-nav {
+    gap: 4px 16px;
+  }
+  .account-header .main-nav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding-block: 8px;
+  }
+}
