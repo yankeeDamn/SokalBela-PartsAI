@@ -111,8 +111,11 @@ export function draftRows(
     !details.permission_scope.trim()
   )
     throw Error("Confirm the document, owner and permission.");
+  const source = details.source_owner + " / " + details.document_reference;
+  if (source.length > 1180 || details.permission_scope.length > 1200)
+    throw Error("Shorten the source reference or permission.");
   if (selected.some((row) => !completeRow(row, categories)))
-    throw Error("Complete the part name, number and category for selected rows.");
+    throw Error("Check the selected part name, number and category.");
   if (repeatedNumbers(selected).size)
     throw Error("Resolve repeated part numbers before queuing.");
   return selected.map((row) => ({
