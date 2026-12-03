@@ -20,7 +20,12 @@ export default async function Suppliers({
   if (p.part && !part) notFound();
   const rows = part
     ? await exactSuppliers(part.id, region)
-    : (await pool().query("SELECT * FROM supplier_directory($1,$2)", [region, category])).rows;
+    : (
+        await pool().query("SELECT * FROM supplier_directory($1,$2)", [
+          region,
+          category,
+        ])
+      ).rows;
   const quoteLink = (region: string) =>
     "/operations/?" +
     new URLSearchParams({ part: part!.id, region, section: "rfq" }) +
@@ -79,7 +84,9 @@ export default async function Suppliers({
           )}
         </article>
       ))}
-      {rows === null && <p>Exact-part supplier discovery is not available yet.</p>}
+      {rows === null && (
+        <p>Exact-part supplier discovery is not available yet.</p>
+      )}
       {rows?.length === 0 && (
         <p>No reviewed supplier listing matches these filters.</p>
       )}

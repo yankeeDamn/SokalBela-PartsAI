@@ -64,7 +64,9 @@ export function Capture({ org }: { org?: string }) {
     } catch {
       if (active.current) {
         stopCamera();
-        setMessage("Camera unavailable or permission denied. Upload a photo instead.");
+        setMessage(
+          "Camera unavailable or permission denied. Upload a photo instead.",
+        );
       }
     } finally {
       setOpening(false);
@@ -75,7 +77,10 @@ export function Capture({ org }: { org?: string }) {
     const source = video.current;
     if (!source?.videoWidth || !source.videoHeight || busy) return;
     const canvas = document.createElement("canvas");
-    const scale = Math.min(1, 1600 / Math.max(source.videoWidth, source.videoHeight));
+    const scale = Math.min(
+      1,
+      1600 / Math.max(source.videoWidth, source.videoHeight),
+    );
     canvas.width = Math.round(source.videoWidth * scale);
     canvas.height = Math.round(source.videoHeight * scale);
     const ctx = canvas.getContext("2d");
@@ -86,17 +91,23 @@ export function Capture({ org }: { org?: string }) {
     ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
     stopCamera();
     setBusy(true);
-    canvas.toBlob((blob) => {
-      setBusy(false);
-      if (!blob || blob.size > 3_000_000) {
-        setMessage("Unable to capture a photo under 3 MB.");
-        return;
-      }
-      setFile(new File([blob], "camera.jpg", { type: "image/jpeg" }));
-      setMarkings("");
-      setMatches(null);
-      setMessage("Photo captured. Read markings or barcode to find the part.");
-    }, "image/jpeg", 0.85);
+    canvas.toBlob(
+      (blob) => {
+        setBusy(false);
+        if (!blob || blob.size > 3_000_000) {
+          setMessage("Unable to capture a photo under 3 MB.");
+          return;
+        }
+        setFile(new File([blob], "camera.jpg", { type: "image/jpeg" }));
+        setMarkings("");
+        setMatches(null);
+        setMessage(
+          "Photo captured. Read markings or barcode to find the part.",
+        );
+      },
+      "image/jpeg",
+      0.85,
+    );
   }
 
   async function findMatches() {
@@ -106,7 +117,10 @@ export function Capture({ org }: { org?: string }) {
     setMatches(null);
     setMessage("");
     try {
-      const response = await fetch("/api/v1/parts/search?" + new URLSearchParams({ q }), { cache: "no-store" });
+      const response = await fetch(
+        "/api/v1/parts/search?" + new URLSearchParams({ q }),
+        { cache: "no-store" },
+      );
       if (!response.ok) throw Error("Search unavailable. Please try again.");
       setMatches(await response.json());
     } catch {
@@ -164,7 +178,9 @@ export function Capture({ org }: { org?: string }) {
       }
       setMarkings(result.trim().slice(0, 1200));
       setMatches(null);
-      setMessage("Review the markings. Keep only the part number, then find matching parts.");
+      setMessage(
+        "Review the markings. Keep only the part number, then find matching parts.",
+      );
     } catch (error) {
       setMessage(
         error instanceof Error ? error.message : "Unable to read image.",
@@ -217,12 +233,24 @@ export function Capture({ org }: { org?: string }) {
           {opening ? "Opening camera…" : "Open camera"}
         </button>
         {(camera || opening) && (
-          <button type="button" className="button secondary" onClick={stopCamera}>
+          <button
+            type="button"
+            className="button secondary"
+            onClick={stopCamera}
+          >
             Close camera
           </button>
         )}
       </div>
-      <video ref={video} muted playsInline autoPlay hidden={!camera} className="capture-video" aria-label="Live camera preview" />
+      <video
+        ref={video}
+        muted
+        playsInline
+        autoPlay
+        hidden={!camera}
+        className="capture-video"
+        aria-label="Live camera preview"
+      />
       {camera && (
         <button type="button" className="button primary" onClick={takePhoto}>
           Take photo
@@ -285,12 +313,20 @@ export function Capture({ org }: { org?: string }) {
         />
       </label>
       {markings.trim().length > 160 && (
-        <p>Keep only the part number or name (up to 160 characters) to search.</p>
+        <p>
+          Keep only the part number or name (up to 160 characters) to search.
+        </p>
       )}
       <button
         type="button"
         className="button primary"
-        disabled={busy || camera || opening || !markings.trim() || markings.trim().length > 160}
+        disabled={
+          busy ||
+          camera ||
+          opening ||
+          !markings.trim() ||
+          markings.trim().length > 160
+        }
         onClick={() => void findMatches()}
       >
         Find matching parts
@@ -298,27 +334,51 @@ export function Capture({ org }: { org?: string }) {
       {matches !== null && (
         <section className="capture-matches" aria-live="polite">
           <h3>Possible catalogue matches</h3>
-          <p>Check the marking, manufacturer and fitment before choosing a part.</p>
-          {matches.length === 0 && <p>No published matches. Correct the marking or request identification.</p>}
+          <p>
+            Check the marking, manufacturer and fitment before choosing a part.
+          </p>
+          {matches.length === 0 && (
+            <p>
+              No published matches. Correct the marking or request
+              identification.
+            </p>
+          )}
           {matches.map((part) => (
             <article key={part.id} className="workspace-panel">
               <strong>{part.name}</strong>
-              <p>{part.original_number} · {part.manufacturer} · {part.category}</p>
+              <p>
+                {part.original_number} · {part.manufacturer} · {part.category}
+              </p>
               <p>{part.match}</p>
               <div className="actions">
-                <Link className="button secondary" href={"/discover/" + part.id + "/"}>Part details and suppliers</Link>
-                <Link className="text-link" href={"/suppliers/?part=" + part.id}>Find verified suppliers</Link>
+                <Link
+                  className="button secondary"
+                  href={"/discover/" + part.id + "/"}
+                >
+                  Part details and suppliers
+                </Link>
+                <Link
+                  className="text-link"
+                  href={"/suppliers/?part=" + part.id}
+                >
+                  Find verified suppliers
+                </Link>
               </div>
             </article>
           ))}
         </section>
       )}
       {org ? (
-        <button className="button secondary" disabled={busy || camera || opening || !markings.trim()}>
+        <button
+          className="button secondary"
+          disabled={busy || camera || opening || !markings.trim()}
+        >
           {busy ? "Working…" : "Submit identification request"}
         </button>
       ) : (
-        <Link className="text-link" href="/workspace/">Sign in to request identification</Link>
+        <Link className="text-link" href="/workspace/">
+          Sign in to request identification
+        </Link>
       )}
       <output aria-live="polite">{message}</output>
       <p>

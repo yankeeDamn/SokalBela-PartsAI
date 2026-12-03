@@ -29,10 +29,14 @@ test("manual capture confirmation uses the existing tenant request workflow", as
     await expect(
       panel.getByRole("button", { name: "Read barcode" }),
     ).toBeDisabled();
-    await expect(panel.getByRole("button", { name: "Open camera" })).toBeVisible();
+    await expect(
+      panel.getByRole("button", { name: "Open camera" }),
+    ).toBeVisible();
     await panel.getByLabel("Confirm part markings").fill("FIXTURE AB12345");
     await panel.getByRole("button", { name: "Find matching parts" }).click();
-    await expect(panel.getByText("No published matches.", { exact: false })).toBeVisible();
+    await expect(
+      panel.getByText("No published matches.", { exact: false }),
+    ).toBeVisible();
     await panel
       .getByRole("button", { name: "Submit identification request" })
       .click();
