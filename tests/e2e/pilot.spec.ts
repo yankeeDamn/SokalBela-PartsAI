@@ -134,6 +134,43 @@ test("independent identities, governed import, supplier matching and idempotent 
     expect(snap.jobs[0].drafts).toBe("1");
     expect(snap.jobs[0].errors).toBe("1");
     const part = snap.parts[0].id;
+    expect(snap.errors[0].correction.manufacturer).toBe("Missing fixture");
+    const corrected = {
+      ...row,
+      original_part_number: "00-FIX-" + nonce,
+      id: queued.id,
+      row_no: 2,
+    };
+    expect(
+      (
+        await send(
+          other.c,
+          "/api/v1/workspace/retry-import-row",
+          corrected,
+          other.org,
+        )
+      ).status(),
+    ).toBe(404);
+    expect(
+      (
+        await send(
+          seller.c,
+          "/api/v1/workspace/retry-import-row",
+          { ...corrected, row_no: 1 },
+          seller.org,
+        )
+      ).status(),
+    ).toBe(409);
+    await seller.act("retry-import-row", corrected);
+    await seller.act("process-import", { id: queued.id });
+    const repaired = await (
+      await seller.c.get("/api/v1/workspace", {
+        headers: { "x-organization": seller.org },
+      })
+    ).json();
+    expect(repaired.jobs[0].drafts).toBe("2");
+    expect(repaired.jobs[0].errors).toBe("0");
+    expect(repaired.errors).toHaveLength(0);
     expect((await seller.c.get("/api/v1/parts/" + part)).status()).toBe(404);
     await seller.act("review", { id: part, step: "submitted" });
     await admin.act("review", {
