@@ -38,8 +38,8 @@ jobs:
       - name: Show formatting corrections on failure
         if: failure() && steps.formatting.outcome == 'failure'
         run: |
-          npm exec -- prettier --write src/components/pilot/BulkDigitise.tsx src/modules/digitisation/catalogue-rows.ts
-          git diff -- src/components/pilot/BulkDigitise.tsx src/modules/digitisation/catalogue-rows.ts
+          npm run format
+          git diff -- src tests
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
