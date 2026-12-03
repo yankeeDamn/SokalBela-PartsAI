@@ -1395,3 +1395,24 @@ figcaption {
     white-space: normal;
   }
 }
+
+.capture-video {
+  display: block;
+  width: 100%;
+  max-height: 360px;
+  object-fit: contain;
+  border-radius: 12px;
+  background: var(--navy);
+}
+.capture-video[hidden] {
+  display: none;
+}
+.capture-matches,
+.supplier-match {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.supplier-match {
+  padding-block: 14px;
+  border-bottom: 1px solid var(--line);
+}
