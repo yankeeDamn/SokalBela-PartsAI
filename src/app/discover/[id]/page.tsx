@@ -3,7 +3,15 @@ import Link from "next/link";
 import Image from "next/image";
 import { uuid } from "@/server/catalogue";
 import { details } from "@/server/discovery";
+import { SharePart } from "@/components/pilot/SharePart";
 export const dynamic = "force-dynamic";
+
+const evidenceGroups = [
+  ["specification", "Technical specifications"],
+  ["compatibility", "Vehicle fitment"],
+  ["alternative", "Approved alternatives"],
+] as const;
+
 export default async function Part({
   params,
 }: {
@@ -14,50 +22,88 @@ export default async function Part({
   const p = await details(id);
   if (!p) notFound();
   return (
-    <main id="main" className="content document">
+    <main id="main" className="content pilot-section">
+      <Link className="text-link" href="/discover/">
+        Back to parts search
+      </Link>
       <p className="kicker">Published identity</p>
       <h1>{p.name}</h1>
-      <p>
-        {p.manufacturer} · {p.category}
-      </p>
-      <h2>{p.original_number}</h2>
-      <p>
-        Identity reviewed {new Date(p.reviewed_at).toISOString().slice(0, 10)}.
-        Catalogue ID: {id}
-      </p>
-      {p.media.map((m) => (
-        <figure key={m.id}>
-          <a href={"/api/media/" + m.id} target="_blank" rel="noreferrer">
-            <Image
-              unoptimized
-              src={"/api/media/" + m.id + "?thumb=1"}
-              alt={m.view_type + " · " + m.attribution}
-              height={240}
-              width={300}
-            />
-          </a>
-          <figcaption>
-            {m.illustrative ? "Illustrative · " : ""}
-            {m.view_type} · {m.attribution}
-          </figcaption>
-        </figure>
-      ))}
-      {p.claims.map((c) => (
-        <p key={c.kind + c.label + c.value}>
-          <strong>{c.label}</strong> {c.value} · {c.public_source}
+      <section className="workspace-panel" aria-label="Part identity">
+        <h2>{p.original_number}</h2>
+        <p>
+          {p.manufacturer} · {p.category}
         </p>
-      ))}
-      {!p.claims.some((c) => c.kind === "compatibility") && (
-        <p>Vehicle fitment is unverified.</p>
-      )}
-      <div className="actions">
-        <Link className="text-link" href={"/compare/?a=" + id}>
-          Compare parts
-        </Link>
-        <Link className="text-link" href={"/operations/?part=" + id}>
-          Open in workspace
-        </Link>
-      </div>
+        <p>
+          Identity reviewed {new Date(p.reviewed_at).toISOString().slice(0, 10)}
+          .
+        </p>
+        <small>Catalogue ID: {id}</small>
+        <div className="actions">
+          <SharePart id={id} />
+          <Link className="button secondary" href={"/compare/?a=" + id}>
+            Compare parts
+          </Link>
+          <Link className="button primary" href={"/operations/?part=" + id}>
+            Open in workspace
+          </Link>
+        </div>
+      </section>
+      <section className="workspace-panel">
+        <h2>Technical images</h2>
+        {!p.media.length && <p>No approved technical images yet.</p>}
+        {p.media.map((m) => (
+          <figure key={m.id}>
+            <a href={"/api/media/" + m.id} target="_blank" rel="noreferrer">
+              <Image
+                unoptimized
+                src={"/api/media/" + m.id + "?thumb=1"}
+                alt={m.view_type + " · " + m.attribution}
+                height={240}
+                width={300}
+                style={{ maxWidth: "100%", height: "auto" }}
+              />
+            </a>
+            <figcaption>
+              {m.illustrative ? "Illustrative · " : ""}
+              {m.view_type} · {m.attribution} · {m.licence}
+            </figcaption>
+          </figure>
+        ))}
+      </section>
+      {evidenceGroups.map(([kind, heading]) => {
+        const claims = p.claims.filter((c) => c.kind === kind);
+        return (
+          <section className="workspace-panel" key={kind}>
+            <h2>{heading}</h2>
+            {!claims.length && <p>No reviewed evidence available.</p>}
+            {claims.map((c, i) => (
+              <article key={i}>
+                <p>
+                  <strong>{c.label}</strong> · {c.value}
+                </p>
+                <small>Evidence: {c.public_source}</small>
+                {kind === "alternative" && c.alternative && (
+                  <p>
+                    <Link href={"/discover/" + c.alternative + "/"}>
+                      View reviewed alternative
+                    </Link>
+                  </p>
+                )}
+              </article>
+            ))}
+            {kind === "compatibility" && !claims.length && (
+              <p>Vehicle fitment is unverified.</p>
+            )}
+            {kind === "alternative" && (
+              <p>Check application and dimensions before substitution.</p>
+            )}
+          </section>
+        );
+      })}
+      <p>
+        Identity review does not establish universal fitment, current stock or
+        interchangeability.
+      </p>
     </main>
   );
 }
