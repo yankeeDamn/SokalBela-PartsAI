@@ -122,26 +122,16 @@ export default async function Workspace({
           <nav className="management-nav" aria-label="Operations sections">
             <Link href={"/workspace/?org=" + org}>Workspace overview</Link>
             <Link href={"/foundation/?org=" + org}>Data centre</Link>
-            <Link href={operationLink("capture")}>
-              Identify parts
-            </Link>
+            <Link href={operationLink("capture")}>Identify parts</Link>
             {admin && (
-              <Link href={operationLink("administration")}>
-                Master data
-              </Link>
+              <Link href={operationLink("administration")}>Master data</Link>
             )}
             {(admin ||
               (supplier && ["owner", "inventory"].includes(data.role))) && (
-              <Link href={operationLink("imports")}>
-                Draft imports
-              </Link>
+              <Link href={operationLink("imports")}>Draft imports</Link>
             )}
-            <Link href={operationLink("review")}>
-              Review queue
-            </Link>
-            <Link href={operationLink("orders")}>
-              Orders
-            </Link>
+            <Link href={operationLink("review")}>Review queue</Link>
+            <Link href={operationLink("orders")}>Orders</Link>
           </nav>
           <Panel
             title="Mobile part capture and identification"
@@ -192,8 +182,7 @@ export default async function Workspace({
             ) && (
               <Panel title="Create RFQ">
                 <p className="management-hint">
-                  Search for a published part first to start a quotation with
-                  its catalogue reference.
+                  Find a published part to start a quotation.
                 </p>
                 <Link className="button secondary" href="/discover/">
                   Find a published part
@@ -362,8 +351,7 @@ export default async function Workspace({
               open={p.section === "imports" || undefined}
             >
               <p className="management-hint">
-                Process queued rows to create drafts. Rows with errors are not
-                published.
+                Process queued rows to create drafts, not published parts.
               </p>
               {task("draft", "Save draft", [
                 f("manufacturer", "Manufacturer", { options: makes }),
