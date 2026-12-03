@@ -113,10 +113,7 @@ export default async function FoundationCentre({
               {
                 key: "category",
                 label: "Category",
-                options: data.categories.map((c) => ({
-                  id: c.id,
-                  name: c.name,
-                })),
+                options: data.categories.map((c) => ({ id: c.id, name: c.name })),
               },
               field("name", "Attribute name"),
               field("unit", "Measurement unit"),
@@ -219,13 +216,10 @@ export default async function FoundationCentre({
         ))}
         {data.media.length === 0 && (
           <p className="management-hint">
-            No technical images yet. Open a catalogue draft to attach evidence.
+            No images yet. Open a catalogue draft to attach evidence.
           </p>
         )}
-        <Link
-          className="button secondary"
-          href={operationLink("review")}
-        >
+        <Link className="button secondary" href={operationLink("review")}>
           Upload images on editable catalogue drafts
         </Link>
       </section>
