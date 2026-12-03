@@ -9,11 +9,7 @@ export const dynamic = "force-dynamic";
 export default async function Suppliers({
   searchParams,
 }: {
-  searchParams: Promise<{
-    region?: string;
-    category?: string;
-    part?: string;
-  }>;
+  searchParams: Promise<{ region?: string; category?: string; part?: string }>;
 }) {
   const p = await searchParams;
   const region = (p.region ?? "").slice(0, 160),
@@ -95,8 +91,8 @@ export default async function Suppliers({
       )}
       {part && (
         <p>
-          An RFQ is sent to eligible verified suppliers for this exact part
-          and region; it is not a direct order or a promise from one seller.
+          An RFQ is sent to eligible verified suppliers for this exact part and
+          region; it is not a direct order or a promise from one seller.
         </p>
       )}
       <Link className="text-link" href="/discover/">
