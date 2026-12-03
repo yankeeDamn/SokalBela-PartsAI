@@ -169,6 +169,20 @@ test("publication, reviewed references and dataset rights follow withdrawal", as
     expect((await get("/api/v1/parts/" + alt.id)).fitment).toBe("Unverified");
     expect((await get(root + "/alternatives"))[0].alternative).toBe(alt.id);
     await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto("/discover/" + part.id + "/");
+    await expect(
+      page.getByRole("heading", { name: "Technical specifications" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Copy product link" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "View reviewed alternative" }),
+    ).toHaveAttribute("href", "/discover/" + alt.id + "/");
+    await expect(page.locator("main")).not.toContainText("Private test document");
+    await expect(page.locator("main")).not.toContainText(
+      "Pending technical note",
+    );
     await page.goto(
       "/compare/?" + new URLSearchParams({ a: part.id, b: alt.id }),
     );
