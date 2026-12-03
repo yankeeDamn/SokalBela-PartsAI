@@ -12,7 +12,10 @@ const values = ["Fixture", "Hub", "001-A", "Hub", "Owner", "PDF", "Test"];
 describe("mapped spreadsheet import", () => {
   it("keeps printed markings and excludes unrecognized price columns", () => {
     const rows = mappedImportRows(
-      [[...headers, "Private price"], [...values, "500"]],
+      [
+        [...headers, "Private price"],
+        [...values, "500"],
+      ],
       mapping,
       [],
     );
@@ -35,9 +38,9 @@ describe("mapped spreadsheet import", () => {
         [],
       ),
     ).toThrow(/distinct/);
-    expect(() => mappedImportRows([headers, values, values], mapping, [])).toThrow(
-      /Repeated/,
-    );
+    expect(() =>
+      mappedImportRows([headers, values, values], mapping, []),
+    ).toThrow(/Repeated/);
     expect(() =>
       mappedImportRows([headers, values.slice(0, 6)], mapping, []),
     ).toThrow(/required fields/);
