@@ -1157,10 +1157,13 @@ figcaption {
 }
 .bulk-review {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: 16px;
   margin-block: 20px;
 }
 .bulk-table-wrap {
+  min-width: 0;
   max-width: 100%;
   max-height: 520px;
   overflow: auto;
