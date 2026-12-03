@@ -15,9 +15,19 @@ const f = (key: string, label: string, extra: Partial<Field> = {}): Field => ({
 });
 const choices = (...items: string[]) =>
   items.map((name) => ({ id: name, name }));
-function Panel({ title, children }: { title: string; children: ReactNode }) {
+function Panel({
+  title,
+  children,
+  open,
+  id,
+}: {
+  title: string;
+  children: ReactNode;
+  open?: boolean;
+  id?: string;
+}) {
   return (
-    <details className="workspace-panel">
+    <details className="workspace-panel" id={id} open={open}>
       <summary>{title}</summary>
       {children}
     </details>
@@ -26,7 +36,7 @@ function Panel({ title, children }: { title: string; children: ReactNode }) {
 export default async function Workspace({
   searchParams,
 }: {
-  searchParams: Promise<{ org?: string; part?: string }>;
+  searchParams: Promise<{ org?: string; part?: string; section?: string }>;
 }) {
   const user = await currentUser();
   if (!user)
@@ -76,7 +86,7 @@ export default async function Workspace({
       currency: "INR",
     }).format(Number(v) / 100);
   return (
-    <main id="main" className="content pilot-section">
+    <main id="main" className="content pilot-section management-page">
       <p className="kicker">Business operations</p>
       <h1>Catalogue and sourcing</h1>
       <div className="actions">
@@ -107,7 +117,19 @@ export default async function Workspace({
           <p>
             {data.kind} · {data.role}
           </p>
-          <Panel title="Mobile part capture and identification">
+          <nav className="management-nav" aria-label="Operations sections">
+            <Link href={"/workspace/?org=" + org}>Workspace overview</Link>
+            <Link href={"/foundation/?org=" + org}>Data centre</Link>
+            <a href="#capture">Identify parts</a>
+            {admin && <a href="#administration">Master data</a>}
+            {(admin ||
+              (supplier && ["owner", "inventory"].includes(data.role))) && (
+              <a href="#imports">Draft imports</a>
+            )}
+            <a href="#review">Review queue</a>
+            <a href="#orders">Orders</a>
+          </nav>
+          <Panel title="Mobile part capture and identification" id="capture">
             <Capture org={org} />
           </Panel>
           <Panel title="Technical identification">
@@ -248,7 +270,7 @@ export default async function Workspace({
               </article>
             ))}
           </Panel>
-          <Panel title="Purchase orders">
+          <Panel title="Purchase orders" id="orders">
             {!data.orders.length && <p>No purchase orders yet.</p>}
             {data.orders.map((o) => (
               <article key={o.id}>
@@ -277,7 +299,11 @@ export default async function Workspace({
             ))}
           </Panel>
           {admin && (
-            <Panel title="Catalogue administration">
+            <Panel
+              title="Catalogue administration"
+              id="administration"
+              open={p.section === "administration" || undefined}
+            >
               {task("manufacturer", "Add manufacturer", [
                 f("name", "Manufacturer name"),
               ])}
@@ -301,7 +327,15 @@ export default async function Workspace({
           )}
           {(admin ||
             (supplier && ["owner", "inventory"].includes(data.role))) && (
-            <Panel title="Catalogue drafts and imports">
+            <Panel
+              title="Catalogue drafts and imports"
+              id="imports"
+              open={p.section === "imports" || undefined}
+            >
+              <p className="management-hint">
+                Process queued rows to create drafts. Rows with errors are not
+                published.
+              </p>
               {task("draft", "Save draft", [
                 f("manufacturer", "Manufacturer", { options: makes }),
                 f("category", "Category", { options: cats }),
@@ -333,7 +367,11 @@ export default async function Workspace({
               ))}
             </Panel>
           )}
-          <Panel title="Catalogue review queue">
+          <Panel
+            title="Catalogue review queue"
+            id="review"
+            open={p.section === "review" || undefined}
+          >
             {!data.parts.length && <p>No drafts or reviews available.</p>}
             {data.parts.map((r) => (
               <article key={r.id}>
