@@ -160,7 +160,11 @@ export default async function Workspace({
             ))}
           </Panel>
           {supplier && owner && (
-            <Panel title="Supplier verification" id="supplier-verification" open={p.section === "supplier-verification" || undefined}>
+            <Panel
+              title="Supplier verification"
+              id="supplier-verification"
+              open={p.section === "supplier-verification" || undefined}
+            >
               {task("supplier-profile", "Submit for review", [
                 f("contact", "Business contact"),
                 f("reference", "Evidence reference and scope of supply"),
@@ -168,7 +172,11 @@ export default async function Workspace({
             </Panel>
           )}
           {supplier && ["owner", "inventory"].includes(data.role) && (
-            <Panel title="My stock and prices" id="stock" open={p.section === "stock" || undefined}>
+            <Panel
+              title="My stock and prices"
+              id="stock"
+              open={p.section === "stock" || undefined}
+            >
               {task("listing", "Save listing", [
                 part,
                 f("stock", "Available quantity", { type: "number", min: 0 }),
@@ -223,7 +231,11 @@ export default async function Workspace({
                 ])}
               </Panel>
             )}
-          <Panel title={supplier ? "Invited RFQs" : "My RFQs and quotations"} id="quotations" open={p.section === "quotations" || undefined}>
+          <Panel
+            title={supplier ? "Invited RFQs" : "My RFQs and quotations"}
+            id="quotations"
+            open={p.section === "quotations" || undefined}
+          >
             {!data.rfqs.length && <p>No RFQs for this organization yet.</p>}
             {data.rfqs.map((r) => (
               <article key={r.id}>

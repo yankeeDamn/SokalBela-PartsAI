@@ -182,19 +182,40 @@ export default async function FoundationCentre({
       {contributor && (
         <section id="upload-guide" className="workspace-panel dashboard-guide">
           <h2>Upload a catalogue</h2>
-          <p>Choose the format you have. Original files must be authorized for the intended use.</p>
+          <p>
+            Choose the format you have. Original files must be authorized for
+            the intended use.
+          </p>
           <div className="dashboard-quick">
-            <a href="#bulk-import"><strong>PDF price list</strong><span>Extract several pages and check rows.</span></a>
-            <a href="#digitisation"><strong>Scanned page or image</strong><span>Read markings and correct OCR text.</span></a>
-            <Link href={operationLink("imports")}><strong>Excel or CSV</strong><span>Map columns and queue draft records.</span></Link>
+            <a href="#bulk-import">
+              <strong>PDF price list</strong>
+              <span>Extract several pages and check rows.</span>
+            </a>
+            <a href="#digitisation">
+              <strong>Scanned page or image</strong>
+              <span>Read markings and correct OCR text.</span>
+            </a>
+            <Link href={operationLink("imports")}>
+              <strong>Excel or CSV</strong>
+              <span>Map columns and queue draft records.</span>
+            </Link>
           </div>
           <ol>
             <li>Choose the manufacturer and category.</li>
             <li>Extract and review the original part numbers and names.</li>
             <li>Confirm display permissions and queue the draft rows.</li>
-            <li><Link href={operationLink("imports")}>Process the draft batch</Link>, then <Link href={operationLink("review")}>submit for review</Link>.</li>
+            <li>
+              <Link href={operationLink("imports")}>
+                Process the draft batch
+              </Link>
+              , then{" "}
+              <Link href={operationLink("review")}>submit for review</Link>.
+            </li>
           </ol>
-          <p>Nothing is published automatically. Private price data stays private.</p>
+          <p>
+            Nothing is published automatically. Private price data stays
+            private.
+          </p>
         </section>
       )}
       {contributor && (
