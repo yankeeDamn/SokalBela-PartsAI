@@ -73,6 +73,8 @@ export default async function Workspace({
         loadOptions("SELECT id,name FROM categories ORDER BY name LIMIT 250"),
       ])
     : [[], []];
+  const operationLink = (section: string) =>
+    "/operations/?org=" + org + "&section=" + section + "#" + section;
   const part = f("part", "Published catalogue ID", { initial: p.part });
   const task = (
     op: string,
@@ -120,24 +122,24 @@ export default async function Workspace({
           <nav className="management-nav" aria-label="Operations sections">
             <Link href={"/workspace/?org=" + org}>Workspace overview</Link>
             <Link href={"/foundation/?org=" + org}>Data centre</Link>
-            <Link href={"/operations/?org=" + org + "&section=capture#capture"}>
+            <Link href={operationLink("capture")}>
               Identify parts
             </Link>
             {admin && (
-              <Link href={"/operations/?org=" + org + "&section=administration#administration"}>
+              <Link href={operationLink("administration")}>
                 Master data
               </Link>
             )}
             {(admin ||
               (supplier && ["owner", "inventory"].includes(data.role))) && (
-              <Link href={"/operations/?org=" + org + "&section=imports#imports"}>
+              <Link href={operationLink("imports")}>
                 Draft imports
               </Link>
             )}
-            <Link href={"/operations/?org=" + org + "&section=review#review"}>
+            <Link href={operationLink("review")}>
               Review queue
             </Link>
-            <Link href={"/operations/?org=" + org + "&section=orders#orders"}>
+            <Link href={operationLink("orders")}>
               Orders
             </Link>
           </nav>
