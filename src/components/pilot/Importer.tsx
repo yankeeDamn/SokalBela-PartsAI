@@ -2,23 +2,20 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { send } from "./Forms";
-const required = [
-  "manufacturer",
-  "category",
-  "original_part_number",
-  "product_name",
-  "source_owner",
-  "document_reference",
-  "permission_scope",
-];
+import {
+  mappedImportRows,
+  requiredColumns as required,
+} from "@/modules/digitisation/import-preflight";
 export function Importer({ org }: { org: string }) {
   const router = useRouter();
   const [grid, setGrid] = useState<string[][]>([]),
     [mapping, setMapping] = useState<Record<string, string>>({}),
     [msg, setMsg] = useState(""),
-    [busy, setBusy] = useState(false);
+    [busy, setBusy] = useState(false),
+    [nonTextCells, setNonTextCells] = useState<boolean[][]>([]);
   async function load(file?: File) {
     setGrid([]);
+    setNonTextCells([]);
     setMsg("");
     if (!file) return;
     try {
@@ -74,6 +71,11 @@ export function Importer({ org }: { org: string }) {
         throw Error(
           "Format part numbers as text in Excel to preserve leading zeros.",
         );
+      setNonTextCells(
+        rows.slice(1).map((row) =>
+          row.map((value) => value != null && typeof value !== "string"),
+        ),
+      );
       setGrid([headers, ...values]);
       setMapping(
         Object.fromEntries(
@@ -123,17 +125,7 @@ export function Importer({ org }: { org: string }) {
             onClick={async () => {
               setBusy(true);
               try {
-                const rows = grid.slice(1).map((row) => ({
-                  ...Object.fromEntries(
-                    grid[0].map((h, i) => [h, row[i] ?? ""]),
-                  ),
-                  ...Object.fromEntries(
-                    required.map((k) => [
-                      k,
-                      row[grid[0].indexOf(mapping[k])] ?? "",
-                    ]),
-                  ),
-                }));
+                const rows = mappedImportRows(grid, mapping, nonTextCells);
                 await send("/api/v1/catalogue/import", { rows }, org);
                 setGrid([]);
                 setMsg(
