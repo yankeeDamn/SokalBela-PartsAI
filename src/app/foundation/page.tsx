@@ -36,12 +36,14 @@ export default async function FoundationCentre({
   const field = (key: string, label: string): Field => ({ key, label });
   const choices = (...names: string[]) =>
     names.map((name) => ({ id: name, name }));
+  const operationLink = (section: string) =>
+    "/operations/?org=" + active.id + "&section=" + section + "#" + section;
   const contributor =
     data.catalogue ||
     (active.kind === "supplier" &&
       ["owner", "inventory"].includes(active.role));
   return (
-    <main id="main" className="content document">
+    <main id="main" className="content management-page">
       <p className="kicker">Foundation centres</p>
       <h1>Automotive data centre</h1>
       <p>
@@ -65,13 +67,38 @@ export default async function FoundationCentre({
           Data Studio
         </Link>
       </div>
-      <section className="workspace-panel">
+      <nav className="management-nav" aria-label="Data centre sections">
+        <Link href={"/workspace/?org=" + active.id}>Workspace overview</Link>
+        <a href="#master-data">Master data</a>
+        {contributor && <a href="#digitisation">Digitisation</a>}
+        <a href="#technical-images">Technical images</a>
+        {data.admin && <a href="#super-admin">Super Admin</a>}
+      </nav>
+      <section id="master-data" className="workspace-panel">
         <h2>Automotive Master Data</h2>
+        <p className="management-hint">
+          Register manufacturers and categories before importing parts.
+        </p>
+        {data.catalogue && (
+          <Link
+            className="button secondary"
+            href={operationLink("administration")}
+          >
+            Manage manufacturers and categories
+          </Link>
+        )}
         {data.catalogue && (
           <>
             {task("brand", "Add brand", [
               field("name", "Brand name"),
-              field("manufacturer", "Manufacturer ID"),
+              {
+                key: "manufacturer",
+                label: "Manufacturer",
+                options: data.manufacturers.map((m) => ({
+                  id: m.id,
+                  name: m.name,
+                })),
+              },
             ])}
             {task("variant", "Add Indian vehicle variant", [
               {
@@ -83,7 +110,14 @@ export default async function FoundationCentre({
               field("source", "Authorized source reference"),
             ])}
             {task("attribute", "Add category attribute", [
-              field("category", "Category ID"),
+              {
+                key: "category",
+                label: "Category",
+                options: data.categories.map((c) => ({
+                  id: c.id,
+                  name: c.name,
+                })),
+              },
               field("name", "Attribute name"),
               field("unit", "Measurement unit"),
             ])}
@@ -144,15 +178,19 @@ export default async function FoundationCentre({
         ))}
       </section>
       {contributor && (
-        <section className="workspace-panel">
+        <section id="digitisation" className="workspace-panel">
           <h2>Catalogue Digitisation Studio</h2>
-          <Digitise org={active.id} />
-          <Link href={"/operations/?org=" + active.id}>
+          <Digitise
+            org={active.id}
+            manufacturers={data.manufacturers.map((m) => String(m.name))}
+            categories={data.categories.map((c) => String(c.name))}
+          />
+          <Link className="button secondary" href={operationLink("imports")}>
             Open existing CSV / Excel import and draft queue
           </Link>
         </section>
       )}
-      <section className="workspace-panel">
+      <section id="technical-images" className="workspace-panel">
         <h2>Technical Image Library</h2>
         <p>Only authorized evidence is eligible for independent approval.</p>
         {data.media.map((r) => (
@@ -176,7 +214,12 @@ export default async function FoundationCentre({
               task("approve-media", "Approve image rights", [], { id: r.id })}
           </article>
         ))}
-        <Link href={"/operations/?org=" + active.id}>
+        {data.media.length === 0 && (
+          <p className="management-hint">
+            No images yet. Open a catalogue draft to attach evidence.
+          </p>
+        )}
+        <Link className="button secondary" href={operationLink("review")}>
           Upload images on editable catalogue drafts
         </Link>
       </section>

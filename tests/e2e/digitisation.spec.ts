@@ -119,6 +119,14 @@ test("authorized PDF text and scanned pages stay on the device until draft confi
     await read.click();
     await expect(panel.getByText("Choose a valid PDF document.")).toBeVisible();
     await expect(queue).toBeDisabled();
+    await panel
+      .getByRole("link", {
+        name: "Open existing CSV / Excel import and draft queue",
+      })
+      .click();
+    const imports = view.locator("#imports");
+    await expect(imports).toHaveAttribute("open", "");
+    await expect(imports.getByText(/1 pending/)).toBeVisible();
   } finally {
     await ctx.close();
     await supplier.c.dispose();

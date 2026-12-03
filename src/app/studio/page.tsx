@@ -54,10 +54,16 @@ export default async function Studio({
     />
   );
   return (
-    <main id="main" className="content document">
+    <main id="main" className="content management-page">
+      <p className="kicker">Data operations</p>
       <h1>Automotive data studio</h1>
+      <nav className="management-nav" aria-label="Data studio navigation">
+        <Link href={"/workspace/?org=" + active.id}>Workspace overview</Link>
+        <Link href={"/foundation/?org=" + active.id}>Data centre</Link>
+        <Link href={"/operations/?org=" + active.id}>Sourcing</Link>
+      </nav>
       {data.metrics && (
-        <dl>
+        <dl className="management-grid">
           {Object.entries(data.metrics).map(([k, v]) => (
             <div key={k}>
               <dt>{k}</dt>
@@ -86,6 +92,9 @@ export default async function Studio({
             },
           ])}
         </details>
+      )}
+      {data.tasks.length === 0 && (
+        <p className="empty">No annotation tasks are available yet.</p>
       )}
       {data.tasks.map((t) => (
         <article className="workspace-panel" key={t.id}>
