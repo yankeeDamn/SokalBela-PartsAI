@@ -960,3 +960,193 @@ figcaption {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Management surfaces: responsive, readable and independent of public pages. */
+.management-page {
+  max-width: 1192px;
+  min-height: 75vh;
+  padding-block: 32px 56px;
+}
+.management-page > h1 {
+  font-size: clamp(1.9rem, 4vw, 3rem);
+  margin-bottom: 12px;
+}
+.management-page > .actions,
+.management-page > .filters {
+  margin-block: 12px;
+}
+.management-page > h2 {
+  font-size: 1.5rem;
+  margin-top: 24px;
+}
+.management-page .workspace-panel,
+.dashboard-shell .workspace-panel {
+  border-radius: 14px;
+  padding: clamp(14px, 2.5vw, 24px);
+  box-shadow: 0 3px 12px #0815250a;
+  scroll-margin-top: 20px;
+}
+.management-page .workspace-panel:target {
+  border-color: var(--link);
+}
+.management-page .workspace-panel h2 {
+  font-size: 1.4rem;
+  margin: 0 0 12px;
+}
+.management-page .workspace-panel summary {
+  font-size: 1.05rem;
+  color: var(--ink);
+}
+.management-page .workspace-panel[open] > summary {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+}
+.management-page .workspace-panel article,
+.management-page .quote {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 16px;
+}
+.management-page .task,
+.dashboard-shell .task {
+  max-width: none;
+  gap: 14px;
+}
+.management-page .task label,
+.dashboard-shell .task label {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--ink);
+  gap: 6px;
+}
+.management-page .task input,
+.management-page .task select,
+.management-page .task textarea,
+.dashboard-shell .task input,
+.dashboard-shell .task select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 400;
+}
+.management-page .task textarea {
+  resize: vertical;
+  line-height: 1.6;
+}
+.management-page .task label:has(input[type="checkbox"]) {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.management-page .task input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  min-height: 20px;
+  flex: 0 0 20px;
+  padding: 0;
+  accent-color: var(--link);
+}
+.management-page .task button,
+.dashboard-shell .task button {
+  border-radius: 8px;
+}
+.management-page .task button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.management-page .task output:not(:empty) {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px;
+}
+.management-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px;
+  margin-block: 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.management-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  color: var(--link);
+  font-size: 0.88rem;
+  font-weight: 650;
+}
+.management-nav a:hover,
+.management-nav a:focus-visible {
+  background: var(--panel);
+}
+.management-hint {
+  margin-block: 12px;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+.management-page .management-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.management-page .management-grid > div {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 12px;
+  padding: 16px;
+}
+.management-page .management-grid dt {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.management-page .management-grid dd {
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin: 0;
+}
+.dashboard-modules a,
+.dashboard-metrics article {
+  border-radius: 14px;
+  box-shadow: 0 3px 12px #0815250a;
+}
+.dashboard-side {
+  border-radius: 14px;
+}
+@media (min-width: 850px) {
+  .management-page .task {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .management-page .task > :not(label),
+  .management-page .task > label:has(textarea),
+  .management-page .task > label:has(input[type="file"]),
+  .management-page .task > label:has(input[type="checkbox"]) {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 650px) {
+  .management-page {
+    width: calc(100% - 28px);
+    padding-block: 24px 36px;
+  }
+  .management-nav {
+    padding: 8px;
+    gap: 4px;
+  }
+  .management-nav a {
+    flex: 1 1 44%;
+  }
+  .management-page .task button {
+    justify-self: stretch;
+  }
+}
