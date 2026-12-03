@@ -3,7 +3,11 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { send } from "./Forms";
-import { readSourcePage, textLimit } from "@/modules/digitisation/read-source";
+import {
+  isPdf,
+  readSourcePage,
+  textLimit,
+} from "@/modules/digitisation/read-source";
 import {
   completeRow,
   draftRows,
@@ -68,6 +72,7 @@ export function BulkDigitise({
     resetPreview();
     setBusy(true);
     try {
+      if (!isPdf(file)) throw Error("Choose a PDF source.");
       const start = Number(first);
       if (!Number.isSafeInteger(start) || start < 1)
         throw Error("Enter a valid starting page.");
@@ -182,8 +187,7 @@ export function BulkDigitise({
             event.preventDefault();
             if (busy || !confirmed || !file) return;
             const values = new FormData(event.currentTarget);
-            const get = (key: string) =>
-              String(values.get(key) ?? "").trim();
+            const get = (key: string) => String(values.get(key) ?? "").trim();
             const details = {
               manufacturer: get("bulk_manufacturer"),
               source_owner: get("bulk_owner"),
@@ -275,9 +279,9 @@ export function BulkDigitise({
               className="button secondary"
               disabled={busy}
               onClick={() => {
-                let count = 0;
-                setRows((current) =>
-                  current.map((row) => {
+                setRows((current) => {
+                  let count = 0;
+                  return current.map((row) => {
                     const number = normalizePartNumber(row.number);
                     const eligible =
                       count < 250 &&
@@ -287,8 +291,8 @@ export function BulkDigitise({
                       completeRow(row, categories);
                     if (eligible) count++;
                     return { ...row, selected: eligible };
-                  }),
-                );
+                  });
+                });
                 setConfirmed(false);
               }}
             >
