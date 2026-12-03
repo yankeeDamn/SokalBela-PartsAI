@@ -20,7 +20,15 @@ const fields = [
   "permission_scope",
 ] as const;
 
-export function Digitise({ org }: { org: string }) {
+export function Digitise({
+  org,
+  manufacturers,
+  categories,
+}: {
+  org: string;
+  manufacturers: string[];
+  categories: string[];
+}) {
   const [text, setText] = useState("");
   const [pickerKey, setPickerKey] = useState(0);
   const [file, setFile] = useState<File | null>(null);
@@ -80,6 +88,26 @@ export function Digitise({ org }: { org: string }) {
   return (
     <div className="task">
       <p>Choose an authorized source. The file is read on this device.</p>
+      <p className="management-hint">
+        Read a page, check its markings, select matching master data and queue
+        a draft. Processing and independent review happen in the draft queue.
+      </p>
+      {manufacturers.length === 0 && (
+        <p className="management-hint">
+          No manufacturers registered yet. Ask a catalogue administrator to
+          add the confirmed manufacturer before processing.
+        </p>
+      )}
+      <datalist id="digitise-manufacturers">
+        {manufacturers.map((name) => (
+          <option key={name} value={name} />
+        ))}
+      </datalist>
+      <datalist id="digitise-categories">
+        {categories.map((name) => (
+          <option key={name} value={name} />
+        ))}
+      </datalist>
 
       <label>
         Source image or PDF
@@ -171,6 +199,13 @@ export function Digitise({ org }: { org: string }) {
             <input
               required
               name={key}
+              list={
+                key === "manufacturer"
+                  ? "digitise-manufacturers"
+                  : key === "category"
+                    ? "digitise-categories"
+                    : undefined
+              }
               defaultValue={
                 key === "document_reference" ? file?.name : undefined
               }
