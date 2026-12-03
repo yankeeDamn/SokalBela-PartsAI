@@ -80,7 +80,7 @@ export default async function FoundationCentre({
         {data.catalogue && (
           <Link
             className="button secondary"
-            href={"/operations/?org=" + active.id + "&section=administration"}
+            href={"/operations/?org=" + active.id + "&section=administration#administration"}
           >
             Manage manufacturers and categories
           </Link>
@@ -185,7 +185,7 @@ export default async function FoundationCentre({
           />
           <Link
             className="button secondary"
-            href={"/operations/?org=" + active.id + "&section=imports"}
+            href={"/operations/?org=" + active.id + "&section=imports#imports"}
           >
             Open existing CSV / Excel import and draft queue
           </Link>
@@ -222,7 +222,7 @@ export default async function FoundationCentre({
         )}
         <Link
           className="button secondary"
-          href={"/operations/?org=" + active.id + "&section=review"}
+          href={"/operations/?org=" + active.id + "&section=review#review"}
         >
           Upload images on editable catalogue drafts
         </Link>
