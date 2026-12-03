@@ -35,9 +35,9 @@ describe("mapped spreadsheet import", () => {
         [],
       ),
     ).toThrow(/distinct/);
-    expect(() =>
-      mappedImportRows([headers, values, values], mapping, []),
-    ).toThrow(/Repeated/);
+    expect(() => mappedImportRows([headers, values, values], mapping, [])).toThrow(
+      /Repeated/,
+    );
     expect(() =>
       mappedImportRows([headers, values.slice(0, 6)], mapping, []),
     ).toThrow(/required fields/);

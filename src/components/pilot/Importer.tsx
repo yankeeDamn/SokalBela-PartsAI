@@ -72,9 +72,11 @@ export function Importer({ org }: { org: string }) {
           "Format part numbers as text in Excel to preserve leading zeros.",
         );
       setNonTextCells(
-        rows.slice(1).map((row) =>
-          row.map((value) => value != null && typeof value !== "string"),
-        ),
+        rows
+          .slice(1)
+          .map((row) =>
+            row.map((value) => value != null && typeof value !== "string"),
+          ),
       );
       setGrid([headers, ...values]);
       setMapping(
