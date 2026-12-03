@@ -34,8 +34,8 @@ export default async function Part({
           {p.manufacturer} · {p.category}
         </p>
         <p>
-          Identity reviewed{" "}
-          {new Date(p.reviewed_at).toISOString().slice(0, 10)}.
+          Identity reviewed {new Date(p.reviewed_at).toISOString().slice(0, 10)}
+          .
         </p>
         <small>Catalogue ID: {id}</small>
         <div className="actions">
