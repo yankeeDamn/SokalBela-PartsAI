@@ -5,6 +5,7 @@ import { memberships } from "@/server/organizations";
 import { foundationSnapshot } from "@/server/foundation";
 import { Task, type Field } from "@/components/pilot/Forms";
 import { Digitise } from "@/components/pilot/Digitise";
+import { BulkDigitise } from "@/components/pilot/BulkDigitise";
 
 export const dynamic = "force-dynamic";
 
@@ -71,6 +72,7 @@ export default async function FoundationCentre({
         <Link href={"/workspace/?org=" + active.id}>Workspace overview</Link>
         <a href="#master-data">Master data</a>
         {contributor && <a href="#digitisation">Digitisation</a>}
+        {contributor && <a href="#bulk-import">Bulk PDF import</a>}
         <a href="#technical-images">Technical images</a>
         {data.admin && <a href="#super-admin">Super Admin</a>}
       </nav>
@@ -187,6 +189,19 @@ export default async function FoundationCentre({
           />
           <Link className="button secondary" href={operationLink("imports")}>
             Open existing CSV / Excel import and draft queue
+          </Link>
+        </section>
+      )}
+      {contributor && (
+        <section id="bulk-import" className="workspace-panel">
+          <h2>Bulk PDF catalogue import</h2>
+          <BulkDigitise
+            org={active.id}
+            manufacturers={data.manufacturers.map((m) => String(m.name))}
+            categories={data.categories.map((c) => String(c.name))}
+          />
+          <Link className="button secondary" href={operationLink("imports")}>
+            Open draft processing queue
           </Link>
         </section>
       )}
