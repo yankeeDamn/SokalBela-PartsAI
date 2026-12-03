@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { send } from "./Forms";
 
@@ -9,12 +10,132 @@ type Detector = {
 };
 type DetectorConstructor = new () => Detector;
 
-export function Capture({ org }: { org: string }) {
+type Match = {
+  id: string;
+  name: string;
+  original_number: string;
+  manufacturer: string;
+  category: string;
+  match: string;
+};
+
+export function Capture({ org }: { org?: string }) {
   const router = useRouter();
   const [file, setFile] = useState<File | null>(null);
   const [markings, setMarkings] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [camera, setCamera] = useState(false);
+  const [opening, setOpening] = useState(false);
+  const [matches, setMatches] = useState<Match[] | null>(null);
+  const video = useRef<HTMLVideoElement>(null);
+  const stream = useRef<MediaStream | null>(null);
+  const active = useRef(false);
+
+  function stopCamera() {
+    active.current = false;
+    stream.current?.getTracks().forEach((track) => track.stop());
+    stream.current = null;
+    if (video.current) video.current.srcObject = null;
+    setCamera(false);
+    setOpening(false);
+  }
+
+  async function openCamera() {
+    if (opening || camera || busy) return;
+    setMessage("");
+    setOpening(true);
+    active.current = true;
+    try {
+      if (!navigator.mediaDevices?.getUserMedia)
+        throw Error("Camera access is unavailable. Upload a photo instead.");
+      const next = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 } },
+        audio: false,
+      });
+      if (!active.current || !video.current) {
+        next.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      stream.current = next;
+      video.current.srcObject = next;
+      await video.current.play();
+      if (active.current) setCamera(true);
+    } catch {
+      if (active.current) {
+        stopCamera();
+        setMessage(
+          "Camera unavailable or permission denied. Upload a photo instead.",
+        );
+      }
+    } finally {
+      setOpening(false);
+    }
+  }
+
+  function takePhoto() {
+    const source = video.current;
+    if (!source?.videoWidth || !source.videoHeight || busy) return;
+    const canvas = document.createElement("canvas");
+    const scale = Math.min(
+      1,
+      1600 / Math.max(source.videoWidth, source.videoHeight),
+    );
+    canvas.width = Math.round(source.videoWidth * scale);
+    canvas.height = Math.round(source.videoHeight * scale);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+      setMessage("Unable to capture photo. Upload an image instead.");
+      return;
+    }
+    ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+    stopCamera();
+    setBusy(true);
+    canvas.toBlob(
+      (blob) => {
+        setBusy(false);
+        if (!blob || blob.size > 3_000_000) {
+          setMessage("Unable to capture a photo under 3 MB.");
+          return;
+        }
+        setFile(new File([blob], "camera.jpg", { type: "image/jpeg" }));
+        setMarkings("");
+        setMatches(null);
+        setMessage(
+          "Photo captured. Read markings or barcode to find the part.",
+        );
+      },
+      "image/jpeg",
+      0.85,
+    );
+  }
+
+  async function findMatches() {
+    const q = markings.trim();
+    if (busy || !q || q.length > 160) return;
+    setBusy(true);
+    setMatches(null);
+    setMessage("");
+    try {
+      const response = await fetch(
+        "/api/v1/parts/search?" + new URLSearchParams({ q }),
+        { cache: "no-store" },
+      );
+      if (!response.ok) throw Error("Search unavailable. Please try again.");
+      setMatches(await response.json());
+    } catch {
+      setMessage("Search unavailable. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  useEffect(() => {
+    return () => {
+      active.current = false;
+      stream.current?.getTracks().forEach((track) => track.stop());
+    };
+  }, []);
 
   useEffect(() => {
     if ("serviceWorker" in navigator && window.isSecureContext) {
@@ -56,7 +177,10 @@ export function Capture({ org }: { org: string }) {
         throw Error("No text found. Enter the markings manually.");
       }
       setMarkings(result.trim().slice(0, 1200));
-      setMessage("Review and correct the markings before submitting.");
+      setMatches(null);
+      setMessage(
+        "Review the markings. Keep only the part number, then find matching parts.",
+      );
     } catch (error) {
       setMessage(
         error instanceof Error ? error.message : "Unable to read image.",
@@ -70,7 +194,7 @@ export function Capture({ org }: { org: string }) {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
-    if (busy || !markings.trim()) return;
+    if (!org || busy || !markings.trim()) return;
     setBusy(true);
     setMessage("");
     try {
@@ -81,6 +205,7 @@ export function Capture({ org }: { org: string }) {
       );
       setMessage("Identification request saved · " + result.id);
       setMarkings("");
+      setMatches(null);
       setFile(null);
       form.reset();
       router.refresh();
@@ -94,19 +219,54 @@ export function Capture({ org }: { org: string }) {
   return (
     <form className="task" onSubmit={submit}>
       <p>
-        Capture a part marking or barcode. Images stay on this device; only the
-        text you confirm is submitted to your organization.
+        Take a clear photo of the part number or barcode, then check the
+        extracted text and find matching published parts. Photos stay on your
+        device; only confirmed text is sent for search or identification.
       </p>
+      <div className="actions">
+        <button
+          type="button"
+          className="button primary"
+          disabled={busy || opening || camera}
+          onClick={() => void openCamera()}
+        >
+          {opening ? "Opening camera…" : "Open camera"}
+        </button>
+        {(camera || opening) && (
+          <button
+            type="button"
+            className="button secondary"
+            onClick={stopCamera}
+          >
+            Close camera
+          </button>
+        )}
+      </div>
+      <video
+        ref={video}
+        muted
+        playsInline
+        autoPlay
+        hidden={!camera}
+        className="capture-video"
+        aria-label="Live camera preview"
+      />
+      {camera && (
+        <button type="button" className="button primary" onClick={takePhoto}>
+          Take photo
+        </button>
+      )}
       <label>
-        Take a photo or select an image (up to 3 MB)
+        Upload an image (up to 3 MB)
         <input
           type="file"
           accept="image/jpeg,image/png,image/webp"
-          capture="environment"
-          disabled={busy}
+          disabled={busy || camera || opening}
           onChange={(event) => {
             const next = event.target.files?.[0] ?? null;
             setFile(null);
+            setMarkings("");
+            setMatches(null);
             setMessage("");
             if (
               next &&
@@ -120,11 +280,12 @@ export function Capture({ org }: { org: string }) {
           }}
         />
       </label>
+      {file && <p>Selected photo: {file.name}</p>}
       <div className="actions">
         <button
           type="button"
           className="button secondary"
-          disabled={!file || busy}
+          disabled={!file || busy || camera || opening}
           onClick={() => void extract("ocr")}
         >
           Read markings (OCR)
@@ -132,7 +293,7 @@ export function Capture({ org }: { org: string }) {
         <button
           type="button"
           className="button secondary"
-          disabled={!file || busy}
+          disabled={!file || busy || camera || opening}
           onClick={() => void extract("barcode")}
         >
           Read barcode
@@ -145,12 +306,80 @@ export function Capture({ org }: { org: string }) {
           maxLength={1200}
           value={markings}
           disabled={busy}
-          onChange={(event) => setMarkings(event.target.value)}
+          onChange={(event) => {
+            setMarkings(event.target.value);
+            setMatches(null);
+          }}
         />
       </label>
-      <button className="button primary" disabled={busy || !markings.trim()}>
-        {busy ? "Working…" : "Submit identification request"}
+      {markings.trim().length > 160 && (
+        <p>
+          Keep only the part number or name (up to 160 characters) to search.
+        </p>
+      )}
+      <button
+        type="button"
+        className="button primary"
+        disabled={
+          busy ||
+          camera ||
+          opening ||
+          !markings.trim() ||
+          markings.trim().length > 160
+        }
+        onClick={() => void findMatches()}
+      >
+        Find matching parts
       </button>
+      {matches !== null && (
+        <section className="capture-matches" aria-live="polite">
+          <h3>Possible catalogue matches</h3>
+          <p>
+            Check the marking, manufacturer and fitment before choosing a part.
+          </p>
+          {matches.length === 0 && (
+            <p>
+              No published matches. Correct the marking or request
+              identification.
+            </p>
+          )}
+          {matches.map((part) => (
+            <article key={part.id} className="workspace-panel">
+              <strong>{part.name}</strong>
+              <p>
+                {part.original_number} · {part.manufacturer} · {part.category}
+              </p>
+              <p>{part.match}</p>
+              <div className="actions">
+                <Link
+                  className="button secondary"
+                  href={"/discover/" + part.id + "/"}
+                >
+                  Part details and suppliers
+                </Link>
+                <Link
+                  className="text-link"
+                  href={"/suppliers/?part=" + part.id}
+                >
+                  Find verified suppliers
+                </Link>
+              </div>
+            </article>
+          ))}
+        </section>
+      )}
+      {org ? (
+        <button
+          className="button secondary"
+          disabled={busy || camera || opening || !markings.trim()}
+        >
+          {busy ? "Working…" : "Submit identification request"}
+        </button>
+      ) : (
+        <Link className="text-link" href="/workspace/">
+          Sign in to request identification
+        </Link>
+      )}
       <output aria-live="polite">{message}</output>
       <p>
         To install, use your browser’s Install app or Add to Home Screen menu if

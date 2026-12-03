@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { pool } from "@/server/db";
 import { uuid } from "@/server/catalogue";
 import { details } from "@/server/discovery";
+import { exactSuppliers } from "@/server/supplier-discovery";
 
 export const dynamic = "force-dynamic";
 
@@ -17,17 +18,14 @@ export default async function Suppliers({
   if (p.part && !uuid.safeParse(p.part).success) notFound();
   const part = p.part ? await details(p.part) : null;
   if (p.part && !part) notFound();
-  const rows = (
-    await (part
-      ? pool().query("SELECT * FROM part_supplier_directory($1,$2)", [
-          part.id,
-          region,
-        ])
-      : pool().query("SELECT * FROM supplier_directory($1,$2)", [
+  const rows = part
+    ? await exactSuppliers(part.id, region)
+    : (
+        await pool().query("SELECT * FROM supplier_directory($1,$2)", [
           region,
           category,
-        ]))
-  ).rows;
+        ])
+      ).rows;
   const quoteLink = (region: string) =>
     "/operations/?" +
     new URLSearchParams({ part: part!.id, region, section: "rfq" }) +
@@ -69,7 +67,7 @@ export default async function Suppliers({
         Availability is supplier-reported, not a stock guarantee. Exact
         quantities, prices and verification contacts are private.
       </p>
-      {rows.map((r, i) => (
+      {rows?.map((r, i) => (
         <article className="workspace-panel" key={i}>
           <h3>{r.supplier_name}</h3>
           <p>
@@ -86,7 +84,10 @@ export default async function Suppliers({
           )}
         </article>
       ))}
-      {!rows.length && (
+      {rows === null && (
+        <p>Exact-part supplier discovery is not available yet.</p>
+      )}
+      {rows?.length === 0 && (
         <p>No reviewed supplier listing matches these filters.</p>
       )}
       {part && (

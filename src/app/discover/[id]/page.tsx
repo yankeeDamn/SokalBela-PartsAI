@@ -3,6 +3,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { uuid } from "@/server/catalogue";
 import { details } from "@/server/discovery";
+import { exactSuppliers } from "@/server/supplier-discovery";
 import { SharePart } from "@/components/pilot/SharePart";
 export const dynamic = "force-dynamic";
 
@@ -21,6 +22,7 @@ export default async function Part({
   if (!uuid.safeParse(id).success) notFound();
   const p = await details(id);
   if (!p) notFound();
+  const suppliers = await exactSuppliers(id);
   return (
     <main id="main" className="content pilot-section">
       <Link className="text-link" href="/discover/">
@@ -53,6 +55,51 @@ export default async function Part({
             Request quotation
           </Link>
         </div>
+      </section>
+      <section
+        className="workspace-panel"
+        aria-label="Verified suppliers for this part"
+      >
+        <h2>Verified suppliers for this part</h2>
+        {suppliers === null ? (
+          <p>Exact-part supplier discovery is not available yet.</p>
+        ) : suppliers.length === 0 ? (
+          <p>No verified supplier listings for this part yet.</p>
+        ) : (
+          suppliers.map((supplier, index) => (
+            <article key={index} className="supplier-match">
+              <h3>{supplier.supplier_name}</h3>
+              <p>
+                {supplier.region} · {supplier.availability}
+              </p>
+              <p>
+                Updated{" "}
+                {new Date(supplier.updated_at).toISOString().slice(0, 10)}
+              </p>
+              <Link
+                className="text-link"
+                href={
+                  "/operations/?" +
+                  new URLSearchParams({
+                    part: id,
+                    region: supplier.region,
+                    section: "rfq",
+                  }) +
+                  "#rfq"
+                }
+              >
+                Request quotes in this region
+              </Link>
+            </article>
+          ))
+        )}
+        <p>
+          Availability is supplier-reported. Prices and contact verification
+          evidence remain private.
+        </p>
+        <Link className="text-link" href={"/suppliers/?part=" + id}>
+          Filter suppliers by region
+        </Link>
       </section>
       <section className="workspace-panel">
         <h2>Technical images</h2>

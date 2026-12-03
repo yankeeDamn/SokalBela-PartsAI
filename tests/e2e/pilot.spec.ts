@@ -217,6 +217,12 @@ test("independent identities, governed import, supplier matching and idempotent 
       expect(html).toContain("Fixture seller");
       expect(html).toContain("Supplier-reported available");
       expect(html).not.toContain("Fixture contact");
+      const product = await directory.get("/discover/" + part + "/");
+      expect(product.status()).toBe(200);
+      const productHtml = await product.text();
+      expect(productHtml).toContain("Verified suppliers for this part");
+      expect(productHtml).toContain("Fixture seller");
+      expect(productHtml).not.toContain("Fixture contact");
       const wrongRegion = await directory.get(
         "/suppliers/?part=" + part + "&region=Unknown",
       );

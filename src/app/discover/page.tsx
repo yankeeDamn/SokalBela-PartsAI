@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Capture } from "@/components/pilot/Capture";
 import { search } from "@/server/catalogue";
 
 export const dynamic = "force-dynamic";
@@ -27,6 +28,10 @@ export default async function Discovery({
         </label>
         <button className="button primary">Find parts</button>
       </form>
+      <details className="workspace-panel">
+        <summary>Identify a part with your camera</summary>
+        <Capture />
+      </details>
       {records.map((p) => (
         <article key={p.id} className="workspace-panel">
           <Link href={"/discover/" + p.id + "/"}>
@@ -35,6 +40,9 @@ export default async function Discovery({
           <p>
             {p.manufacturer} · {p.category} · {p.match}
           </p>
+          <Link className="text-link" href={"/suppliers/?part=" + p.id}>
+            Find verified suppliers
+          </Link>
         </article>
       ))}
       {!records.length && (
