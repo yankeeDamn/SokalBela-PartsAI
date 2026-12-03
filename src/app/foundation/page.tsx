@@ -36,6 +36,8 @@ export default async function FoundationCentre({
   const field = (key: string, label: string): Field => ({ key, label });
   const choices = (...names: string[]) =>
     names.map((name) => ({ id: name, name }));
+  const operationLink = (section: string) =>
+    "/operations/?org=" + active.id + "&section=" + section + "#" + section;
   const contributor =
     data.catalogue ||
     (active.kind === "supplier" &&
@@ -80,7 +82,7 @@ export default async function FoundationCentre({
         {data.catalogue && (
           <Link
             className="button secondary"
-            href={"/operations/?org=" + active.id + "&section=administration#administration"}
+            href={operationLink("administration")}
           >
             Manage manufacturers and categories
           </Link>
@@ -185,7 +187,7 @@ export default async function FoundationCentre({
           />
           <Link
             className="button secondary"
-            href={"/operations/?org=" + active.id + "&section=imports#imports"}
+            href={operationLink("imports")}
           >
             Open existing CSV / Excel import and draft queue
           </Link>
@@ -222,7 +224,7 @@ export default async function FoundationCentre({
         )}
         <Link
           className="button secondary"
-          href={"/operations/?org=" + active.id + "&section=review#review"}
+          href={operationLink("review")}
         >
           Upload images on editable catalogue drafts
         </Link>
