@@ -124,10 +124,9 @@ test("authorized PDF text and scanned pages stay on the device until draft confi
         name: "Open existing CSV / Excel import and draft queue",
       })
       .click();
-    await expect(view.locator("#imports")).toHaveAttribute("open", "");
-    await expect(
-      view.locator("#imports").getByText(/1 pending/),
-    ).toBeVisible();
+    const imports = view.locator("#imports");
+    await expect(imports).toHaveAttribute("open", "");
+    await expect(imports.getByText(/1 pending/)).toBeVisible();
   } finally {
     await ctx.close();
     await supplier.c.dispose();
