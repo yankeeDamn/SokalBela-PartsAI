@@ -102,9 +102,7 @@ export function BulkDigitise({
           page === start ? initial : await readSourcePage(file, page);
         const truncated = result.text.length > textLimit;
         const raw = result.text.slice(0, textLimit);
-        const safe = truncated
-          ? raw.slice(0, raw.lastIndexOf("\n") + 1)
-          : raw;
+        const safe = truncated ? raw.slice(0, raw.lastIndexOf("\n") + 1) : raw;
         const parsed = parseCataloguePage(safe, page, categories);
         candidates.push(...parsed.rows);
         if (candidates.length > 500)
@@ -251,7 +249,12 @@ export function BulkDigitise({
           <div className="task">
             <label>
               Manufacturer
-              <select name="bulk_manufacturer" required disabled={busy}>
+              <select
+                name="bulk_manufacturer"
+                required
+                disabled={busy}
+                onChange={() => setConfirmed(false)}
+              >
                 <option value="">Select registered manufacturer</option>
                 {manufacturers.map((name) => (
                   <option key={name}>{name}</option>
@@ -260,11 +263,23 @@ export function BulkDigitise({
             </label>
             <label>
               Source owner
-              <input name="bulk_owner" required maxLength={500} />
+              <input
+                name="bulk_owner"
+                required
+                maxLength={500}
+                disabled={busy}
+                onChange={() => setConfirmed(false)}
+              />
             </label>
             <label>
               Permission scope
-              <input name="bulk_permission" required maxLength={1200} />
+              <input
+                name="bulk_permission"
+                required
+                maxLength={1200}
+                disabled={busy}
+                onChange={() => setConfirmed(false)}
+              />
             </label>
             <label>
               Review page
@@ -326,7 +341,12 @@ export function BulkDigitise({
               Clear selection
             </button>
           </div>
-          <div className="bulk-table-wrap" tabIndex={0}>
+          <div
+            className="bulk-table-wrap"
+            role="region"
+            aria-label="Scrollable catalogue review"
+            tabIndex={0}
+          >
             <table className="bulk-table">
               <caption>Review suggested catalogue rows</caption>
               <thead>
