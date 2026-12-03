@@ -179,7 +179,9 @@ test("publication, reviewed references and dataset rights follow withdrawal", as
     await expect(
       page.getByRole("link", { name: "View reviewed alternative" }),
     ).toHaveAttribute("href", "/discover/" + alt.id + "/");
-    await expect(page.locator("main")).not.toContainText("Private test document");
+    await expect(page.locator("main")).not.toContainText(
+      "Private test document",
+    );
     await expect(page.locator("main")).not.toContainText(
       "Pending technical note",
     );
