@@ -130,8 +130,7 @@ export function BulkDigitise({
   return (
     <div className="bulk-catalogue">
       <p className="management-hint">
-        Read numbered price-list rows locally, review each marking and queue
-        drafts in batches. No PDF, raw text or prices are sent to the server.
+        Review local PDF rows before queuing drafts. No PDF or prices are sent.
       </p>
       <div className="task">
         <label>
@@ -178,8 +177,7 @@ export function BulkDigitise({
       {pages.length > 0 && (
         <>
           <p className="management-hint">
-            Only rows matching four numeric price columns are suggested.
-            Check the actual column order and all omitted lines below.
+            Check the four price columns and all omitted source lines.
           </p>
           {pages.map((source) => (
             <details key={source.page} className="workspace-panel">
@@ -296,11 +294,10 @@ export function BulkDigitise({
           </div>
           <p>
             {rows.length} candidates · {selected} selected · {queued.length}{" "}
-            queued (250 rows maximum per submission)
+            queued (max 250 per submission)
           </p>
           <p className="management-hint">
-            Repeated markings require manual resolution. The existing
-            catalogue permits only one published record per marking and make.
+            Resolve repeated markings before publication.
           </p>
           <div className="actions">
             <button
@@ -469,8 +466,7 @@ export function BulkDigitise({
             </table>
           </div>
           <p className="management-hint">
-            Map price columns to their source headings. Prices stay on this
-            device and are not supplier offers or public catalogue prices.
+            Map source headings. Prices stay on this device.
           </p>
           <label className="bulk-confirm">
             <input
