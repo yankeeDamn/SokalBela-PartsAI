@@ -33,7 +33,13 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run format:check
+      - id: formatting
+        run: npm run format:check
+      - name: Show formatting corrections on failure
+        if: failure() && steps.formatting.outcome == 'failure'
+        run: |
+          npm exec -- prettier --write src/components/pilot/BulkDigitise.tsx src/modules/digitisation/catalogue-rows.ts
+          git diff -- src/components/pilot/BulkDigitise.tsx src/modules/digitisation/catalogue-rows.ts
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
