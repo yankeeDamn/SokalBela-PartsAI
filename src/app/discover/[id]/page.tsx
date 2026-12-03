@@ -42,8 +42,14 @@ export default async function Part({
           <Link className="button secondary" href={"/compare/?a=" + id}>
             Compare parts
           </Link>
-          <Link className="button primary" href={"/operations/?part=" + id}>
-            Open in workspace
+          <Link className="button primary" href={"/suppliers/?part=" + id}>
+            Find verified suppliers
+          </Link>
+          <Link
+            className="button secondary"
+            href={"/operations/?part=" + id + "&section=rfq#rfq"}
+          >
+            Request quotation
           </Link>
         </div>
       </section>

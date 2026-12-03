@@ -36,7 +36,12 @@ function Panel({
 export default async function Workspace({
   searchParams,
 }: {
-  searchParams: Promise<{ org?: string; part?: string; section?: string }>;
+  searchParams: Promise<{
+    org?: string;
+    part?: string;
+    section?: string;
+    region?: string;
+  }>;
 }) {
   const user = await currentUser();
   if (!user)
@@ -180,7 +185,11 @@ export default async function Workspace({
             ["owner", "advisor", "procurement", "fleet_manager"].includes(
               data.role,
             ) && (
-              <Panel title="Create RFQ">
+              <Panel
+                title="Create RFQ"
+                id="rfq"
+                open={p.section === "rfq" || undefined}
+              >
                 <p className="management-hint">
                   Find a published part to start a quotation.
                 </p>
@@ -193,7 +202,9 @@ export default async function Workspace({
                     type: "number",
                     min: 1,
                   }),
-                  f("region", "Delivery region"),
+                  f("region", "Delivery region", {
+                    initial: p.region?.slice(0, 160),
+                  }),
                   f("deadline", "Quotation deadline", {
                     type: "date",
                     optional: true,
