@@ -120,16 +120,32 @@ export default async function Workspace({
           <nav className="management-nav" aria-label="Operations sections">
             <Link href={"/workspace/?org=" + org}>Workspace overview</Link>
             <Link href={"/foundation/?org=" + org}>Data centre</Link>
-            <a href="#capture">Identify parts</a>
-            {admin && <a href="#administration">Master data</a>}
+            <Link href={"/operations/?org=" + org + "&section=capture#capture"}>
+              Identify parts
+            </Link>
+            {admin && (
+              <Link href={"/operations/?org=" + org + "&section=administration#administration"}>
+                Master data
+              </Link>
+            )}
             {(admin ||
               (supplier && ["owner", "inventory"].includes(data.role))) && (
-              <a href="#imports">Draft imports</a>
+              <Link href={"/operations/?org=" + org + "&section=imports#imports"}>
+                Draft imports
+              </Link>
             )}
-            <a href="#review">Review queue</a>
-            <a href="#orders">Orders</a>
+            <Link href={"/operations/?org=" + org + "&section=review#review"}>
+              Review queue
+            </Link>
+            <Link href={"/operations/?org=" + org + "&section=orders#orders"}>
+              Orders
+            </Link>
           </nav>
-          <Panel title="Mobile part capture and identification" id="capture">
+          <Panel
+            title="Mobile part capture and identification"
+            id="capture"
+            open={p.section === "capture" || undefined}
+          >
             <Capture org={org} />
           </Panel>
           <Panel title="Technical identification">
@@ -173,6 +189,13 @@ export default async function Workspace({
               data.role,
             ) && (
               <Panel title="Create RFQ">
+                <p className="management-hint">
+                  Search for a published part first to start a quotation with
+                  its catalogue reference.
+                </p>
+                <Link className="button secondary" href="/discover/">
+                  Find a published part
+                </Link>
                 {task("rfq", "Open RFQ", [
                   part,
                   f("quantity", "Required quantity", {
@@ -270,7 +293,11 @@ export default async function Workspace({
               </article>
             ))}
           </Panel>
-          <Panel title="Purchase orders" id="orders">
+          <Panel
+            title="Purchase orders"
+            id="orders"
+            open={p.section === "orders" || undefined}
+          >
             {!data.orders.length && <p>No purchase orders yet.</p>}
             {data.orders.map((o) => (
               <article key={o.id}>
