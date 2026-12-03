@@ -12,10 +12,9 @@ export type CatalogueRow = {
 };
 
 const money = "(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)(?:\\.[0-9]+)?";
+const priceColumns = Array(4).fill(money).join(")\\s+(");
 const linePattern = new RegExp(
-  "^\\s*\\d+\\s+(.+?)\\s+(" +
-    Array(4).fill(money).join(")\\s+(") +
-    ")\\s*$",
+  "^\\s*\\d+\\s+(.+?)\\s+(" + priceColumns + ")\\s*$",
 );
 const marking = /^(.*?)\s*-\s*([a-z0-9]{5,})(?:\s+(.*))?$/i;
 
@@ -74,9 +73,8 @@ export function repeatedNumbers(rows: CatalogueRow[]) {
     const key = normalizePartNumber(row.number);
     if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
   }
-  return new Set(
-    [...counts].filter(([, count]) => count > 1).map(([key]) => key),
-  );
+  const repeated = [...counts].filter(([, count]) => count > 1);
+  return new Set(repeated.map(([key]) => key));
 }
 
 export function completeRow(row: CatalogueRow, categories: string[]) {
