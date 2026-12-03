@@ -33,6 +33,8 @@ export default async function Workspace({
         const counts = result.rows[0];
         return {
           admin: ctx.grants.includes("admin"),
+          catalogue: ctx.grants.some((g) => ["admin", "catalogue"].includes(g)),
+          reviewer: ctx.grants.some((g) => ["admin", "catalogue", "verifier"].includes(g)),
           published: String(counts.published),
           requests: String(counts.requests),
           orders: String(counts.orders),
@@ -40,21 +42,27 @@ export default async function Workspace({
       })
     : null;
   const suffix = selected ? "?org=" + selected.id : "";
+  const supplier = selected?.kind === "supplier";
+  const contributor = summary?.catalogue || (supplier && ["owner", "inventory"].includes(selected?.role ?? ""));
+  const buyer = selected && !supplier && ["owner", "advisor", "procurement", "fleet_manager"].includes(selected.role);
+  const operation = (section: string) =>
+    "/operations/" + suffix + "&section=" + section + "#" + section;
+  const foundation = (section: string) => "/foundation/" + suffix + "#" + section;
   const links = [
     {
-      name: "Catalogue & sourcing",
+      name: "Parts & orders",
       href: "/operations/" + suffix,
-      desc: "Parts, suppliers, RFQs and orders",
+      desc: "Identification, quotations and orders",
     },
     {
-      name: "Automotive data centre",
+      name: "Product management",
       href: "/foundation/" + suffix,
-      desc: "Master data, digitisation and technical images",
+      desc: "Manufacturers, catalogues and product images",
     },
     {
-      name: "Data Studio",
+      name: "Data & annotation",
       href: "/studio/" + suffix,
-      desc: "Annotation, review and datasets",
+      desc: "Review labels and prepare AI datasets",
     },
     ...(summary?.admin
       ? [
@@ -65,6 +73,18 @@ export default async function Workspace({
           },
         ]
       : []),
+  ];
+  const quickActions = [
+    { name: "Find spare parts", href: "/discover/", desc: "Search by part number, name or brand", mark: "01" },
+    { name: "Find suppliers", href: "/suppliers/", desc: "Browse verified businesses", mark: "02" },
+    ...(selected ? [{ name: "Identify a part", href: operation("capture"), desc: "Use your camera or read a label", mark: "03" }] : []),
+    ...(buyer ? [{ name: "Request quotation", href: operation("rfq"), desc: "Ask suppliers for prices", mark: "04" }] : []),
+    ...(supplier && selected?.role === "owner" ? [{ name: "Verify my business", href: operation("supplier-verification"), desc: "Submit business details for review", mark: "05" }] : []),
+    ...(supplier && ["owner", "inventory"].includes(selected?.role ?? "") ? [{ name: "Manage stock", href: operation("stock"), desc: "Update stock and private prices", mark: "06" }] : []),
+    ...(supplier ? [{ name: "Customer enquiries", href: operation("quotations"), desc: "View requests and quotations", mark: "07" }] : []),
+    ...(contributor ? [{ name: "Upload catalogue", href: foundation("upload-guide"), desc: "Import PDF, Excel or CSV", mark: "08" }] : []),
+    ...(contributor || summary?.reviewer ? [{ name: "Review parts", href: operation("review"), desc: "Check drafts and evidence", mark: "09" }] : []),
+    ...(selected ? [{ name: "My orders", href: operation("orders"), desc: "Track purchases or sales", mark: "10" }] : []),
   ];
   const options = (values: string[]) =>
     values.map((name) => ({ id: name, name }));
@@ -86,14 +106,58 @@ export default async function Workspace({
         </nav>
       </aside>
       <div className="dashboard-main">
-        <p className="kicker">Member workspace</p>
+        <p className="kicker">Your business dashboard</p>
         <div className="dashboard-heading">
-          <h1>{u.name.trim()}’s workspace</h1>
+          <h1>Welcome, {u.name.trim()}</h1>
           {summary?.admin && <span className="role-chip">Super Admin</span>}
         </div>
         <p className="muted">
-          Manage automotive data and sourcing from one workspace.
+          {selected ? selected.name + " · " + selected.kind : "Create a business workspace to get started."}
         </p>
+        <section className="dashboard-welcome" aria-labelledby="quick-start">
+          <h2 id="quick-start">What would you like to do?</h2>
+          <form className="dashboard-search" action="/discover/">
+            <label htmlFor="dashboard-query">Search verified parts</label>
+            <div>
+              <input id="dashboard-query" name="q" type="search" maxLength={160} placeholder="Part number, name or brand" />
+              <button className="button primary">Search</button>
+            </div>
+          </form>
+          <div className="dashboard-quick">
+            {quickActions.map((action) => (
+              <Link key={action.name} href={action.href}>
+                <span className="quick-mark" aria-hidden="true">{action.mark}</span>
+                <strong>{action.name}</strong>
+                <span>{action.desc}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
+        <section className="workspace-panel dashboard-guide">
+          <h2>Getting started</h2>
+          {!selected ? (
+            <p>1. <Link href="#create-business">Create your business</Link> or accept an invitation. Then choose a task above.</p>
+          ) : contributor ? (
+            <ol>
+              <li>Choose a manufacturer and <Link href={foundation("upload-guide")}>upload an authorized catalogue</Link>.</li>
+              <li>Check extracted records and <Link href={operation("imports")}>process draft rows</Link>.</li>
+              <li>Submit for independent review before publication.</li>
+            </ol>
+          ) : supplier ? (
+            <ol>
+              <li>Ask your business owner to submit verification evidence.</li>
+              <li>Find published parts and maintain your stock if authorized.</li>
+              <li>Respond to customer enquiries if authorized.</li>
+            </ol>
+          ) : (
+            <ol>
+              <li><Link href="/discover/">Find a part</Link> by number or name.</li>
+              <li>Check the technical evidence and verified suppliers.</li>
+              <li>Ask your authorized purchasing member to request a quote.</li>
+            </ol>
+          )}
+        </section>
+        <h2>Business overview</h2>
         <section className="dashboard-metrics" aria-label="Workspace metrics">
           {[
             ["Organizations", orgs.length],
@@ -107,7 +171,7 @@ export default async function Workspace({
             </article>
           ))}
         </section>
-        <h2>Management centres</h2>
+        <h2>More tools</h2>
         <div className="dashboard-modules">
           {links.map((link) => (
             <Link key={link.name} href={link.href}>
@@ -184,8 +248,8 @@ export default async function Workspace({
             fixed={{ id: i.id }}
           />
         ))}
-        <details className="workspace-panel">
-          <summary>Create an organization</summary>
+        <details className="workspace-panel" id="create-business" open={!selected || undefined}>
+          <summary>Create a business workspace</summary>
           <Task
             title="Create organization"
             op="organization"

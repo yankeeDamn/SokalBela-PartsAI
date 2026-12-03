@@ -23,6 +23,16 @@ export default function Home() {
               SokalBela Parts AI brings verified automotive data, intelligent
               parts discovery and smart procurement into one connected platform.
             </p>
+            {process.env.NEXT_PUBLIC_PILOT_ONLY !== "1" && (
+              <form className="home-part-search" action="/discover/">
+                <label htmlFor="home-part-query">Search verified spare parts</label>
+                <div className="dashboard-search-row">
+                  <input id="home-part-query" name="q" maxLength={160} placeholder="Part number, name or brand" />
+                  <button className="button primary">Find parts</button>
+                </div>
+                <Link href="/suppliers/">Browse verified suppliers →</Link>
+              </form>
+            )}
             <div className="actions">
               <a className="button primary" href="#search">
                 Search Spare Parts <span aria-hidden="true">→</span>

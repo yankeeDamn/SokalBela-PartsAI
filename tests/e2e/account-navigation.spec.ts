@@ -41,6 +41,10 @@ test("authenticated navigation and sign-out", async ({
     await nav.getByRole("link", { name: "Profile" }).click();
     await expect(page.locator("#profile")).toContainText("Navigation fixture");
     await page.setViewportSize({ width: 360, height: 800 });
+    await expect(page.getByRole("heading", { name: "What would you like to do?" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Find spare parts" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Getting started" })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2)).toBe(true);
     await expect(nav.getByRole("button", { name: "Sign out" })).toBeVisible();
     await nav.getByRole("button", { name: "Sign out" }).click();
     await expect(nav.getByRole("link", { name: "Sign In" })).toBeVisible();

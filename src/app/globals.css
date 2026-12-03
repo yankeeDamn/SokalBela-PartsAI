@@ -1265,3 +1265,133 @@ figcaption {
 .comparison-table td p {
   margin: 0 0 0.5rem;
 }
+
+/* Task-first navigation, without changing server authorization. */
+.dashboard-welcome {
+  padding: clamp(16px, 3vw, 26px);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  margin-block: 20px;
+}
+.dashboard-search,
+.home-part-search {
+  display: grid;
+  gap: 8px;
+  margin-block: 16px;
+  min-width: 0;
+}
+.dashboard-search > div,
+.dashboard-search-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.dashboard-search input,
+.home-part-search input {
+  flex: 1 1 160px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.dashboard-quick {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
+  gap: 12px;
+  margin-block: 16px;
+}
+.dashboard-quick a {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--canvas);
+  overflow-wrap: anywhere;
+}
+.dashboard-quick a:hover {
+  border-color: var(--link);
+}
+.dashboard-quick a span:not(.quick-mark) {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.quick-mark {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--link);
+  font-weight: 700;
+}
+.dashboard-guide ol {
+  list-style: decimal;
+  padding-inline-start: 24px;
+  display: grid;
+  gap: 10px;
+  margin-block: 12px;
+}
+.dashboard-guide a:not(.dashboard-quick a) {
+  color: var(--link);
+  text-decoration: underline;
+}
+.dashboard-shell,
+.dashboard-side,
+.dashboard-main,
+.account-header,
+.account-header nav {
+  min-width: 0;
+}
+.account-header .account-nav,
+.account-header .main-nav {
+  max-width: 100%;
+}
+.home-part-search > a {
+  color: var(--sky);
+}
+@media (max-width: 900px) {
+  .dashboard-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dashboard-main {
+    grid-row: 1;
+  }
+  .dashboard-side {
+    position: static;
+  }
+  .dashboard-side nav {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .account-header .account-nav {
+    flex-basis: 100%;
+    margin: 0;
+  }
+}
+@media (max-width: 480px) {
+  .dashboard-shell,
+  .nav-wrap.account-header {
+    width: calc(100% - 24px);
+  }
+  .dashboard-quick {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .dashboard-quick a {
+    padding: 12px;
+  }
+  .dashboard-search > div > .button,
+  .dashboard-search-row > .button {
+    flex: 1 1 auto;
+  }
+  .account-header .account-nav .button {
+    white-space: normal;
+  }
+}
