@@ -1,6 +1,10 @@
 import { platform, audit, asMember, Problem, type Context } from "./db";
 import { draft, draftSchema, review, short, uuid, note } from "./catalogue";
 import { imports } from "./imports";
+import {
+  optionalColumns,
+  requiredColumns,
+} from "@/modules/digitisation/import-preflight";
 import { command } from "./procurement";
 import { foundation, foundationOps } from "./foundation";
 export async function act(
@@ -50,7 +54,8 @@ export async function act(
       String(f.evidence ?? ""),
       String(f.reviewer ?? ""),
     );
-  if (op === "import" || op === "process-import") return imports(ctx, op, f);
+  if (["import", "process-import", "retry-import-row"].includes(op))
+    return imports(ctx, op, f);
   if (op === "identify") {
     const r = await db.query(
       "INSERT INTO identifications(org_id,markings) VALUES($1,$2) RETURNING id",
@@ -102,7 +107,15 @@ export async function snapshot(user: string, org: string) {
         [org],
       ),
       errors: await list(
-        "SELECT job_id,row_no,message FROM import_rows WHERE status='error' ORDER BY job_id,row_no LIMIT 50",
+        `SELECT r.job_id,r.row_no,r.message,
+          CASE WHEN j.actor=$2 THEN
+            (SELECT jsonb_object_agg(key,value) FROM jsonb_each(r.payload)
+             WHERE key=ANY($3::text[]))
+          END AS correction
+         FROM import_rows r JOIN import_jobs j ON j.id=r.job_id
+         WHERE j.org_id=$1 AND r.status='error'
+         ORDER BY r.job_id,r.row_no LIMIT 50`,
+        [org, user, [...requiredColumns, ...optionalColumns]],
       ),
       identifications: await list(
         "SELECT id,markings,created_at FROM identifications ORDER BY created_at DESC LIMIT 25",

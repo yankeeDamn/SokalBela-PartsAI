@@ -6,6 +6,10 @@ import { pool } from "@/server/db";
 import { snapshot } from "@/server/workspace";
 import { Task, Login, Logout, type Field } from "@/components/pilot/Forms";
 import { Importer } from "@/components/pilot/Importer";
+import {
+  optionalColumns,
+  requiredColumns,
+} from "@/modules/digitisation/import-preflight";
 import type { ReactNode } from "react";
 export const dynamic = "force-dynamic";
 const f = (key: string, label: string, extra: Partial<Field> = {}): Field => ({
@@ -36,7 +40,12 @@ function Panel({
 export default async function Workspace({
   searchParams,
 }: {
-  searchParams: Promise<{ org?: string; part?: string; section?: string }>;
+  searchParams: Promise<{
+    org?: string;
+    part?: string;
+    section?: string;
+    region?: string;
+  }>;
 }) {
   const user = await currentUser();
   if (!user)
@@ -180,7 +189,11 @@ export default async function Workspace({
             ["owner", "advisor", "procurement", "fleet_manager"].includes(
               data.role,
             ) && (
-              <Panel title="Create RFQ">
+              <Panel
+                title="Create RFQ"
+                id="rfq"
+                open={p.section === "rfq" || undefined}
+              >
                 <p className="management-hint">
                   Find a published part to start a quotation.
                 </p>
@@ -193,7 +206,9 @@ export default async function Workspace({
                     type: "number",
                     min: 1,
                   }),
-                  f("region", "Delivery region"),
+                  f("region", "Delivery region", {
+                    initial: p.region?.slice(0, 160),
+                  }),
                   f("deadline", "Quotation deadline", {
                     type: "date",
                     optional: true,
@@ -376,9 +391,28 @@ export default async function Workspace({
                   {data.errors
                     .filter((e) => e.job_id === j.id)
                     .map((e) => (
-                      <p key={e.row_no}>
-                        Row {e.row_no}: {e.message}
-                      </p>
+                      <div key={e.row_no}>
+                        <p>
+                          Row {e.row_no}: {e.message}
+                        </p>
+                        {e.correction && (
+                          <details>
+                            <summary>Correct this failed row</summary>
+                            {task(
+                              "retry-import-row",
+                              "Queue corrected row",
+                              [...requiredColumns, ...optionalColumns].map(
+                                (key) =>
+                                  f(key, key.replaceAll("_", " "), {
+                                    initial: e.correction[key] ?? "",
+                                    optional: optionalColumns.includes(key),
+                                  }),
+                              ),
+                              { id: j.id, row_no: String(e.row_no) },
+                            )}
+                          </details>
+                        )}
+                      </div>
                     ))}
                 </article>
               ))}
