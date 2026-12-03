@@ -249,6 +249,7 @@ export function BulkDigitise({
               Manufacturer
               <select
                 name="bulk_manufacturer"
+                aria-label="Manufacturer"
                 required
                 disabled={busy}
                 onChange={() => setConfirmed(false)}

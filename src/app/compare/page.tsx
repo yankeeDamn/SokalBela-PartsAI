@@ -24,21 +24,80 @@ export default async function Compare({
       </form>
       {a && b && (
         <>
-          <table>
-            <caption>Reviewed catalogue information</caption>
-            <tbody>
-              {(
-                ["name", "manufacturer", "original_number", "category"] as const
-              ).map((k) => (
-                <tr key={k}>
-                  <th>{k.replace("_", " ")}</th>
+          <div
+            className="comparison-scroll"
+            role="region"
+            aria-label="Part comparison"
+            tabIndex={0}
+          >
+            <table className="comparison-table">
+              <caption>Reviewed catalogue information</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Attribute</th>
                   {items.map((p, i) => (
-                    <td key={i}>{p?.[k] ?? "Unknown"}</td>
+                    <th key={i} scope="col">
+                      {p?.original_number ?? "Part unavailable"}
+                    </th>
                   ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {(
+                  [
+                    "name",
+                    "manufacturer",
+                    "original_number",
+                    "category",
+                  ] as const
+                ).map((k) => (
+                  <tr key={k}>
+                    <th scope="row">
+                      {
+                        {
+                          name: "Part name",
+                          manufacturer: "Manufacturer",
+                          original_number: "Part number",
+                          category: "Category",
+                        }[k]
+                      }
+                    </th>
+                    {items.map((p, i) => (
+                      <td key={i}>{p?.[k] ?? "Unknown"}</td>
+                    ))}
+                  </tr>
+                ))}
+                {(
+                  [
+                    ["specification", "Technical specifications"],
+                    ["compatibility", "Vehicle fitment"],
+                    ["alternative", "Approved alternatives"],
+                  ] as const
+                ).map(([kind, label]) => (
+                  <tr key={kind}>
+                    <th scope="row">{label}</th>
+                    {items.map((p, i) => {
+                      const claims =
+                        p?.claims.filter((c) => c.kind === kind) ?? [];
+                      return (
+                        <td key={i}>
+                          {claims.length
+                            ? claims.map((c, index) => (
+                                <p key={index}>
+                                  <strong>{c.label}</strong> {c.value}
+                                  <br />
+                                  <small>{c.public_source}</small>
+                                </p>
+                              ))
+                            : "No reviewed evidence"}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           <p>Comparison does not establish interchangeability.</p>
         </>
       )}
