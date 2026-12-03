@@ -19,7 +19,7 @@ test("bulk PDF preview reads multiple pages without publishing or uploading pric
       region: "Synthetic",
     });
     await page.setContent(
-      '<style>@page{size:600px 220px;margin:0}section{break-after:page}</style><section>1 Hub -0000123 100 110 120 142</section><section>2 Brake Drum -0000124 200 220 240 283</section>',
+      `<style>@page{size:600px 220px;margin:0}section{break-after:page}</style><section>1 Hub -0000123 100 110 120 142</section><section>2 Brake Drum -0000124 200 220 240 283</section>`,
     );
     const pdf = await page.pdf({ preferCSSPageSize: true });
     const view = await context.newPage();
