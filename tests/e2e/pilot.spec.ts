@@ -172,6 +172,30 @@ test("independent identities, governed import, supplier matching and idempotent 
       await admin.act("approve-supplier", { id: s.org });
       await s.act("listing", { part, stock: 10, price: 10000 });
     }
+    const directory = await playwright.request.newContext({ baseURL });
+    try {
+      const response = await directory.get("/suppliers/?part=" + part);
+      expect(response.status()).toBe(200);
+      const html = await response.text();
+      expect(html).toContain("Fixture seller");
+      expect(html).toContain("Supplier-reported available");
+      expect(html).not.toContain("Fixture contact");
+      const wrongRegion = await directory.get(
+        "/suppliers/?part=" + part + "&region=Unknown",
+      );
+      expect(await wrongRegion.text()).toContain(
+        "No reviewed supplier listing matches these filters.",
+      );
+      expect(
+        (
+          await directory.get(
+            "/suppliers/?part=00000000-0000-4000-8000-000000000000",
+          )
+        ).status(),
+      ).toBe(404);
+    } finally {
+      await directory.dispose();
+    }
     const rfq = await admin.act("rfq", {
       part,
       quantity: 2,
