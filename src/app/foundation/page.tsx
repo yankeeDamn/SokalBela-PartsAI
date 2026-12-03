@@ -113,7 +113,10 @@ export default async function FoundationCentre({
               {
                 key: "category",
                 label: "Category",
-                options: data.categories.map((c) => ({ id: c.id, name: c.name })),
+                options: data.categories.map((c) => ({
+                  id: c.id,
+                  name: c.name,
+                })),
               },
               field("name", "Attribute name"),
               field("unit", "Measurement unit"),
@@ -182,10 +185,7 @@ export default async function FoundationCentre({
             manufacturers={data.manufacturers.map((m) => String(m.name))}
             categories={data.categories.map((c) => String(c.name))}
           />
-          <Link
-            className="button secondary"
-            href={operationLink("imports")}
-          >
+          <Link className="button secondary" href={operationLink("imports")}>
             Open existing CSV / Excel import and draft queue
           </Link>
         </section>
