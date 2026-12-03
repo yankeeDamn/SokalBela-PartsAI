@@ -1,3 +1,4 @@
+import { publishedClaim } from "./published-claims";
 import { pool } from "./db";
 import { uuid } from "./catalogue";
 type Detail = {
@@ -20,6 +21,8 @@ type Detail = {
     label: string;
     value: string;
     public_source: string;
+    vehicle_model: string | null;
+    alternative: string | null;
   }[];
 };
 export async function details(id: string): Promise<Detail | null> {
@@ -34,7 +37,10 @@ export async function details(id: string): Promise<Detail | null> {
       [id],
     ),
     pool().query(
-      "SELECT kind,label,value,public_source,vehicle_model,alternative FROM part_claims WHERE part_id=$1 AND approved_at IS NOT NULL ORDER BY kind,label",
+      `SELECT k.kind,k.label,k.value,k.public_source,
+        CASE WHEN k.kind='compatibility' THEN k.vehicle_model END AS vehicle_model,
+        CASE WHEN k.kind='alternative' THEN k.alternative END AS alternative
+       FROM part_claims k WHERE k.part_id=$1 AND ${publishedClaim} ORDER BY k.kind,k.label,k.id`,
       [id],
     ),
   ]);

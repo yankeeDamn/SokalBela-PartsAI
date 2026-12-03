@@ -39,6 +39,24 @@ describe("bulk catalogue review", () => {
     expect(rows[2].number).toBe("");
   });
 
+  it("keeps the complete printed reference when it contains punctuation", () => {
+    const lines = [
+      "1 Heavy-duty Hub -00-00123 1 2 3 4",
+      "2 Hub -Ab/001.24_R LH 1 2 3 4",
+      "3 Hub-000015 1 2 3 4",
+      "4 Hub -ABC12 / 03 1 2 3 4",
+    ];
+    const { rows } = parseCataloguePage(lines.join("\n"), 1, categories);
+    expect(rows.map((r) => r.number)).toEqual([
+      "00-00123",
+      "Ab/001.24_R",
+      "000015",
+      "",
+    ]);
+    expect(rows[0].name).toBe("Heavy-duty Hub");
+    expect(rows[1].name).toBe("Hub LH");
+  });
+
   it("flags repeated markings and blocks ambiguous selected rows", () => {
     const { rows } = parseCataloguePage(
       "1 Hub -0000123 1 2 3 4\n2 Hub -0000123 2 3 4 5",

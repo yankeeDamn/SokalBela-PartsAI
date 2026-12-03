@@ -1,0 +1,160 @@
+openapi: 3.1.0
+info:
+  title: SokalBela published catalogue
+  version: 1.0.0
+  description: Public catalogue projections for identity, independent review evidence and discovery. Public requests share a database-backed rate limit.
+servers:
+  - url: /api/v1
+security: []
+paths:
+  /parts/search:
+    get:
+      operationId: searchPublishedParts
+      parameters:
+        - { in: query, name: q, schema: { type: string, maxLength: 160 } }
+        - { in: query, name: category, schema: { type: string, format: uuid } }
+        - {
+            in: query,
+            name: brand,
+            description: Exact manufacturer name used by the current search filter.,
+            schema: { type: string },
+          }
+        - {
+            in: query,
+            name: offset,
+            schema: { type: integer, minimum: 0, maximum: 10000, default: 0 },
+          }
+      responses:
+        "200":
+          description: Up to 25 published identities in relevance order
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  allOf:
+                    - { $ref: "#/components/schemas/Identity" }
+                    - {
+                        type: object,
+                        properties: { match: { type: string } },
+                        required: [match],
+                      }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "429": { $ref: "#/components/responses/Limit" }
+  /parts/{id}:
+    parameters: [{ $ref: "#/components/parameters/PartId" }]
+    get:
+      operationId: getPublishedPart
+      responses:
+        "200":
+          description: Published identity, approved media metadata and public evidence
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: "#/components/schemas/Identity" }
+                  - type: object
+                    required: [fitment, aliases, media, claims]
+                    properties:
+                      fitment:
+                        {
+                          type: string,
+                          enum:
+                            [Unverified, Verified for listed vehicle models],
+                        }
+                      aliases: { type: string }
+                      claims:
+                        {
+                          type: array,
+                          items: { $ref: "#/components/schemas/Claim" },
+                        }
+                      media:
+                        type: array
+                        items:
+                          type: object
+                          required:
+                            [id, view_type, attribution, licence, illustrative]
+                          properties:
+                            id: { type: string, format: uuid }
+                            view_type: { type: string }
+                            attribution: { type: string }
+                            licence: { type: string }
+                            illustrative: { type: boolean }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "404": { $ref: "#/components/responses/Unavailable" }
+        "429": { $ref: "#/components/responses/Limit" }
+  /parts/{id}/compatibility:
+    parameters: [{ $ref: "#/components/parameters/PartId" }]
+    get:
+      operationId: getReviewedCompatibility
+      responses:
+        "200": { $ref: "#/components/responses/Claims" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "404": { $ref: "#/components/responses/Unavailable" }
+        "429": { $ref: "#/components/responses/Limit" }
+  /parts/{id}/alternatives:
+    parameters: [{ $ref: "#/components/parameters/PartId" }]
+    get:
+      operationId: getReviewedAlternatives
+      responses:
+        "200": { $ref: "#/components/responses/Claims" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "404": { $ref: "#/components/responses/Unavailable" }
+        "429": { $ref: "#/components/responses/Limit" }
+components:
+  parameters:
+    PartId:
+      {
+        in: path,
+        name: id,
+        required: true,
+        schema: { type: string, format: uuid },
+      }
+  responses:
+    Claims:
+      description: Independently approved claims and their public source references. An empty array means no publishable evidence is available.
+      content:
+        application/json:
+          schema: { type: array, items: { $ref: "#/components/schemas/Claim" } }
+    Unavailable:
+      description: Unknown or unpublished part
+      content:
+        { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    Invalid:
+      description: Invalid identifier, query or pagination
+      content:
+        { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    Limit:
+      description: Public catalogue request limit reached
+      content:
+        { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+  schemas:
+    Identity:
+      type: object
+      required: [id, original_number, name, manufacturer, category, reviewed_at]
+      properties:
+        id: { type: string, format: uuid }
+        original_number: { type: string }
+        name: { type: string }
+        manufacturer: { type: string }
+        category: { type: string }
+        reviewed_at: { type: [string, "null"], format: date-time }
+    Claim:
+      type: object
+      required: [kind, label, value, public_source, vehicle_model, alternative]
+      properties:
+        kind:
+          {
+            type: string,
+            enum: [compatibility, alternative, specification, oem],
+          }
+        label: { type: string }
+        value: { type: string }
+        public_source: { type: string }
+        vehicle_model: { type: [string, "null"], format: uuid }
+        alternative: { type: [string, "null"], format: uuid }
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }

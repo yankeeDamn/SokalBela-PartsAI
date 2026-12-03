@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { requireUser } from "@/server/auth";
 import { asMember, pool, Problem } from "@/server/db";
+import { details } from "@/server/discovery";
 import { search, uuid } from "@/server/catalogue";
 import { createOrg, invite, acceptInvite } from "@/server/organizations";
 import { snapshot, act, quoteProjection } from "@/server/workspace";
@@ -29,13 +30,26 @@ export async function GET(req: Request, { params }: Args) {
             url.searchParams.get("brand") ?? "",
           ),
         );
-      if (key === "parts" && path.length === 2) {
-        const r = await pool().query(
-          "SELECT p.id,p.name,p.original_number,p.aliases,p.reviewed_at,m.name AS manufacturer,c.name AS category FROM parts p JOIN manufacturers m ON m.id=p.manufacturer_id JOIN categories c ON c.id=p.category_id WHERE p.id=$1 AND p.state='published'",
-          [uuid.parse(id)],
+      if (
+        key === "parts" &&
+        (path.length === 2 ||
+          (path.length === 3 &&
+            ["compatibility", "alternatives"].includes(sub)))
+      ) {
+        const part = await details(id);
+        if (!part) throw new Problem(404, "Part unavailable");
+        const compatibility = part.claims.filter(
+          (c) => c.kind === "compatibility",
         );
-        if (!r.rowCount) throw new Problem(404, "Part unavailable");
-        return json({ ...r.rows[0], fitment: "Unverified" });
+        if (sub === "compatibility") return json(compatibility);
+        if (sub === "alternatives")
+          return json(part.claims.filter((c) => c.kind === "alternative"));
+        return json({
+          ...part,
+          fitment: compatibility.length
+            ? "Verified for listed vehicle models"
+            : "Unverified",
+        });
       }
       const sql: Record<string, string> = {
         manufacturers: "SELECT id,name FROM manufacturers",

@@ -16,7 +16,11 @@ const priceColumns = Array(4).fill(money).join(")\\s+(");
 const linePattern = new RegExp(
   "^\\s*\\d+\\s+(.+?)\\s+(" + priceColumns + ")\\s*$",
 );
-const marking = /^(.*?)\s*-\s*([a-z0-9]{5,})(?:\s+(.*))?$/i;
+// Prefer the printed separator. A hyphen inside an identifier belongs to the
+// original marking, as do slashes and decimal points.
+const separatedMarking =
+  /^(.+?)(?:\s+-\s*|-\s+)([a-z0-9]+(?:[-./_][a-z0-9]+)*)(?:\s+(.*))?$/i;
+const attachedMarking = /^(.+?)-([a-z0-9]+(?:[-./_][a-z0-9]+)*)(?:\s+(.*))?$/i;
 
 export function suggestedCategory(name: string, categories: string[]) {
   const rules: [RegExp, string][] = [
@@ -47,8 +51,17 @@ export function parseCataloguePage(
       continue;
     }
     const [, description, ...prices] = match;
-    const part = marking.exec(description);
-    const number = part && /\d/.test(part[2]) ? part[2] : "";
+    const separated = /\s-|-[\s]/.test(description);
+    const part = (separated ? separatedMarking : attachedMarking).exec(
+      description,
+    );
+    const number =
+      part &&
+      /\d/.test(part[2]) &&
+      normalizePartNumber(part[2]).length >= 5 &&
+      !/^[-./_]/.test(part[3] ?? "")
+        ? part[2]
+        : "";
     const name =
       part && number
         ? [part[1], part[3]].filter(Boolean).join(" ").trim()
