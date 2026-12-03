@@ -17,6 +17,13 @@ import {
 } from "@/modules/digitisation/catalogue-rows";
 import { normalizePartNumber } from "@/modules/search/normalize";
 
+const priceKinds = [
+  "Dealer basic (without GST)",
+  "Retailer basic (without GST)",
+  "MRP without GST",
+  "MRP with GST",
+];
+
 type SourcePage = {
   page: number;
   text: string;
@@ -45,6 +52,7 @@ export function BulkDigitise({
   const [message, setMessage] = useState("");
   const [confirmed, setConfirmed] = useState(false);
   const [visiblePage, setVisiblePage] = useState("");
+  const [priceLabels, setPriceLabels] = useState(["", "", "", ""]);
   const duplicates = repeatedNumbers(rows);
   const selected = rows.filter((row) => row.selected).length;
 
@@ -55,6 +63,7 @@ export function BulkDigitise({
     setSentNumbers([]);
     setConfirmed(false);
     setVisiblePage("");
+    setPriceLabels(["", "", "", ""]);
     setMessage("");
   }
 
@@ -91,15 +100,20 @@ export function BulkDigitise({
         setMessage("Reading page " + page + " of " + end + "…");
         const result =
           page === start ? initial : await readSourcePage(file, page);
-        const parsed = parseCataloguePage(result.text, page, categories);
+        const truncated = result.text.length > textLimit;
+        const raw = result.text.slice(0, textLimit);
+        const safe = truncated
+          ? raw.slice(0, raw.lastIndexOf("\n") + 1)
+          : raw;
+        const parsed = parseCataloguePage(safe, page, categories);
         candidates.push(...parsed.rows);
         if (candidates.length > 500)
           throw Error("Choose fewer pages: preview limit is 500 rows.");
         sources.push({
           page,
-          text: result.text.slice(0, textLimit),
+          text: raw,
           unmatched: parsed.unmatched.length,
-          truncated: result.text.length > textLimit,
+          truncated,
         });
       }
       setRows(candidates);
@@ -322,10 +336,35 @@ export function BulkDigitise({
                   <th>Part number</th>
                   <th>Product name</th>
                   <th>Category</th>
-                  <th>Price 1</th>
-                  <th>Price 2</th>
-                  <th>Price 3</th>
-                  <th>Price 4</th>
+                  {priceLabels.map((label, index) => (
+                    <th key={index}>
+                      <label>
+                        Price {index + 1}
+                        <select
+                          value={label}
+                          disabled={busy}
+                          onChange={(event) => {
+                            const next = event.target.value;
+                            setPriceLabels((current) =>
+                              current.map((value, i) =>
+                                i === index
+                                  ? next
+                                  : value === next
+                                    ? ""
+                                    : value,
+                              ),
+                            );
+                            setConfirmed(false);
+                          }}
+                        >
+                          <option value="">Unmapped</option>
+                          {priceKinds.map((kind) => (
+                            <option key={kind}>{kind}</option>
+                          ))}
+                        </select>
+                      </label>
+                    </th>
+                  ))}
                   <th>Review status</th>
                 </tr>
               </thead>
@@ -341,7 +380,7 @@ export function BulkDigitise({
                     const repeated = duplicates.has(number);
                     const complete = completeRow(row, categories);
                     return (
-                      <tr key={row.id}>
+                      <tr key={row.id} title={row.source}>
                         <td>
                           <input
                             type="checkbox"
@@ -410,8 +449,8 @@ export function BulkDigitise({
             </table>
           </div>
           <p className="management-hint">
-            Price columns are private source values for review only. They
-            are not supplier offers or public catalogue prices.
+            Map price columns to their source headings. Prices stay on this
+            device and are not supplier offers or public catalogue prices.
           </p>
           <label className="bulk-confirm">
             <input
