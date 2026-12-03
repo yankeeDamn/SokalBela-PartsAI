@@ -99,7 +99,7 @@ export default async function Workspace({
   return (
     <main id="main" className="content pilot-section management-page">
       <p className="kicker">Business operations</p>
-      <h1>Catalogue and sourcing</h1>
+      <h1>Parts, suppliers and orders</h1>
       <div className="actions">
         <Link className="text-link" href="/discover/">
           Search published parts
@@ -129,8 +129,8 @@ export default async function Workspace({
             {data.kind} · {data.role}
           </p>
           <nav className="management-nav" aria-label="Operations sections">
-            <Link href={"/workspace/?org=" + org}>Workspace overview</Link>
-            <Link href={"/foundation/?org=" + org}>Data centre</Link>
+            <Link href={"/workspace/?org=" + org}>Dashboard</Link>
+            <Link href={"/foundation/?org=" + org}>Product management</Link>
             <Link href={operationLink("capture")}>Identify parts</Link>
             {admin && (
               <Link href={operationLink("administration")}>Master data</Link>
@@ -160,7 +160,11 @@ export default async function Workspace({
             ))}
           </Panel>
           {supplier && owner && (
-            <Panel title="Supplier verification">
+            <Panel
+              title="Supplier verification"
+              id="supplier-verification"
+              open={p.section === "supplier-verification" || undefined}
+            >
               {task("supplier-profile", "Submit for review", [
                 f("contact", "Business contact"),
                 f("reference", "Evidence reference and scope of supply"),
@@ -168,7 +172,11 @@ export default async function Workspace({
             </Panel>
           )}
           {supplier && ["owner", "inventory"].includes(data.role) && (
-            <Panel title="My stock and prices">
+            <Panel
+              title="My stock and prices"
+              id="stock"
+              open={p.section === "stock" || undefined}
+            >
               {task("listing", "Save listing", [
                 part,
                 f("stock", "Available quantity", { type: "number", min: 0 }),
@@ -190,7 +198,7 @@ export default async function Workspace({
               data.role,
             ) && (
               <Panel
-                title="Create RFQ"
+                title="Create RFQ — request a quotation"
                 id="rfq"
                 open={p.section === "rfq" || undefined}
               >
@@ -223,7 +231,11 @@ export default async function Workspace({
                 ])}
               </Panel>
             )}
-          <Panel title={supplier ? "Invited RFQs" : "My RFQs and quotations"}>
+          <Panel
+            title={supplier ? "Invited RFQs" : "My RFQs and quotations"}
+            id="quotations"
+            open={p.section === "quotations" || undefined}
+          >
             {!data.rfqs.length && <p>No RFQs for this organization yet.</p>}
             {data.rfqs.map((r) => (
               <article key={r.id}>
