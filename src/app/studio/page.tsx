@@ -60,7 +60,7 @@ export default async function Studio({
       <nav className="management-nav" aria-label="Data studio navigation">
         <Link href={"/workspace/?org=" + active.id}>Workspace overview</Link>
         <Link href={"/foundation/?org=" + active.id}>Data centre</Link>
-        <Link href={"/operations/?org=" + active.id}>Catalogue and sourcing</Link>
+        <Link href={"/operations/?org=" + active.id}>Sourcing</Link>
       </nav>
       {data.metrics && (
         <dl className="management-grid">
