@@ -89,13 +89,11 @@ export function Digitise({
     <div className="task">
       <p>Choose an authorized source. The file is read on this device.</p>
       <p className="management-hint">
-        Read a page, check its markings, select matching master data and queue
-        a draft. Processing and independent review happen in the draft queue.
+        Read a page and check its markings before queuing a draft.
       </p>
       {manufacturers.length === 0 && (
         <p className="management-hint">
-          No manufacturers registered yet. Ask a catalogue administrator to
-          add the confirmed manufacturer before processing.
+          No manufacturers yet. Add one before processing.
         </p>
       )}
       <datalist id="digitise-manufacturers">
