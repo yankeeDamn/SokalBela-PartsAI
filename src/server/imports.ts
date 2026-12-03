@@ -1,6 +1,10 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { draft, uuid } from "./catalogue";
+import {
+  optionalColumns,
+  requiredColumns,
+} from "@/modules/digitisation/import-preflight";
 import { audit, memberRole, Problem, type Context } from "./db";
 const input = z
   .array(z.record(z.string().max(80), z.string().max(1200)))
@@ -51,6 +55,27 @@ export async function imports(
     ])
   ).rows[0];
   if (!job) throw new Problem(404, "Import unavailable");
+  if (op === "retry-import-row") {
+    const rowNo = z.coerce.number().int().min(1).max(250).parse(fields.row_no);
+    const [payload] = input.parse([
+      Object.fromEntries(
+        [...requiredColumns, ...optionalColumns].map((key) => [
+          key,
+          fields[key] ?? "",
+        ]),
+      ),
+    ]);
+    if (requiredColumns.some((key) => !payload[key].trim()))
+      throw new Problem(400, "Fill all required catalogue fields");
+    const corrected = await db.query(
+      "UPDATE import_rows SET payload=$3,status='pending',message=NULL WHERE job_id=$1 AND row_no=$2 AND status='error' AND part_id IS NULL RETURNING row_no",
+      [id, rowNo, JSON.stringify(payload)],
+    );
+    if (!corrected.rowCount)
+      throw new Problem(409, "Only failed rows can be corrected");
+    await audit(ctx, "retry-import-row", id);
+    return { id, row_no: rowNo };
+  }
   const rows = await db.query(
     "SELECT row_no,payload FROM import_rows WHERE job_id=$1 AND status='pending' ORDER BY row_no LIMIT 20",
     [id],

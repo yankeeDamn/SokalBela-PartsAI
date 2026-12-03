@@ -10,7 +10,7 @@ export const requiredColumns = [
   "permission_scope",
 ];
 
-const optionalColumns = [
+export const optionalColumns = [
   "alias",
   "page",
   "specification_name",

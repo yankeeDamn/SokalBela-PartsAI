@@ -6,6 +6,10 @@ import { pool } from "@/server/db";
 import { snapshot } from "@/server/workspace";
 import { Task, Login, Logout, type Field } from "@/components/pilot/Forms";
 import { Importer } from "@/components/pilot/Importer";
+import {
+  optionalColumns,
+  requiredColumns,
+} from "@/modules/digitisation/import-preflight";
 import type { ReactNode } from "react";
 export const dynamic = "force-dynamic";
 const f = (key: string, label: string, extra: Partial<Field> = {}): Field => ({
@@ -376,9 +380,28 @@ export default async function Workspace({
                   {data.errors
                     .filter((e) => e.job_id === j.id)
                     .map((e) => (
-                      <p key={e.row_no}>
-                        Row {e.row_no}: {e.message}
-                      </p>
+                      <div key={e.row_no}>
+                        <p>
+                          Row {e.row_no}: {e.message}
+                        </p>
+                        {e.correction && (
+                          <details>
+                            <summary>Correct this failed row</summary>
+                            {task(
+                              "retry-import-row",
+                              "Queue corrected row",
+                              [...requiredColumns, ...optionalColumns].map(
+                                (key) =>
+                                  f(key, key.replaceAll("_", " "), {
+                                    initial: e.correction[key] ?? "",
+                                    optional: optionalColumns.includes(key),
+                                  }),
+                              ),
+                              { id: j.id, row_no: String(e.row_no) },
+                            )}
+                          </details>
+                        )}
+                      </div>
                     ))}
                 </article>
               ))}
