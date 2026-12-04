@@ -48,7 +48,7 @@ export function Task({
   org?: string;
   fixed?: Record<string, string>;
   path?: string;
-  organizationHome?: "/workspace/" | "/supplier/";
+  organizationHome?: "/workspace/" | "/supplier/" | "/customer/";
   quote?: { part: string; region: string };
 }) {
   const [message, setMessage] = useState(""),
@@ -124,8 +124,13 @@ export function Task({
     </form>
   );
 }
-type LoginProps = { initialRegister?: boolean; allowRegistration?: boolean };
+type LoginProps = {
+  initialRegister?: boolean;
+  allowRegistration?: boolean;
+  destination?: string;
+};
 export function Login({
+  destination,
   initialRegister = false,
   allowRegistration = true,
 }: LoginProps) {
@@ -142,12 +147,20 @@ export function Login({
         setMessage("");
         const data = Object.fromEntries(new FormData(e.currentTarget));
         try {
-          await send(
+          const result = await send(
             "/api/auth/" + (register ? "sign-up" : "sign-in") + "/email",
             data,
           );
+          if (register && !result.token) {
+            setMessage(
+              "Check your email to verify your account, then sign in.",
+            );
+            setRegister(false);
+            return;
+          }
           window.dispatchEvent(new Event("partsai-session-changed"));
-          router.refresh();
+          if (destination) window.location.replace(destination);
+          else router.refresh();
         } catch (err) {
           setMessage(
             err instanceof Error ? err.message : "Authentication failed",

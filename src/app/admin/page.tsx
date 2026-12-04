@@ -7,12 +7,14 @@ export default async function AdminPortal({
 }: {
   searchParams: Promise<{ org?: string }>;
 }) {
-  const session = await portalSession("admin", (await searchParams).org);
+  const requested = (await searchParams).org;
+  const session = await portalSession("admin", requested);
   if (!session?.org)
     return (
       <PortalEntry
         admin
         title="Super Admin sign-in"
+        destination={requested ? undefined : "/dashboard/?portal=admin"}
         signedIn={Boolean(session)}
       />
     );
@@ -31,13 +33,40 @@ export default async function AdminPortal({
   });
   const scope = "?org=" + org.id;
   return (
-    <main className="content management-page" id="main">
-      <p className="kicker">Platform administration</p>
-      <h1>Super Admin portal</h1>
-      <p>
-        Signed in as {user.name} · Active workspace {org.name}
-      </p>
-      <Link href={"/workspace/" + scope}>Workspace settings</Link>
+    <main className="content management-page portal-page" id="main">
+      <header className="portal-hero">
+        <p className="kicker">Platform administration</p>
+        <h1>Super Admin portal</h1>
+        <p>
+          Signed in as {user.name} · Active workspace {org.name}
+        </p>
+        <div className="actions">
+          <Link
+            className="button primary"
+            href={"/operations/" + scope + "&section=review#review"}
+          >
+            Open review queue
+          </Link>
+          <Link
+            className="button secondary"
+            href={"/catalogue/import/" + scope}
+          >
+            Upload catalogue
+          </Link>
+        </div>
+      </header>
+      <nav className="management-nav" aria-label="Administration workspaces">
+        {session.organizations.map((o) => (
+          <Link
+            key={o.id}
+            href={"/admin/?org=" + o.id}
+            aria-current={o.id === org.id ? "page" : undefined}
+          >
+            {o.name}
+          </Link>
+        ))}
+        <Link href={"/workspace/" + scope}>Workspace settings</Link>
+      </nav>
       <section className="dashboard-metrics" aria-label="Platform activity">
         {[
           [data.summary.submissions, "Parts awaiting assignment"],

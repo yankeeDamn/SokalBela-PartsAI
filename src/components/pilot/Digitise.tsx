@@ -24,14 +24,16 @@ export function Digitise({
   org,
   manufacturers,
   categories,
+  initialFile,
 }: {
+  initialFile?: File;
   org: string;
   manufacturers: string[];
   categories: string[];
 }) {
   const [text, setText] = useState("");
   const [pickerKey, setPickerKey] = useState(0);
-  const [file, setFile] = useState<File | null>(null);
+  const [file, setFile] = useState<File | null>(initialFile ?? null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const router = useRouter();
@@ -107,16 +109,18 @@ export function Digitise({
         ))}
       </datalist>
 
-      <label>
-        Source image or PDF
-        <input
-          type="file"
-          accept="image/png,image/jpeg,image/webp,application/pdf,.pdf"
-          disabled={busy}
-          key={pickerKey}
-          onChange={(e) => selectSource(e.target.files?.[0] ?? null)}
-        />
-      </label>
+      {!initialFile && (
+        <label>
+          Source image or PDF
+          <input
+            type="file"
+            accept="image/png,image/jpeg,image/webp,application/pdf,.pdf"
+            disabled={busy}
+            key={pickerKey}
+            onChange={(e) => selectSource(e.target.files?.[0] ?? null)}
+          />
+        </label>
+      )}
       {file && (
         <button
           type="button"

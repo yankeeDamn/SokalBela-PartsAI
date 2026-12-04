@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 test("independent identities, governed import, supplier matching and idempotent award", async ({
   playwright,
+  page,
 }, info) => {
   test.skip(info.project.name !== "desktop", "One database workflow per run");
   test.setTimeout(90000);
@@ -211,6 +212,21 @@ test("independent identities, governed import, supplier matching and idempotent 
     }
     const directory = await playwright.request.newContext({ baseURL });
     try {
+      await page.goto("/discover/?camera=1");
+      await page
+        .getByLabel("Confirm part markings")
+        .fill(row.original_part_number);
+      await page.getByRole("button", { name: "Find matching parts" }).click();
+      const match = page
+        .locator(".capture-matches article")
+        .filter({ hasText: row.original_part_number });
+      await match
+        .getByRole("button", { name: "Show matching suppliers" })
+        .click();
+      await expect(
+        match.locator("li").filter({ hasText: "Fixture seller" }),
+      ).toContainText("Supplier-reported available");
+      await expect(match).not.toContainText("Fixture contact");
       const response = await directory.get("/suppliers/?part=" + part);
       expect(response.status()).toBe(200);
       const html = await response.text();

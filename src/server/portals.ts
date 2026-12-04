@@ -3,7 +3,7 @@ import { currentUser } from "./auth";
 import { asMember, pool, type Context } from "./db";
 import { memberships } from "./organizations";
 
-type Portal = "admin" | "supplier" | "import";
+type Portal = "customer" | "admin" | "supplier" | "import";
 
 export function canImport(ctx: Pick<Context, "grants" | "kind" | "role">) {
   return (
@@ -19,7 +19,9 @@ export async function portalSession(portal: Portal, requested?: string) {
   const eligible =
     portal === "supplier"
       ? organizations.filter((o) => o.kind === "supplier")
-      : organizations;
+      : portal === "customer"
+        ? organizations.filter((o) => o.kind !== "supplier")
+        : organizations;
   // Direct import links can be opened by members of several businesses.
   const supplierContributor =
     portal === "import" && !requested
@@ -52,6 +54,7 @@ export async function portalData<T>(
     if (
       (portal === "admin" && !ctx.grants.includes("admin")) ||
       (portal === "supplier" && ctx.kind !== "supplier") ||
+      (portal === "customer" && ctx.kind === "supplier") ||
       (portal === "import" && !canImport(ctx))
     )
       notFound();

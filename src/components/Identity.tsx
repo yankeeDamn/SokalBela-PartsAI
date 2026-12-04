@@ -20,6 +20,7 @@ export function Brand() {
 
 export function Header() {
   const pilotOnly = process.env.NEXT_PUBLIC_PILOT_ONLY === "1";
+  const [menuOpen, setMenuOpen] = useState(false);
   const pathname = usePathname();
   const [user, setUser] = useState<{ name: string } | null>(null);
 
@@ -57,17 +58,32 @@ export function Header() {
     <header className="masthead">
       <div className="nav-wrap account-header">
         <Brand />
-        <nav aria-label="Main navigation" className="main-nav">
+        <button
+          type="button"
+          className="button secondary menu-toggle"
+          aria-expanded={menuOpen}
+          aria-controls="main-navigation"
+          onClick={() => setMenuOpen(!menuOpen)}
+        >
+          Menu
+        </button>
+        <nav
+          id="main-navigation"
+          aria-label="Main navigation"
+          className="main-nav"
+          data-expanded={menuOpen}
+          onClick={() => setMenuOpen(false)}
+        >
           <Link href={pilotOnly ? "/#search" : "/discover/"}>Catalogue</Link>
           <Link href="/#workflow">How it works</Link>
           {!pilotOnly && <Link href="/supplier/">Supplier portal</Link>}
-          <Link href="/pilot/supplier/">Join as a Supplier</Link>
+          {pilotOnly && <Link href="/pilot/supplier/">Join as a Supplier</Link>}
         </nav>
         {!pilotOnly && (
           <nav aria-label="Account navigation" className="account-nav">
             {user ? (
               <>
-                <Link className="button primary" href="/workspace/">
+                <Link className="button primary" href="/dashboard/">
                   Dashboard
                 </Link>
                 <Link className="button secondary" href="/workspace/#profile">

@@ -19,6 +19,79 @@ type Match = {
   match: string;
 };
 
+type Listing = {
+  supplier_name: string;
+  region: string;
+  availability: string;
+  updated_at: string;
+};
+
+function SupplierMatches({ part }: { part: string }) {
+  const [rows, setRows] = useState<Listing[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function load() {
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch("/api/v1/parts/" + part + "/suppliers", {
+        cache: "no-store",
+      });
+      if (!response.ok) throw Error();
+      setRows(await response.json());
+    } catch {
+      setError("Supplier listings could not be loaded. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div aria-live="polite">
+      {rows === null ? (
+        <button
+          type="button"
+          className="button primary"
+          disabled={busy}
+          onClick={load}
+        >
+          {busy ? "Loading suppliers…" : "Show matching suppliers"}
+        </button>
+      ) : rows.length ? (
+        <ul>
+          {rows.map((r, i) => (
+            <li className="supplier-match" key={i}>
+              <strong>{r.supplier_name}</strong>
+              <p>
+                {r.region} · {r.availability}
+              </p>
+              <small>Updated {r.updated_at.slice(0, 10)}</small>
+              <div>
+                <Link
+                  className="text-link"
+                  href={
+                    "/operations/?" +
+                    new URLSearchParams({
+                      part,
+                      region: r.region,
+                      section: "rfq",
+                    }) +
+                    "#rfq"
+                  }
+                >
+                  Request quotes in this region
+                </Link>
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p>No verified supplier listings for this part yet.</p>
+      )}
+      {error && <p>{error}</p>}
+    </div>
+  );
+}
+
 export function Capture({ org }: { org?: string }) {
   const router = useRouter();
   const [file, setFile] = useState<File | null>(null);
@@ -350,6 +423,7 @@ export function Capture({ org }: { org?: string }) {
                 {part.original_number} · {part.manufacturer} · {part.category}
               </p>
               <p>{part.match}</p>
+              <SupplierMatches part={part.id} />
               <div className="actions">
                 <Link
                   className="button secondary"
@@ -382,8 +456,8 @@ export function Capture({ org }: { org?: string }) {
       )}
       <output aria-live="polite">{message}</output>
       <p>
-        To install, use your browser’s Install app or Add to Home Screen menu if
-        available.
+        Supplier listings show the business name, region and reported
+        availability for the part you choose.
       </p>
     </form>
   );

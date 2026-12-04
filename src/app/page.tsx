@@ -21,8 +21,8 @@ export default function Home() {
               </em>
             </h1>
             <p className="intro">
-              Search a printed part number, check its technical details and find
-              suppliers who list it.
+              Search Indian truck and trailer parts by number, or scan a label
+              to find verified suppliers.
             </p>
             {live && (
               <form className="home-part-search" action="/discover/">
@@ -152,10 +152,13 @@ export default function Home() {
             Excel
           </a>
         </p>
-        <p className="future">
-          Future enterprise APIs will support scoped access to published
-          catalogue data.
-        </p>
+        {live && (
+          <nav className="management-nav" aria-label="Business portals">
+            <Link href="/login/customer/">Customer sign-in</Link>
+            <Link href="/login/supplier/">Supplier sign-in</Link>
+            <Link href="/login/admin/">Super Admin sign-in</Link>
+          </nav>
+        )}
         <p className="tagline">
           Every Part. Every Machine. One Intelligence Network.
         </p>

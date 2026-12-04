@@ -1,31 +1,19 @@
 @import "tailwindcss";
 :root {
-  color-scheme: light dark;
-  --canvas: #f6f8fb;
-  --surface: #fff;
-  --panel: #eaf0f6;
-  --ink: #102338;
-  --muted: #485e73;
-  --line: #c9d5df;
-  --link: #005e89;
-  --navy: #081525;
-  --slate: #13263d;
-  --sky: #38bdf8;
-  --teal: #14b8a6;
+  color-scheme: dark;
+  --canvas: #070b12;
+  --surface: #101824;
+  --panel: #162438;
+  --ink: #f1f5ff;
+  --muted: #acbdd3;
+  --line: #304058;
+  --link: #88baff;
+  --navy: #05080e;
+  --slate: #14233b;
+  --sky: #81b4ff;
   --success: #22c55e;
   --warning: #f59e0b;
   --error: #ef4444;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --canvas: #081525;
-    --surface: #101f31;
-    --panel: #13263d;
-    --ink: #f8fafc;
-    --muted: #a6b7c8;
-    --line: #34485c;
-    --link: #70d4ff;
-  }
 }
 * {
   box-sizing: border-box;
@@ -179,9 +167,9 @@ figcaption {
 .hero {
   background: radial-gradient(
     ellipse at 78% 45%,
-    #18354b 0%,
-    #0b1a2b 39%,
-    #081525 72%
+    #18365f 0%,
+    #0c1729 39%,
+    var(--navy) 72%
   );
 }
 .hero-layout {
@@ -225,7 +213,7 @@ figcaption {
   display: inline-block;
   width: 22px;
   height: 2px;
-  background: var(--teal);
+  background: var(--sky);
 }
 .hero h1 {
   font-size: clamp(3.05rem, 5.1vw, 5rem);
@@ -234,7 +222,7 @@ figcaption {
 }
 .hero em {
   font-style: normal;
-  color: #75d6ff;
+  color: var(--sky);
 }
 .intro {
   max-width: 530px;
@@ -265,7 +253,7 @@ figcaption {
   color: #081525;
 }
 .primary:hover {
-  background: #83d9fd;
+  background: #a3cbff;
 }
 .secondary {
   background: transparent;
@@ -307,7 +295,7 @@ figcaption {
   display: inline-block;
   width: 7px;
   height: 7px;
-  background: var(--teal);
+  background: var(--sky);
   margin-right: 8px;
 }
 .plate img {
@@ -1415,4 +1403,86 @@ figcaption {
 .supplier-match {
   padding-block: 14px;
   border-bottom: 1px solid var(--line);
+}
+
+.menu-toggle {
+  display: none;
+}
+.portal-hero {
+  padding: clamp(20px, 4vw, 46px);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: linear-gradient(115deg, #101b2c, #0e2342 75%, #173b70);
+  overflow-wrap: anywhere;
+}
+.portal-hero h1 {
+  font-size: clamp(2rem, 5vw, 3.6rem);
+}
+.portal-hero p + .button,
+.portal-hero .actions {
+  margin-top: 16px;
+}
+.portal-hero h1 + p {
+  margin-top: 8px;
+  color: #c1d1e7;
+}
+.portal-hero .dashboard-search {
+  max-width: 40rem;
+}
+.portal-page .dashboard-metrics {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
+}
+.portal-page .dashboard-metrics article {
+  border-top: 2px solid #4877b8;
+}
+.portal-page .dashboard-modules a {
+  align-content: start;
+}
+.portal-page .dashboard-modules span {
+  color: var(--muted);
+  font-weight: 400;
+}
+.management-nav [aria-current="page"] {
+  color: var(--ink);
+  background: var(--panel);
+}
+.portal-page :is(h1, h2, p, a),
+.pilot-section h1 {
+  overflow-wrap: anywhere;
+}
+.task,
+.enquiry,
+.task label,
+.enquiry label {
+  min-width: 0;
+}
+.task :is(input, select, textarea),
+.enquiry input {
+  max-width: 100%;
+}
+.foot nav {
+  flex-wrap: wrap;
+}
+@media (max-width: 760px) {
+  .account-header .menu-toggle {
+    display: inline-flex;
+    margin-left: auto;
+  }
+  .account-header .main-nav[data-expanded="false"] {
+    display: none;
+  }
+  .account-header .main-nav {
+    order: 3;
+    flex-basis: 100%;
+  }
+  .account-header .account-nav {
+    order: 2;
+  }
+  .foot nav {
+    gap: 4px 16px;
+  }
+  .enquiry input,
+  .task :is(input, select, textarea) {
+    font-size: 1rem;
+  }
 }

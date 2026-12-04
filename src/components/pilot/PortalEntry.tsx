@@ -1,14 +1,36 @@
 import Link from "next/link";
 import { Login, Task } from "./Forms";
 
+export function LoginPortals({ active }: { active?: string }) {
+  return (
+    <nav className="management-nav" aria-label="Sign-in portals">
+      {Object.entries({
+        customer: "Customer",
+        supplier: "Supplier",
+        admin: "Super Admin",
+      }).map(([key, label]) => (
+        <Link
+          key={key}
+          href={"/login/" + key + "/"}
+          aria-current={active === key ? "page" : undefined}
+        >
+          {label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
 export function PortalEntry({
   title,
   signedIn,
+  destination,
   supplier = false,
   admin = false,
 }: {
   title: string;
   signedIn: boolean;
+  destination?: string;
   supplier?: boolean;
   admin?: boolean;
 }) {
@@ -16,7 +38,12 @@ export function PortalEntry({
     <main id="main" className="content document">
       <h1>{title}</h1>
       {!signedIn ? (
-        <Login allowRegistration={!admin} />
+        <>
+          <LoginPortals
+            active={admin ? "admin" : supplier ? "supplier" : undefined}
+          />
+          <Login allowRegistration={!admin} destination={destination} />
+        </>
       ) : supplier ? (
         <>
           <p>

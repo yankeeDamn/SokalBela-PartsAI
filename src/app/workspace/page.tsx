@@ -3,6 +3,7 @@ import { currentUser } from "@/server/auth";
 import { asMember } from "@/server/db";
 import { memberships, invitations } from "@/server/organizations";
 import { Login, Task } from "@/components/pilot/Forms";
+import { LoginPortals } from "@/components/pilot/PortalEntry";
 export const dynamic = "force-dynamic";
 export default async function Workspace({
   searchParams,
@@ -16,7 +17,9 @@ export default async function Workspace({
       <main id="main" className="content document">
         <h1>Access your workspace</h1>
         <p>For workshops, suppliers and fleet owners.</p>
+        <LoginPortals />
         <Login
+          destination="/dashboard/"
           key={register ? "register" : "signin"}
           initialRegister={register}
         />

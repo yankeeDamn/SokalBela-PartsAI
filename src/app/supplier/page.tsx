@@ -8,12 +8,14 @@ export default async function SupplierPortal({
 }: {
   searchParams: Promise<{ org?: string }>;
 }) {
-  const session = await portalSession("supplier", (await searchParams).org);
+  const requested = (await searchParams).org;
+  const session = await portalSession("supplier", requested);
   if (!session?.org)
     return (
       <PortalEntry
         title="Supplier portal"
         supplier
+        destination={requested ? undefined : "/dashboard/?portal=supplier"}
         signedIn={Boolean(session)}
       />
     );
@@ -35,12 +37,24 @@ export default async function SupplierPortal({
   const section = (id: string) =>
     "/operations/?org=" + org.id + "&section=" + id + "#" + id;
   return (
-    <main id="main" className="content management-page">
-      <p className="kicker">Supplier portal</p>
-      <h1>{org.name}</h1>
-      <p>
-        {org.region} · {role}
-      </p>
+    <main id="main" className="content management-page portal-page">
+      <header className="portal-hero">
+        <p className="kicker">Supplier portal</p>
+        <h1>{org.name}</h1>
+        <p>
+          {org.region} · {role}
+        </p>
+        <div className="actions">
+          {["owner", "inventory"].includes(role) && (
+            <Link className="button primary" href={section("stock")}>
+              Update stock
+            </Link>
+          )}
+          <Link className="button secondary" href={section("quotations")}>
+            Open quotation requests
+          </Link>
+        </div>
+      </header>
       <nav aria-label="Supplier workspaces" className="management-nav">
         {organizations.map((o) => (
           <Link
