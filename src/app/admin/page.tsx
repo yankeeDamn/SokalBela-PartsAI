@@ -50,6 +50,12 @@ export default async function AdminPortal({
       <PortalLinks
         links={[
           {
+            name: "Commercial enquiries",
+            href: "/admin/enquiries/" + scope,
+            detail:
+              "Review requests and send private service proposals in INR.",
+          },
+          {
             name: "Accounts and organizations",
             href: "/foundation/" + scope + "#super-admin",
             detail: "Review business registrations and manage account access.",

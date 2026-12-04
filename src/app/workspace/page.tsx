@@ -58,6 +58,15 @@ export default async function Workspace({
     "/operations/" + suffix + "&section=" + section + "#" + section;
   const importLink = "/catalogue/import/" + suffix;
   const links = [
+    ...(selected?.role === "owner"
+      ? [
+          {
+            name: "Business services",
+            href: "/services/" + suffix,
+            desc: "Request and track private service proposals.",
+          },
+        ]
+      : []),
     ...(supplier
       ? [
           {

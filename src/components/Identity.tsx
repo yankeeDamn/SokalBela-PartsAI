@@ -104,6 +104,9 @@ export function Footer() {
       <div className="content foot">
         <Brand />
         <nav aria-label="Footer">
+          {process.env.NEXT_PUBLIC_PILOT_ONLY !== "1" && (
+            <Link href="/services/">Business services</Link>
+          )}
           <Link href="/pilot/demo/">Contact</Link>
           <Link href="/privacy/">Privacy</Link>
           <Link href="/terms/">Terms</Link>
