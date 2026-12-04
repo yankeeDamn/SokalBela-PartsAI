@@ -131,7 +131,7 @@ export function Importer({ org }: { org: string }) {
                 await send("/api/v1/catalogue/import", { rows }, org);
                 setGrid([]);
                 setMsg(
-                  "Queued. Process the saved batch below to create drafts.",
+                  "Queued. Open the draft processing queue to create drafts.",
                 );
                 router.refresh();
               } catch (err) {

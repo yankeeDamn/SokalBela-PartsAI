@@ -6,7 +6,12 @@ export const dynamic = "force-dynamic";
 export default async function Discovery({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; brand?: string; offset?: string }>;
+  searchParams: Promise<{
+    q?: string;
+    brand?: string;
+    offset?: string;
+    camera?: string;
+  }>;
 }) {
   const p = await searchParams;
   const q = (p.q ?? "").slice(0, 160),
@@ -28,7 +33,11 @@ export default async function Discovery({
         </label>
         <button className="button primary">Find parts</button>
       </form>
-      <details className="workspace-panel">
+      <details
+        className="workspace-panel"
+        id="camera"
+        open={p.camera === "1" || undefined}
+      >
         <summary>Identify a part with your camera</summary>
         <Capture />
       </details>

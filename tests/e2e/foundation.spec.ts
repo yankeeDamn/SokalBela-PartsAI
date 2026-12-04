@@ -55,6 +55,36 @@ test("foundation grants and independent claim review", async ({
         });
         const adminLink = nav.getByRole("link", { name: "Super Admin" });
         await expect(adminLink).toHaveCount(isAdmin ? 1 : 0);
+        if (isAdmin) {
+          await adminLink.click();
+          await expect(
+            page.getByRole("heading", { name: "Super Admin portal" }),
+          ).toBeVisible();
+          await expect(
+            page.getByRole("heading", { name: "Recent audit events" }),
+          ).toBeVisible();
+        } else {
+          await nav.getByRole("link", { name: "Supplier portal" }).click();
+          await expect(
+            page.getByRole("heading", { name: "Business verification" }),
+          ).toBeVisible();
+          await page.getByRole("link", { name: /Import a catalogue/ }).click();
+          await page
+            .getByRole("link", { name: "CSV or Excel", exact: true })
+            .click();
+          await expect(page.getByLabel("CSV or Excel catalogue")).toBeVisible();
+          await page.goto("/admin/?org=" + org);
+          await expect(
+            page.getByRole("heading", { name: "Recent audit events" }),
+          ).toHaveCount(0);
+          await expect(
+            page.getByRole("heading", { name: "404" }),
+          ).toBeVisible();
+          await page.goto("/supplier/?org=" + a);
+          await expect(
+            page.getByRole("heading", { name: "404" }),
+          ).toBeVisible();
+        }
         const dimensions = await page.evaluate(() => ({
           width: document.documentElement.clientWidth,
           scroll: document.documentElement.scrollWidth,

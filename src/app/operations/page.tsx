@@ -3,6 +3,7 @@ import { Capture } from "@/components/pilot/Capture";
 import Link from "next/link";
 import { currentUser } from "@/server/auth";
 import { pool } from "@/server/db";
+import { uuid } from "@/server/catalogue";
 import { snapshot } from "@/server/workspace";
 import { Task, Login, Logout, type Field } from "@/components/pilot/Forms";
 import { Importer } from "@/components/pilot/Importer";
@@ -57,13 +58,30 @@ export default async function Workspace({
       </main>
     );
   const p = await searchParams;
+  const quotePart =
+    p.section === "rfq" && uuid.safeParse(p.part).success ? p.part : undefined;
+  const buyerRoles = ["owner", "advisor", "procurement", "fleet_manager"];
   const orgs = (
     await pool().query(
-      "SELECT o.id,o.name FROM organizations o JOIN organization_memberships m ON m.org_id=o.id WHERE m.user_id=$1 ORDER BY o.name",
+      "SELECT o.id,o.name,o.kind,m.role FROM organizations o JOIN organization_memberships m ON m.org_id=o.id WHERE m.user_id=$1 ORDER BY o.name",
       [user.id],
     )
   ).rows;
-  const org = orgs.find((o) => o.id === p.org)?.id ?? orgs[0]?.id;
+  const buyers = orgs.filter(
+    (o) => o.kind !== "supplier" && buyerRoles.includes(o.role),
+  );
+  const org =
+    orgs.find((o) => o.id === p.org)?.id ??
+    (quotePart ? buyers[0]?.id : orgs[0]?.id);
+  const quoteParams = quotePart
+    ? { part: quotePart, region: (p.region ?? "").slice(0, 160) }
+    : undefined;
+  const orgLink = (id: string) =>
+    "/operations/?" +
+    new URLSearchParams(
+      quoteParams ? { ...quoteParams, org: id, section: "rfq" } : { org: id },
+    ) +
+    (quoteParams ? "#rfq" : "");
   const data = org ? await snapshot(user.id, org) : null;
   const owner = data?.role === "owner",
     supplier = data?.kind === "supplier",
@@ -116,12 +134,42 @@ export default async function Workspace({
             key={o.id}
             className="button secondary"
             aria-current={o.id === org ? "page" : undefined}
-            href={"/operations/?org=" + o.id}
+            href={orgLink(o.id)}
           >
             {o.name}
           </Link>
         ))}
       </div>
+      {quotePart && !buyers.some((b) => b.id === org) && (
+        <section className="workspace-panel">
+          <h2>Request a quotation</h2>
+          {buyers.length ? (
+            <p>Select a purchasing workspace above to continue.</p>
+          ) : (
+            <>
+              <p>
+                Use a workshop or fleet workspace with purchasing access. Your
+                selected part will carry over.
+              </p>
+              <Task
+                title="Create purchasing workspace"
+                op="organization"
+                path="/api/v1/organizations"
+                quote={quoteParams}
+                fields={[
+                  f("name", "Business name"),
+                  f("kind", "Business type", {
+                    options: choices("workshop", "fleet"),
+                  }),
+                  f("region", "Service region", {
+                    initial: p.region?.slice(0, 160),
+                  }),
+                ]}
+              />
+            </>
+          )}
+        </section>
+      )}
       {data && (
         <>
           <h2>{orgs.find((o) => o.id === org)?.name}</h2>

@@ -1,0 +1,92 @@
+import Link from "next/link";
+import { PortalEntry, PortalLinks } from "@/components/pilot/PortalEntry";
+import { portalData, portalSession } from "@/server/portals";
+export const dynamic = "force-dynamic";
+export default async function AdminPortal({
+  searchParams,
+}: {
+  searchParams: Promise<{ org?: string }>;
+}) {
+  const session = await portalSession("admin", (await searchParams).org);
+  if (!session?.org)
+    return (
+      <PortalEntry title="Super Admin sign-in" signedIn={Boolean(session)} />
+    );
+  const { user, org } = session;
+  const data = await portalData("admin", user.id, org.id, async (ctx) => {
+    const {
+      rows: [summary],
+    } = await ctx.db.query(`SELECT
+      (SELECT count(*) FROM parts WHERE state='submitted') AS submissions,
+      (SELECT count(*) FROM organizations o JOIN supplier_evidence e ON e.org_id=o.id WHERE NOT o.verified) AS suppliers,
+      (SELECT count(*) FROM parts WHERE state='published') AS published`);
+    const { rows: audit } = await ctx.db.query(
+      "SELECT action,subject,created_at FROM audit_logs ORDER BY id DESC LIMIT 15",
+    );
+    return { summary, audit };
+  });
+  const scope = "?org=" + org.id;
+  return (
+    <main className="content management-page" id="main">
+      <p className="kicker">Platform administration</p>
+      <h1>Super Admin portal</h1>
+      <p>
+        Signed in as {user.name} · Active workspace {org.name}
+      </p>
+      <Link href={"/workspace/" + scope}>Workspace settings</Link>
+      <section className="dashboard-metrics" aria-label="Platform activity">
+        {[
+          [data.summary.submissions, "Parts awaiting assignment"],
+          [data.summary.suppliers, "Suppliers awaiting verification"],
+          [data.summary.published, "Published parts"],
+        ].map(([value, label]) => (
+          <article key={label}>
+            <p>{label}</p>
+            <strong>{value}</strong>
+          </article>
+        ))}
+      </section>
+      <h2>Administration</h2>
+      <PortalLinks
+        links={[
+          {
+            name: "Accounts and organizations",
+            href: "/foundation/" + scope + "#super-admin",
+            detail: "Review business registrations and manage account access.",
+          },
+          {
+            name: "Supplier verification",
+            href:
+              "/operations/" + scope + "&section=administration#administration",
+            detail: "Check evidence and verify eligible businesses.",
+          },
+          {
+            name: "Catalogue review",
+            href: "/operations/" + scope + "&section=review#review",
+            detail: "Assign reviewers and publish approved identities.",
+          },
+          {
+            name: "Import a catalogue",
+            href: "/catalogue/import/" + scope,
+            detail: "Review source rows before creating drafts.",
+          },
+          {
+            name: "Technical data and rights",
+            href: "/studio/" + scope,
+            detail: "Review annotations and export permissions.",
+          },
+        ]}
+      />
+      <section className="workspace-panel">
+        <h2>Recent audit events</h2>
+        {!data.audit.length && <p>No events recorded yet.</p>}
+        {data.audit.map((row, i) => (
+          <p key={i}>
+            {row.action} · {row.subject} ·{" "}
+            {new Date(row.created_at).toISOString()}
+          </p>
+        ))}
+      </section>
+    </main>
+  );
+}
