@@ -148,6 +148,38 @@ test("publication, reviewed references and dataset rights follow withdrawal", as
       await act(reviewer.c, r, "approve-media", { id });
     expect((await request.get(media)).status()).toBe(404);
     await publish(part.id);
+    // Keep the selected part through guest sign-in and purchase-workspace onboarding.
+    const shopper = await account(playwright, "RFQ onboarding");
+    people.push(shopper);
+    await page.goto(
+      "/operations/?part=" + part.id + "&section=rfq&region=Rampurhat#rfq",
+    );
+    await page.getByLabel("Email", { exact: true }).fill(shopper.email);
+    await page.getByLabel("Password", { exact: true }).fill(shopper.password);
+    await page
+      .locator("main")
+      .getByRole("button", { name: "Sign in", exact: true })
+      .click();
+    await page
+      .getByLabel("Business name", { exact: true })
+      .fill("Test buyer " + nonce);
+    await page.getByLabel("Business type").selectOption("workshop");
+    await page
+      .getByRole("button", { name: "Create purchasing workspace" })
+      .click();
+    const rfq = page.locator("#rfq");
+    await expect(rfq).toHaveAttribute("open", "");
+    await expect(rfq.getByLabel("Published catalogue ID")).toHaveValue(part.id);
+    await expect(rfq.getByLabel("Delivery region")).toHaveValue("Rampurhat");
+    await page
+      .getByRole("navigation", { name: "Account navigation" })
+      .getByRole("button", { name: "Sign out" })
+      .click();
+    await expect(
+      page
+        .locator("main")
+        .getByRole("button", { name: "Sign in", exact: true }),
+    ).toBeVisible();
     const detail = await get(root);
     expect(detail.fitment).toBe("Verified for listed vehicle models");
     expect(detail.claims).toHaveLength(1);

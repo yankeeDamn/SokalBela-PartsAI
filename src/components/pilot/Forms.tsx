@@ -40,6 +40,7 @@ export function Task({
   fixed = {},
   path,
   quote,
+  organizationHome = "/workspace/",
 }: {
   title: string;
   op: string;
@@ -47,6 +48,7 @@ export function Task({
   org?: string;
   fixed?: Record<string, string>;
   path?: string;
+  organizationHome?: "/workspace/" | "/supplier/";
   quote?: { part: string; region: string };
 }) {
   const [message, setMessage] = useState(""),
@@ -75,7 +77,7 @@ export function Task({
                   section: "rfq",
                 }) +
                 "#rfq"
-            : "/workspace/?org=" + result.id,
+            : organizationHome + "?org=" + result.id,
         );
       router.refresh();
     } catch (err) {
@@ -122,8 +124,11 @@ export function Task({
     </form>
   );
 }
-type LoginProps = { initialRegister?: boolean };
-export function Login({ initialRegister = false }: LoginProps) {
+type LoginProps = { initialRegister?: boolean; allowRegistration?: boolean };
+export function Login({
+  initialRegister = false,
+  allowRegistration = true,
+}: LoginProps) {
   const [register, setRegister] = useState(initialRegister),
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false);
@@ -179,16 +184,18 @@ export function Login({ initialRegister = false }: LoginProps) {
         <button className="button primary" disabled={busy}>
           {register ? "Create account" : "Sign in"}
         </button>
-        <button
-          type="button"
-          className="text-link"
-          onClick={() => {
-            setRegister(!register);
-            setMessage("");
-          }}
-        >
-          {register ? "Use an existing account" : "Register a new account"}
-        </button>
+        {allowRegistration && (
+          <button
+            type="button"
+            className="text-link"
+            onClick={() => {
+              setRegister(!register);
+              setMessage("");
+            }}
+          >
+            {register ? "Use an existing account" : "Register a new account"}
+          </button>
+        )}
       </div>
       <output aria-live="polite">{message}</output>
     </form>
