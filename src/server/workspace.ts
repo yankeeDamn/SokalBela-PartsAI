@@ -5,6 +5,7 @@ import {
   optionalColumns,
   requiredColumns,
 } from "@/modules/digitisation/import-preflight";
+import { serviceEnquiry } from "./commercial";
 import { command } from "./procurement";
 import { foundation, foundationOps } from "./foundation";
 export async function act(
@@ -13,6 +14,8 @@ export async function act(
   f: Record<string, unknown>,
 ) {
   const { db, org } = ctx;
+  if (["request-service", "quote-service", "close-service"].includes(op))
+    return serviceEnquiry(ctx, op, f);
   if (foundationOps.includes(op)) return foundation(ctx, op, f);
   if (op === "approve-media") {
     platform(ctx, "verifier");
