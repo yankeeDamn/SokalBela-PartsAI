@@ -56,9 +56,17 @@ export default async function Workspace({
     );
   const operation = (section: string) =>
     "/operations/" + suffix + "&section=" + section + "#" + section;
-  const foundation = (section: string) =>
-    "/foundation/" + suffix + "#" + section;
+  const importLink = "/catalogue/import/" + suffix;
   const links = [
+    ...(supplier
+      ? [
+          {
+            name: "Supplier portal",
+            href: "/supplier/" + suffix,
+            desc: "Verification, stock, enquiries and sales orders",
+          },
+        ]
+      : []),
     {
       name: "Parts & orders",
       href: "/operations/" + suffix,
@@ -78,7 +86,7 @@ export default async function Workspace({
       ? [
           {
             name: "Super Admin",
-            href: "/foundation/" + suffix + "#super-admin",
+            href: "/admin/" + suffix,
             desc: "Platform accounts and organizations",
           },
         ]
@@ -151,7 +159,7 @@ export default async function Workspace({
       ? [
           {
             name: "Upload catalogue",
-            href: foundation("upload-guide"),
+            href: importLink,
             desc: "Import PDF, Excel or CSV",
             mark: "08",
           },
@@ -246,10 +254,7 @@ export default async function Workspace({
             <ol>
               <li>
                 Choose a manufacturer and{" "}
-                <Link href={foundation("upload-guide")}>
-                  upload an authorized catalogue
-                </Link>
-                .
+                <Link href={importLink}>upload an authorized catalogue</Link>.
               </li>
               <li>
                 Check extracted records and{" "}

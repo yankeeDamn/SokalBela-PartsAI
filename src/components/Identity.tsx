@@ -58,9 +58,9 @@ export function Header() {
       <div className="nav-wrap account-header">
         <Brand />
         <nav aria-label="Main navigation" className="main-nav">
-          <Link href="/#search">Catalogue</Link>
+          <Link href={pilotOnly ? "/#search" : "/discover/"}>Catalogue</Link>
           <Link href="/#workflow">How it works</Link>
-          {!pilotOnly && <Link href="/discover/">Published parts</Link>}
+          {!pilotOnly && <Link href="/supplier/">Supplier portal</Link>}
           <Link href="/pilot/supplier/">Join as a Supplier</Link>
         </nav>
         {!pilotOnly && (

@@ -21,7 +21,7 @@ test("discovers a sample, shows evidence and recovers from an empty result", asy
       .locator(".plate img")
       .evaluate((img) => (img as HTMLImageElement).naturalWidth),
   ).toBeGreaterThan(0);
-  await page.getByRole("link", { name: "Search Spare Parts" }).click();
+  await page.getByRole("link", { name: "Explore sample parts" }).click();
   await page.getByRole("searchbox").fill("ब्रेक ड्रम");
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.locator("summary")).toHaveCount(1);
@@ -94,4 +94,13 @@ test("serves blank collection templates for both formats", async ({
   const xlsx = await request.get("/templates/catalogue.xlsx");
   expect(xlsx.ok()).toBe(true);
   expect((await xlsx.body()).subarray(0, 2).toString()).toBe("PK");
+});
+
+test("opens the customer camera workflow from the homepage", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Identify with a photo" }).click();
+  await expect(page.locator("#camera")).toHaveAttribute("open", "");
+  await expect(page.getByRole("button", { name: "Open camera" })).toBeVisible();
 });

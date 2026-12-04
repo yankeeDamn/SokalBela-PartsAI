@@ -39,6 +39,7 @@ export function Task({
   org = "",
   fixed = {},
   path,
+  quote,
 }: {
   title: string;
   op: string;
@@ -46,6 +47,7 @@ export function Task({
   org?: string;
   fixed?: Record<string, string>;
   path?: string;
+  quote?: { part: string; region: string };
 }) {
   const [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false);
@@ -63,7 +65,18 @@ export function Task({
       );
       setMessage("Saved" + (result.id ? " · " + result.id : ""));
       form.reset();
-      if (op === "organization") router.push("/workspace/?org=" + result.id);
+      if (op === "organization")
+        router.push(
+          quote
+            ? "/operations/?" +
+                new URLSearchParams({
+                  ...quote,
+                  org: result.id,
+                  section: "rfq",
+                }) +
+                "#rfq"
+            : "/workspace/?org=" + result.id,
+        );
       router.refresh();
     } catch (err) {
       setMessage(err instanceof Error ? err.message : "Unable to save");

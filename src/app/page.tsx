@@ -3,6 +3,7 @@ import Image from "next/image";
 import { Catalogue } from "@/components/Catalogue";
 
 export default function Home() {
+  const live = process.env.NEXT_PUBLIC_PILOT_ONLY !== "1";
   return (
     <main id="main">
       <section className="hero">
@@ -20,10 +21,10 @@ export default function Home() {
               </em>
             </h1>
             <p className="intro">
-              SokalBela Parts AI brings verified automotive data, intelligent
-              parts discovery and smart procurement into one connected platform.
+              Search a printed part number, check its technical details and find
+              suppliers who list it.
             </p>
-            {process.env.NEXT_PUBLIC_PILOT_ONLY !== "1" && (
+            {live && (
               <form className="home-part-search" action="/discover/">
                 <label htmlFor="home-part-query">
                   Search verified spare parts
@@ -41,8 +42,16 @@ export default function Home() {
               </form>
             )}
             <div className="actions">
-              <a className="button primary" href="#search">
-                Search Spare Parts <span aria-hidden="true">→</span>
+              {live && (
+                <Link
+                  className="button secondary"
+                  href="/discover/?camera=1#camera"
+                >
+                  Identify with a photo
+                </Link>
+              )}
+              <a className="text-link" href="#search">
+                Explore sample parts
               </a>
               <Link className="button secondary" href="/pilot/demo/">
                 Request a Business Demo
@@ -87,15 +96,21 @@ export default function Home() {
             {[
               [
                 "Discover a part",
-                "Try the sample catalogue in English, Bengali or Hindi. Original references stay visible, including leading zeros.",
+                live
+                  ? "Search a marking or confirm the text from a photo to find published candidates."
+                  : "Try the sample catalogue in English, Bengali or Hindi.",
               ],
               [
                 "Review the evidence",
-                "The planned workshop workflow checks identity, measurements and vehicle fitment separately before sourcing.",
+                live
+                  ? "Open the part page to check reviewed specifications, images and vehicle fitment when available."
+                  : "See which markings and measurements to collect.",
               ],
               [
                 "Compare supplier terms",
-                "The planned RFQ workflow compares price, delivery and warranty. Buyers order and pay the supplier directly.",
+                live
+                  ? "Check verified listings and request regional quotations through your workshop or fleet account."
+                  : "Prepare a supplier enquiry for the pilot.",
               ],
             ].map(([title, body], i) => (
               <article key={title}>

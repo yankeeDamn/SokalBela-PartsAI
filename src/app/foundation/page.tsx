@@ -71,7 +71,11 @@ export default async function FoundationCentre({
       <nav className="management-nav" aria-label="Data centre sections">
         <Link href={"/workspace/?org=" + active.id}>Workspace overview</Link>
         <a href="#master-data">Master data</a>
-        {contributor && <a href="#upload-guide">Upload catalogue</a>}
+        {contributor && (
+          <Link href={"/catalogue/import/?org=" + active.id}>
+            Upload catalogue
+          </Link>
+        )}
         {contributor && <a href="#bulk-import">Bulk PDF import</a>}
         <a href="#technical-images">Technical images</a>
         {data.admin && <a href="#super-admin">Super Admin</a>}
@@ -280,6 +284,7 @@ export default async function FoundationCentre({
       {data.admin && (
         <section id="super-admin" className="workspace-panel">
           <h2>Super Admin Control Centre</h2>
+          <Link href={"/admin/?org=" + active.id}>Open Super Admin portal</Link>
           <p>Administrator accounts are protected from suspension here.</p>
           {data.users.map((r) => (
             <article key={r.id}>
