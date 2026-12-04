@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { currentUser } from "./auth";
-import { asMember, type Context } from "./db";
+import { asMember, pool, type Context } from "./db";
 import { memberships } from "./organizations";
 
 type Portal = "admin" | "supplier" | "import";
@@ -20,10 +20,24 @@ export async function portalSession(portal: Portal, requested?: string) {
     portal === "supplier"
       ? organizations.filter((o) => o.kind === "supplier")
       : organizations;
+  // Direct import links can be opened by members of several businesses.
+  const supplierContributor =
+    portal === "import" && !requested
+      ? eligible.find((o) =>
+          canImport({ kind: o.kind, role: o.role, grants: [] }),
+        )
+      : undefined;
+  if (portal === "admin" && !organizations.length) {
+    const grant = await pool().query(
+      "SELECT 1 FROM platform_roles WHERE user_id=$1 AND role='admin'",
+      [user.id],
+    );
+    if (!grant.rowCount) notFound();
+  }
   const org =
     requested !== undefined
       ? eligible.find((o) => o.id === requested)
-      : eligible[0];
+      : (supplierContributor ?? eligible[0]);
   if (requested !== undefined && !org) notFound();
   return { user, org, organizations: eligible };
 }

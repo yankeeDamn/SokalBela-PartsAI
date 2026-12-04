@@ -10,7 +10,11 @@ export default async function AdminPortal({
   const session = await portalSession("admin", (await searchParams).org);
   if (!session?.org)
     return (
-      <PortalEntry title="Super Admin sign-in" signedIn={Boolean(session)} />
+      <PortalEntry
+        admin
+        title="Super Admin sign-in"
+        signedIn={Boolean(session)}
+      />
     );
   const { user, org } = session;
   const data = await portalData("admin", user.id, org.id, async (ctx) => {

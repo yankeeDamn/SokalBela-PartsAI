@@ -5,16 +5,18 @@ export function PortalEntry({
   title,
   signedIn,
   supplier = false,
+  admin = false,
 }: {
   title: string;
   signedIn: boolean;
   supplier?: boolean;
+  admin?: boolean;
 }) {
   return (
     <main id="main" className="content document">
       <h1>{title}</h1>
       {!signedIn ? (
-        <Login />
+        <Login allowRegistration={!admin} />
       ) : supplier ? (
         <>
           <p>
@@ -25,6 +27,7 @@ export function PortalEntry({
             title="Create supplier workspace"
             op="organization"
             path="/api/v1/organizations"
+            organizationHome="/supplier/"
             fixed={{ kind: "supplier" }}
             fields={[
               { key: "name", label: "Business name" },

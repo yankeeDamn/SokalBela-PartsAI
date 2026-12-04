@@ -13,7 +13,11 @@ export default async function Enquiries({
   const session = await portalSession("admin", p.org);
   if (!session?.org)
     return (
-      <PortalEntry title="Commercial enquiries" signedIn={Boolean(session)} />
+      <PortalEntry
+        admin
+        title="Commercial enquiries"
+        signedIn={Boolean(session)}
+      />
     );
   const { user, org } = session;
   const status = ["requested", "quoted", "closed"].includes(p.status ?? "")
