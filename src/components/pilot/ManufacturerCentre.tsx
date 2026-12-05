@@ -123,9 +123,7 @@ export function ManufacturerCentre({
         ))}
       </nav>
       <details className="workspace-panel" key={entity}>
-        <summary>
-          Add {entity === "vehicle" ? "vehicle model" : entity}
-        </summary>
+        <summary>Add {entity === "vehicle" ? "vehicle model" : entity}</summary>
         {entity !== "manufacturer" && !choices.length ? (
           <p>Create an active manufacturer first.</p>
         ) : (
@@ -192,106 +190,108 @@ export function ManufacturerCentre({
       <section className="workspace-panel">
         <h2>{titles[entity]}</h2>
         {!visible.length && <p>No records match these filters.</p>}
-        {visible.slice(currentPage * 30, currentPage * 30 + 30).map((record) => {
-          const linked =
-            "parts" in record
-              ? record.parts + record.brands + record.models
-              : "variants" in record
-                ? record.variants + record.claims
-                : 0;
-          return (
-            <details className="workspace-panel" key={record.id}>
-              <summary>
-                {record.name} · {record.archived ? "Archived" : "Active"}
-              </summary>
-              {"manufacturer_id" in record && (
-                <p>Manufacturer: {parentName(record.manufacturer_id)}</p>
-              )}
-              {"parts" in record && (
-                <>
-                  <p>
-                    {record.parts} linked parts · {record.published} published ·{" "}
-                    {record.brands} brands · {record.models} vehicle models
-                  </p>
-                  <p>
-                    Brands:{" "}
-                    {brands
-                      .filter((b) => b.manufacturer_id === record.id)
-                      .map((b) => b.name)
-                      .join(", ") || "None"}
-                  </p>
-                  <p>
-                    Models:{" "}
-                    {models
-                      .filter((m) => m.manufacturer_id === record.id)
-                      .map((m) => m.name)
-                      .join(", ") || "None"}
-                  </p>
-                </>
-              )}
-              {"variants" in record && (
-                <>
-                  <p>
-                    {record.variants} variants · {record.claims} technical
-                    claims
-                  </p>
-                  {variants
-                    .filter((v) => v.model_id === record.id)
-                    .map((v) => (
-                      <p key={v.id}>
-                        {v.name} · {v.market}
-                      </p>
-                    ))}
-                  {!record.archived && (
-                    <details>
-                      <summary>Add Indian vehicle variant</summary>
-                      <Task
-                        title="Save variant"
-                        op="variant"
-                        org={org}
-                        fixed={{ model: record.id }}
-                        fields={[
-                          { key: "name", label: "Variant name" },
-                          { key: "source", label: "Authorized source" },
-                        ]}
-                      />
-                    </details>
-                  )}
-                </>
-              )}
-              {record.archived ? (
-                <Task
-                  title="Restore record"
-                  op="manage-manufacturer"
-                  org={org}
-                  fixed={{ entity, operation: "restore", id: record.id }}
-                />
-              ) : linked ? (
-                <p>
-                  Linked records protect this identity. Reviewed corrections
-                  must use the technical review workflow.
-                </p>
-              ) : (
-                <>
+        {visible
+          .slice(currentPage * 30, currentPage * 30 + 30)
+          .map((record) => {
+            const linked =
+              "parts" in record
+                ? record.parts + record.brands + record.models
+                : "variants" in record
+                  ? record.variants + record.claims
+                  : 0;
+            return (
+              <details className="workspace-panel" key={record.id}>
+                <summary>
+                  {record.name} · {record.archived ? "Archived" : "Active"}
+                </summary>
+                {"manufacturer_id" in record && (
+                  <p>Manufacturer: {parentName(record.manufacturer_id)}</p>
+                )}
+                {"parts" in record && (
+                  <>
+                    <p>
+                      {record.parts} linked parts · {record.published} published
+                      · {record.brands} brands · {record.models} vehicle models
+                    </p>
+                    <p>
+                      Brands:{" "}
+                      {brands
+                        .filter((b) => b.manufacturer_id === record.id)
+                        .map((b) => b.name)
+                        .join(", ") || "None"}
+                    </p>
+                    <p>
+                      Models:{" "}
+                      {models
+                        .filter((m) => m.manufacturer_id === record.id)
+                        .map((m) => m.name)
+                        .join(", ") || "None"}
+                    </p>
+                  </>
+                )}
+                {"variants" in record && (
+                  <>
+                    <p>
+                      {record.variants} variants · {record.claims} technical
+                      claims
+                    </p>
+                    {variants
+                      .filter((v) => v.model_id === record.id)
+                      .map((v) => (
+                        <p key={v.id}>
+                          {v.name} · {v.market}
+                        </p>
+                      ))}
+                    {!record.archived && (
+                      <details>
+                        <summary>Add Indian vehicle variant</summary>
+                        <Task
+                          title="Save variant"
+                          op="variant"
+                          org={org}
+                          fixed={{ model: record.id }}
+                          fields={[
+                            { key: "name", label: "Variant name" },
+                            { key: "source", label: "Authorized source" },
+                          ]}
+                        />
+                      </details>
+                    )}
+                  </>
+                )}
+                {record.archived ? (
                   <Task
-                    key={JSON.stringify(record)}
-                    title="Save changes"
+                    title="Restore record"
                     op="manage-manufacturer"
                     org={org}
-                    fixed={{ entity, operation: "edit", id: record.id }}
-                    fields={fields(record)}
+                    fixed={{ entity, operation: "restore", id: record.id }}
                   />
-                  <Task
-                    title="Archive record"
-                    op="manage-manufacturer"
-                    org={org}
-                    fixed={{ entity, operation: "archive", id: record.id }}
-                  />
-                </>
-              )}
-            </details>
-          );
-        })}
+                ) : linked ? (
+                  <p>
+                    Linked records protect this identity. Reviewed corrections
+                    must use the technical review workflow.
+                  </p>
+                ) : (
+                  <>
+                    <Task
+                      key={JSON.stringify(record)}
+                      title="Save changes"
+                      op="manage-manufacturer"
+                      org={org}
+                      fixed={{ entity, operation: "edit", id: record.id }}
+                      fields={fields(record)}
+                    />
+                    <Task
+                      title="Archive record"
+                      op="manage-manufacturer"
+                      org={org}
+                      fixed={{ entity, operation: "archive", id: record.id }}
+                    />
+                  </>
+                )}
+              </details>
+            );
+          })}
         {visible.length > 30 && (
           <div className="actions">
             <button
