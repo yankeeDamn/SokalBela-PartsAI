@@ -1,6 +1,12 @@
 import { Task } from "./Forms";
 
-export function DirectPublication({ org, part }: { org: string; part: string }) {
+export function DirectPublication({
+  org,
+  part,
+}: {
+  org: string;
+  part: string;
+}) {
   return (
     <details className="workspace-panel">
       <summary>Publish without independent reviewer (Super Admin)</summary>
