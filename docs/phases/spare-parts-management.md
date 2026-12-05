@@ -1,0 +1,7 @@
+# Spare Parts Management Centre
+
+Phase D adds a platform-admin-only /admin/parts/ inventory. Search and filter by name, original marking, aliases, manufacturer, category and state, with server-side 30-record pagination. The detail view shows source, permission, technical specifications, image and claim status. The editor uses the existing draft schema and preserves original part markings, including leading zeros. New or edited drafts are not published. The new editor rejects same-workspace or published normalized-number collisions; the older contributor/import paths retain their existing duplicate behavior.
+
+Direct editing is limited to the current contributor's own unsubmitted draft in the active organization and is refused once evidence or review history exists. Existing claim, image upload, independent review and publication paths remain authoritative. No destructive operations, new media permissions, automatic fitment claims, or edits to reviewed identities. Reviewed correction workflow and bulk editing are future work. Specification entries are private source data until reviewed through the existing technical-claim workflow.
+
+No additional schema migration beyond Phase C migration 011. This draft PR stacks on Phase C; do not deploy until Phase C has passed full CI and hosted acceptance, migration 011 has been rehearsed and authorized for staging, and Phase D CI and regression acceptance are complete. No production deployment, merge, data deletion or paid services.
