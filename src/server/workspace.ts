@@ -12,12 +12,14 @@ import { categoryManagement } from "./category-management";
 import { manufacturerManagement } from "./manufacturer-management";
 import { managePart } from "./parts-management";
 import { directPublish } from "./direct-publication";
+import { epcAction } from "./epc";
 export async function act(
   ctx: Context,
   op: string,
   f: Record<string, unknown>,
 ) {
   const { db, org } = ctx;
+  if (op === "epc") return epcAction(ctx, f);
   if (op === "manage-category") return categoryManagement(ctx, f);
   if (op === "manage-manufacturer") return manufacturerManagement(ctx, f);
   if (op === "manage-part") return managePart(ctx, f);
