@@ -106,7 +106,8 @@ export default async function AdminPortal({
           {
             name: "Manufacturer & Brand Management",
             href: "/admin/manufacturers/" + scope,
-            detail: "Manage manufacturers, brands, vehicle models and variants.",
+            detail:
+              "Manage manufacturers, brands, vehicle models and variants.",
           },
           {
             name: "Automotive Master Data",
