@@ -41,9 +41,13 @@ export default async function PartsCentre({
     selected?.owner_org === org.id &&
     selected.contributor === user.id &&
     ["draft", "needs_correction"].includes(selected.state) &&
-    ["owner", "inventory", "annotator", "manufacturer_rep", "org_admin"].includes(
-      org.role,
-    );
+    [
+      "owner",
+      "inventory",
+      "annotator",
+      "manufacturer_rep",
+      "org_admin",
+    ].includes(org.role);
   return (
     <main id="main" className="content management-page portal-page">
       <header className="portal-hero">
@@ -118,7 +122,9 @@ export default async function PartsCentre({
           <p>Aliases: {selected.aliases || "None"}</p>
           <h3>Technical specifications (source data)</h3>
           {Object.entries(selected.specifications).map(([name, value]) => (
-            <p key={name}>{name}: {value}</p>
+            <p key={name}>
+              {name}: {value}
+            </p>
           ))}
           {!Object.keys(selected.specifications).length && (
             <p>No specifications recorded.</p>
@@ -201,7 +207,9 @@ export default async function PartsCentre({
             <select name="manufacturer" defaultValue={filters.manufacturer}>
               <option value="">All manufacturers</option>
               {data.manufacturers.map((m) => (
-                <option key={m.id} value={m.id}>{m.name}</option>
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
               ))}
             </select>
           </label>
@@ -210,7 +218,9 @@ export default async function PartsCentre({
             <select name="category" defaultValue={filters.category}>
               <option value="">All categories</option>
               {data.categories.map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
               ))}
             </select>
           </label>
@@ -219,7 +229,9 @@ export default async function PartsCentre({
             <select name="state" defaultValue={filters.state}>
               <option value="">All statuses</option>
               {partStates.map((state) => (
-                <option key={state} value={state}>{state.replaceAll("_", " ")}</option>
+                <option key={state} value={state}>
+                  {state.replaceAll("_", " ")}
+                </option>
               ))}
             </select>
           </label>
@@ -240,8 +252,12 @@ export default async function PartsCentre({
         ))}
         {data.total > 30 && (
           <nav className="actions" aria-label="Catalogue pages">
-            {filters.page > 0 && <Link href={href(filters.page - 1)}>Previous</Link>}
-            <span>Page {filters.page + 1} of {Math.ceil(data.total / 30)}</span>
+            {filters.page > 0 && (
+              <Link href={href(filters.page - 1)}>Previous</Link>
+            )}
+            <span>
+              Page {filters.page + 1} of {Math.ceil(data.total / 30)}
+            </span>
             {(filters.page + 1) * 30 < data.total && (
               <Link href={href(filters.page + 1)}>Next</Link>
             )}
