@@ -122,7 +122,8 @@ export default async function AdminPortal({
           {
             name: "Spare Parts Management",
             href: "/admin/parts/" + scope,
-            detail: "Create drafts, search records and review technical evidence.",
+            detail:
+              "Create drafts, search records and review technical evidence.",
           },
           {
             name: "Published catalogue",
