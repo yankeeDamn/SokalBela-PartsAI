@@ -154,7 +154,11 @@ export function EpcViewer({
       <h2>{assembly.title}</h2>
       <p>
         Super Admin preview ·{" "}
-        {assembly.archived ? "Archived" : assembly.published ? "Customer release" : "Draft assembly"}
+        {assembly.archived
+          ? "Archived"
+          : assembly.published
+            ? "Customer release"
+            : "Draft assembly"}
       </p>
       <p>Source: {assembly.source}</p>
       <p>Usage: {assembly.rights}</p>
