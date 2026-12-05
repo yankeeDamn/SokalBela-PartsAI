@@ -21,11 +21,18 @@ export default async function AssemblyPage({
   const anchor = a.items.find((i) => i.part_id === part)?.part_id;
   return (
     <main id="main" className="content customer-journey portal-page">
-      <Link className="text-link" href={anchor ? "/discover/" + anchor + "/" : "/discover/"}>Back to parts</Link>
+      <Link
+        className="text-link"
+        href={anchor ? "/discover/" + anchor + "/" : "/discover/"}
+      >
+        Back to parts
+      </Link>
       <header className="portal-hero">
         <p className="kicker">Electronic Parts Catalogue</p>
         <h1>{a.title}</h1>
-        <p>{a.manufacturer} · Source: {a.source}</p>
+        <p>
+          {a.manufacturer} · Source: {a.source}
+        </p>
         <p>Source assembly diagram released by the catalogue administrator.</p>
       </header>
       <CustomerEpc image={a.image} items={a.items} anchor={anchor} />
