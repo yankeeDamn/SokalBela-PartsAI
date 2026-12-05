@@ -49,7 +49,8 @@ export default async function EpcPage({
           <article key={a.id}>
             <h3>{a.title}</h3>
             <p>
-              {a.manufacturer} · {a.archived ? "Archived" : a.published ? "Released" : "Private"}
+              {a.manufacturer} ·{" "}
+              {a.archived ? "Archived" : a.published ? "Released" : "Private"}
             </p>
             <Link href={"/admin/epc/" + scope + "&assembly=" + a.id}>
               Open assembly
@@ -60,20 +61,47 @@ export default async function EpcPage({
       {data.selected && !data.selected.archived && (
         <section className="workspace-panel">
           <h2>Customer catalogue release</h2>
-          <p>Only eligible published master parts are linked publicly. Review all diagram content and mappings, and confirm rights for the entire image and component data before release. This is not an independent fitment approval.</p>
+          <p>
+            Only eligible published master parts are linked publicly. Review all
+            diagram content and mappings, and confirm rights for the entire
+            image and component data before release. This is not an independent
+            fitment approval.
+          </p>
           {data.selected.published ? (
             <>
-              <Link href={"/assemblies/" + data.selected.id + "/"}>Open customer assembly</Link>
-              <Task title="Withdraw customer assembly" op="epc" org={org.id} fixed={{ operation: "unpublish", id: data.selected.id }} />
+              <Link href={"/assemblies/" + data.selected.id + "/"}>
+                Open customer assembly
+              </Link>
+              <Task
+                title="Withdraw customer assembly"
+                op="epc"
+                org={org.id}
+                fixed={{ operation: "unpublish", id: data.selected.id }}
+              />
             </>
           ) : (
-            <Task title="Release customer assembly" op="epc" org={org.id} fixed={{ operation: "publish", id: data.selected.id }} fields={[
-              { key: "attribution", label: "Public source attribution" },
-              { key: "permission", label: "Confirmed public display permission reference" },
-              { key: "confirmation", label: "Type PUBLISH after checking rights and all mappings" },
-            ]} />
+            <Task
+              title="Release customer assembly"
+              op="epc"
+              org={org.id}
+              fixed={{ operation: "publish", id: data.selected.id }}
+              fields={[
+                { key: "attribution", label: "Public source attribution" },
+                {
+                  key: "permission",
+                  label: "Confirmed public display permission reference",
+                },
+                {
+                  key: "confirmation",
+                  label: "Type PUBLISH after checking rights and all mappings",
+                },
+              ]}
+            />
           )}
-          <p>Editing hotspot positions or archiving the assembly withdraws the release automatically.</p>
+          <p>
+            Editing hotspot positions or archiving the assembly withdraws the
+            release automatically.
+          </p>
         </section>
       )}
       {data.selected && (
