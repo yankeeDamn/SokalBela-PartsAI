@@ -154,9 +154,10 @@ test("parts centre preserves private drafts and independent review", async ({
     expect(published.status()).toBe(200);
     expect((await published.json()).independently_reviewed).toBe(false);
     const saved = (
-      await db.query("SELECT state,reviewer,permission FROM parts WHERE id=$1", [
-        id,
-      ])
+      await db.query(
+        "SELECT state,reviewer,permission FROM parts WHERE id=$1",
+        [id],
+      )
     ).rows[0];
     expect(saved).toEqual({
       state: "published",
@@ -165,9 +166,10 @@ test("parts centre preserves private drafts and independent review", async ({
     });
     expect(
       (
-        await db.query("SELECT count(*)::int AS n FROM reviews WHERE part_id=$1", [
-          id,
-        ])
+        await db.query(
+          "SELECT count(*)::int AS n FROM reviews WHERE part_id=$1",
+          [id],
+        )
       ).rows[0].n,
     ).toBe(0);
     expect(
