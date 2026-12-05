@@ -92,10 +92,16 @@ function SupplierMatches({ part }: { part: string }) {
   );
 }
 
-export function Capture({ org }: { org?: string }) {
+export function Capture({
+  org,
+  initialMarking = "",
+}: {
+  org?: string;
+  initialMarking?: string;
+}) {
   const router = useRouter();
   const [file, setFile] = useState<File | null>(null);
-  const [markings, setMarkings] = useState("");
+  const [markings, setMarkings] = useState(initialMarking);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [camera, setCamera] = useState(false);
@@ -450,7 +456,17 @@ export function Capture({ org }: { org?: string }) {
           {busy ? "Working…" : "Submit identification request"}
         </button>
       ) : (
-        <Link className="text-link" href="/workspace/">
+        <Link
+          className="text-link"
+          href={
+            "/operations/?" +
+            new URLSearchParams({
+              section: "capture",
+              marking: markings.slice(0, 160),
+            }) +
+            "#capture"
+          }
+        >
           Sign in to request identification
         </Link>
       )}

@@ -169,7 +169,7 @@ test("publication, reviewed references and dataset rights follow withdrawal", as
       .click();
     const rfq = page.locator("#rfq");
     await expect(rfq).toHaveAttribute("open", "");
-    await expect(rfq.getByLabel("Published catalogue ID")).toHaveValue(part.id);
+    await expect(rfq.getByLabel("Selected part")).toHaveValue(part.id);
     await expect(rfq.getByLabel("Delivery region")).toHaveValue("Rampurhat");
     await page
       .getByRole("navigation", { name: "Account navigation" })
@@ -198,6 +198,15 @@ test("publication, reviewed references and dataset rights follow withdrawal", as
     expect(image.headers()["cache-control"]).toContain("no-store");
     await assign(alt.id);
     await publish(alt.id);
+    await page.goto("/compare/?a=" + part.id);
+    const second = page.getByRole("group", { name: "Second part" });
+    const other = await get("/api/v1/parts/" + alt.id);
+    await second.getByRole("searchbox").fill(other.original_number);
+    await second.getByRole("button", { name: "Find matches" }).click();
+    await second.getByLabel("Selected part").selectOption(alt.id);
+    await page.getByRole("button", { name: "Compare", exact: true }).click();
+    await expect(page.getByRole("table")).toContainText(other.original_number);
+
     expect((await get("/api/v1/parts/" + alt.id)).fitment).toBe("Unverified");
     expect((await get(root + "/alternatives"))[0].alternative).toBe(alt.id);
     await page.setViewportSize({ width: 360, height: 800 });

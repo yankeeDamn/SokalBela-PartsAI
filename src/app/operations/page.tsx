@@ -1,4 +1,5 @@
 import { Media } from "@/components/pilot/Media";
+import { PublishedPartPicker } from "@/components/PublishedPartPicker";
 import { Capture } from "@/components/pilot/Capture";
 import Link from "next/link";
 import { currentUser } from "@/server/auth";
@@ -46,6 +47,7 @@ export default async function Workspace({
     part?: string;
     section?: string;
     region?: string;
+    marking?: string;
   }>;
 }) {
   const user = await currentUser();
@@ -76,12 +78,17 @@ export default async function Workspace({
   const quoteParams = quotePart
     ? { part: quotePart, region: (p.region ?? "").slice(0, 160) }
     : undefined;
+  const marking = (p.marking ?? "").slice(0, 160);
   const orgLink = (id: string) =>
     "/operations/?" +
     new URLSearchParams(
-      quoteParams ? { ...quoteParams, org: id, section: "rfq" } : { org: id },
+      quoteParams
+        ? { ...quoteParams, org: id, section: "rfq" }
+        : p.section === "capture"
+          ? { org: id, section: "capture", marking }
+          : { org: id },
     ) +
-    (quoteParams ? "#rfq" : "");
+    (quoteParams ? "#rfq" : p.section === "capture" ? "#capture" : "");
   const data = org ? await snapshot(user.id, org) : null;
   const owner = data?.role === "owner",
     supplier = data?.kind === "supplier",
@@ -102,13 +109,27 @@ export default async function Workspace({
     : [[], []];
   const operationLink = (section: string) =>
     "/operations/?org=" + org + "&section=" + section + "#" + section;
+  const selectedPart =
+    quotePart && buyers.some((b) => b.id === org)
+      ? (
+          await pool().query(
+            "SELECT p.id,p.name,p.original_number,m.name AS manufacturer FROM parts p JOIN manufacturers m ON m.id=p.manufacturer_id WHERE p.id=$1 AND p.state='published'",
+            [quotePart],
+          )
+        ).rows[0]
+      : undefined;
   const part = f("part", "Published catalogue ID", { initial: p.part });
   const task = (
     op: string,
     title: string,
     fields: Field[] = [],
     fixed: Record<string, string> = {},
-  ) => <Task op={op} title={title} fields={fields} fixed={fixed} org={org} />;
+    children?: ReactNode,
+  ) => (
+    <Task op={op} title={title} fields={fields} fixed={fixed} org={org}>
+      {children}
+    </Task>
+  );
   const price = (v: unknown) =>
     new Intl.NumberFormat("en-IN", {
       style: "currency",
@@ -140,6 +161,25 @@ export default async function Workspace({
           </Link>
         ))}
       </div>
+      {!org && p.section === "capture" && (
+        <section className="workspace-panel">
+          <h2>Set up your workshop or fleet</h2>
+          <p>Create a workspace to save your identification request.</p>
+          <Task
+            title="Create customer workspace"
+            op="organization"
+            path="/api/v1/organizations"
+            captureMarking={marking}
+            fields={[
+              f("name", "Business name"),
+              f("kind", "Business type", {
+                options: choices("workshop", "fleet"),
+              }),
+              f("region", "Service region"),
+            ]}
+          />
+        </section>
+      )}
       {quotePart && !buyers.some((b) => b.id === org) && (
         <section className="workspace-panel">
           <h2>Request a quotation</h2>
@@ -177,7 +217,17 @@ export default async function Workspace({
             {data.kind} · {data.role}
           </p>
           <nav className="management-nav" aria-label="Operations sections">
-            <Link href={"/workspace/?org=" + org}>Dashboard</Link>
+            <Link
+              href={
+                (data.grants.includes("admin")
+                  ? "/admin/?org="
+                  : supplier
+                    ? "/supplier/?org="
+                    : "/customer/?org=") + org
+              }
+            >
+              Dashboard
+            </Link>
             <Link href={"/foundation/?org=" + org}>Product management</Link>
             <Link href={operationLink("capture")}>Identify parts</Link>
             {admin && (
@@ -195,9 +245,13 @@ export default async function Workspace({
             id="capture"
             open={p.section === "capture" || undefined}
           >
-            <Capture org={org} />
+            <Capture key={org + marking} org={org} initialMarking={marking} />
           </Panel>
-          <Panel title="Technical identification">
+          <Panel
+            title="Technical identification"
+            id="identifications"
+            open={p.section === "identifications" || undefined}
+          >
             {task("identify", "Request identification", [
               f("markings", "Part markings, dimensions or assembly reference"),
             ])}
@@ -250,33 +304,37 @@ export default async function Workspace({
                 id="rfq"
                 open={p.section === "rfq" || undefined}
               >
-                <p className="management-hint">
-                  Find a published part to start a quotation.
-                </p>
-                <Link className="button secondary" href="/discover/">
-                  Find a published part
-                </Link>
-                {task("rfq", "Open RFQ", [
-                  part,
-                  f("quantity", "Required quantity", {
-                    type: "number",
-                    min: 1,
-                  }),
-                  f("region", "Delivery region", {
-                    initial: p.region?.slice(0, 160),
-                  }),
-                  f("deadline", "Quotation deadline", {
-                    type: "date",
-                    optional: true,
-                  }),
-                  f("requiredBy", "Preferred date", {
-                    type: "date",
-                    optional: true,
-                  }),
-                  f("requirements", "Additional requirements", {
-                    optional: true,
-                  }),
-                ])}
+                {task(
+                  "rfq",
+                  "Request quotation",
+                  [
+                    f("quantity", "Required quantity", {
+                      type: "number",
+                      min: 1,
+                    }),
+                    f("region", "Delivery region", {
+                      initial: p.region?.slice(0, 160),
+                    }),
+                    f("deadline", "Quotation deadline", {
+                      type: "date",
+                      optional: true,
+                    }),
+                    f("requiredBy", "Preferred date", {
+                      type: "date",
+                      optional: true,
+                    }),
+                    f("requirements", "Additional requirements", {
+                      optional: true,
+                    }),
+                  ],
+                  {},
+                  <PublishedPartPicker
+                    key={org + (quotePart ?? "")}
+                    name="part"
+                    label="Part to quote"
+                    initial={selectedPart}
+                  />,
+                )}
               </Panel>
             )}
           <Panel

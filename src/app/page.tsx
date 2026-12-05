@@ -38,7 +38,6 @@ export default function Home() {
                   />
                   <button className="button primary">Find parts</button>
                 </div>
-                <Link href="/suppliers/">Browse verified suppliers →</Link>
               </form>
             )}
             <div className="actions">
@@ -50,12 +49,15 @@ export default function Home() {
                   Identify with a photo
                 </Link>
               )}
-              <a className="text-link" href="#search">
-                Explore sample parts
-              </a>
-              <Link className="button secondary" href="/pilot/demo/">
-                Request a Business Demo
-              </Link>
+              {live ? (
+                <Link className="text-link" href="/suppliers/">
+                  Browse verified suppliers →
+                </Link>
+              ) : (
+                <Link className="button secondary" href="/pilot/demo/">
+                  Request a Business Demo
+                </Link>
+              )}
             </div>
           </div>
           <figure className="plate">
@@ -86,6 +88,16 @@ export default function Home() {
           <strong>Tippers</strong>
           <strong>Industrial components</strong>
         </div>
+      </div>
+      <div className="content sample-entry">
+        <a className="text-link" href="#search">
+          Explore sample parts
+        </a>
+        {live && (
+          <Link className="text-link" href="/discover/">
+            Open published catalogue
+          </Link>
+        )}
       </div>
       <Catalogue />
       <section id="workflow" className="workflow">

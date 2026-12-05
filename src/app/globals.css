@@ -1486,3 +1486,149 @@ figcaption {
     font-size: 1rem;
   }
 }
+
+/* Customer catalogue and purchasing */
+.customer-journey {
+  padding-block: clamp(1.5rem, 4vw, 3.5rem);
+}
+.catalogue-finder {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+  gap: clamp(1.2rem, 4vw, 3.5rem);
+  padding: clamp(1.15rem, 4vw, 3.25rem);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: linear-gradient(125deg, #0e1826 20%, #142f53);
+}
+.catalogue-finder h1 {
+  font-size: clamp(2.2rem, 5vw, 4.1rem);
+  margin: 0 0 1.2rem;
+}
+.catalogue-finder aside {
+  align-self: center;
+  border-inline-start: 1px solid #456181;
+  padding-inline-start: clamp(1rem, 3vw, 2.5rem);
+}
+.catalogue-finder aside h2,
+.customer-section-heading h2 {
+  font-size: clamp(1.3rem, 2vw, 1.8rem);
+  margin: 0;
+}
+.catalogue-finder aside p,
+.part-result > p:not(.part-number),
+.search-empty p {
+  color: var(--muted);
+  margin-block: 0.5rem 1rem;
+}
+.finder-form,
+.part-picker,
+.finder-filters label {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.finder-row,
+.customer-section-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+.finder-row > input {
+  flex: 1 1 11rem;
+  min-width: 0;
+}
+.finder-form :is(input, select),
+.part-picker :is(input, select) {
+  width: 100%;
+  max-width: 100%;
+  min-height: 46px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.65rem;
+  color: var(--ink);
+  font: inherit;
+}
+.finder-form summary {
+  color: var(--link);
+  cursor: pointer;
+  padding-block: 0.65rem;
+}
+.finder-filters,
+.part-results {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+.customer-section-heading {
+  justify-content: space-between;
+  margin-block: 2rem 1rem;
+}
+.part-result,
+.part-picker {
+  min-width: 0;
+  padding: clamp(0.9rem, 2vw, 1.3rem);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+.part-number {
+  font:
+    600 0.95rem ui-monospace,
+    monospace;
+  color: var(--link);
+  margin-bottom: 0.4rem;
+}
+.part-result h3 {
+  font-size: 1.35rem;
+}
+.part-result .actions {
+  margin-top: 1rem;
+}
+.part-picker legend {
+  padding-inline: 0.35rem;
+  font-weight: 700;
+}
+.part-picker [role="status"]:empty {
+  display: none;
+}
+.part-picker [role="status"] {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.compare-picker {
+  max-width: none;
+}
+@media (min-width: 850px) {
+  .management-page .compare-picker > fieldset.part-picker {
+    grid-column: auto;
+  }
+}
+@media (max-width: 700px) {
+  .catalogue-finder,
+  .finder-filters,
+  .part-results {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .catalogue-finder aside {
+    border-inline-start: 0;
+    border-top: 1px solid var(--line);
+    padding: 1rem 0 0;
+  }
+  .finder-row button {
+    flex: 0 1 auto;
+  }
+}
+
+.sample-entry {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding-top: 1.25rem;
+}
+.sample-entry + .catalogue {
+  padding-top: 1rem;
+}

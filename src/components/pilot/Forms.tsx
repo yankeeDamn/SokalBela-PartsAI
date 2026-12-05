@@ -1,5 +1,5 @@
 "use client";
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 type Choice = { id: string; name: string };
 export type Field = {
@@ -36,19 +36,23 @@ export function Task({
   title,
   op,
   fields = [],
+  children,
   org = "",
   fixed = {},
   path,
   quote,
+  captureMarking,
   organizationHome = "/workspace/",
 }: {
   title: string;
   op: string;
   fields?: Field[];
+  children?: ReactNode;
   org?: string;
   fixed?: Record<string, string>;
   path?: string;
   organizationHome?: "/workspace/" | "/supplier/" | "/customer/";
+  captureMarking?: string;
   quote?: { part: string; region: string };
 }) {
   const [message, setMessage] = useState(""),
@@ -77,7 +81,15 @@ export function Task({
                   section: "rfq",
                 }) +
                 "#rfq"
-            : organizationHome + "?org=" + result.id,
+            : captureMarking !== undefined
+              ? "/operations/?" +
+                new URLSearchParams({
+                  org: result.id,
+                  section: "capture",
+                  marking: captureMarking,
+                }) +
+                "#capture"
+              : organizationHome + "?org=" + result.id,
         );
       router.refresh();
     } catch (err) {
@@ -88,6 +100,7 @@ export function Task({
   }
   return (
     <form className="task" onSubmit={submit}>
+      {children}
       {fields.map((f) => (
         <label key={f.key}>
           {f.label}

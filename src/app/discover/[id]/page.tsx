@@ -24,7 +24,10 @@ export default async function Part({
   if (!p) notFound();
   const suppliers = await exactSuppliers(id);
   return (
-    <main id="main" className="content pilot-section portal-page">
+    <main
+      id="main"
+      className="content pilot-section portal-page customer-journey"
+    >
       <Link className="text-link" href="/discover/">
         Back to parts search
       </Link>
@@ -34,9 +37,17 @@ export default async function Part({
         <p>
           {p.original_number} · {p.manufacturer}
         </p>
-        <a className="button primary" href="#supplier-listings">
-          View supplier listings
-        </a>
+        <div className="actions">
+          <a className="button primary" href="#supplier-listings">
+            View supplier listings
+          </a>
+          <Link
+            className="button secondary"
+            href={"/operations/?part=" + id + "&section=rfq#rfq"}
+          >
+            Request quotation
+          </Link>
+        </div>
       </header>
       <section className="workspace-panel" aria-label="Part identity">
         <h2>{p.original_number}</h2>
@@ -55,12 +66,6 @@ export default async function Part({
           </Link>
           <Link className="button primary" href={"/suppliers/?part=" + id}>
             Find verified suppliers
-          </Link>
-          <Link
-            className="button secondary"
-            href={"/operations/?part=" + id + "&section=rfq#rfq"}
-          >
-            Request quotation
           </Link>
         </div>
       </section>

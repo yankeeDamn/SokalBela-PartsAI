@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Task } from "@/components/pilot/Forms";
-import { PortalLinks } from "@/components/pilot/PortalEntry";
+
 import { portalSession, portalData } from "@/server/portals";
 
 export default async function CustomerDashboard({
@@ -30,7 +30,10 @@ export default async function CustomerDashboard({
     org &&
     ["owner", "advisor", "procurement", "fleet_manager"].includes(org.role);
   return (
-    <main id="main" className="content management-page portal-page">
+    <main
+      id="main"
+      className="content management-page portal-page customer-journey"
+    >
       <header className="portal-hero">
         <p className="kicker">Customer dashboard</p>
         <h1>{org ? org.name : "Welcome, " + user.name}</h1>
@@ -75,43 +78,39 @@ export default async function CustomerDashboard({
       </nav>
       {activity ? (
         <>
-          <h2>Purchasing activity</h2>
+          <div className="customer-section-heading">
+            <h2>Purchasing activity</h2>
+            {canBuy && (
+              <Link className="button primary" href={operation("rfq")}>
+                Request a quotation
+              </Link>
+            )}
+          </div>
           <section className="dashboard-metrics" aria-label="Customer activity">
             {[
-              [activity.identifications, "Identification requests"],
-              [activity.requests, "Open quotation requests"],
-              [activity.orders, "Purchase orders"],
-            ].map(([value, label]) => (
+              [
+                activity.identifications,
+                "Identification requests",
+                "identifications",
+                "View requests",
+              ],
+              [
+                activity.requests,
+                "Open quotation requests",
+                "quotations",
+                "My quotations",
+              ],
+              [activity.orders, "Purchase orders", "orders", "Track orders"],
+            ].map(([value, label, section, action]) => (
               <article key={label}>
                 <p>{label}</p>
                 <strong>{value}</strong>
+                <Link className="text-link" href={operation(section)}>
+                  {action}
+                </Link>
               </article>
             ))}
           </section>
-          <PortalLinks
-            links={[
-              ...(canBuy
-                ? [
-                    {
-                      name: "Request a quotation",
-                      href: operation("rfq"),
-                      detail:
-                        "Choose a published part and enter the quantity and delivery region.",
-                    },
-                  ]
-                : []),
-              {
-                name: "My quotations",
-                href: operation("quotations"),
-                detail: "Review supplier replies to your requests.",
-              },
-              {
-                name: "Track orders",
-                href: operation("orders"),
-                detail: "Follow your purchases from confirmation to receipt.",
-              },
-            ]}
-          />
         </>
       ) : (
         <section className="workspace-panel">
