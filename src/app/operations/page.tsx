@@ -1,3 +1,4 @@
+import { DirectPublication } from "@/components/pilot/DirectPublication";
 import { Media } from "@/components/pilot/Media";
 import { PublishedPartPicker } from "@/components/PublishedPartPicker";
 import { Capture } from "@/components/pilot/Capture";
@@ -585,6 +586,12 @@ export default async function Workspace({
                     id: r.id,
                     step: "submitted",
                   })}
+                {data.grants.includes("admin") &&
+                  r.owner_org === org &&
+                  r.reviewer === null &&
+                  ["draft", "submitted"].includes(r.state) && (
+                    <DirectPublication org={org} part={r.id} />
+                  )}
                 {admin &&
                   r.state === "submitted" &&
                   task(
