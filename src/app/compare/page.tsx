@@ -49,7 +49,9 @@ export default async function Compare({
             tabIndex={0}
           >
             <table className="comparison-table">
-              <caption>Published catalogue information and reviewed evidence</caption>
+              <caption>
+                Published catalogue information and reviewed evidence
+              </caption>
               <thead>
                 <tr>
                   <th scope="col">Attribute</th>
