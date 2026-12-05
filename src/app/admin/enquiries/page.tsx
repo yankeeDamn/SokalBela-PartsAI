@@ -1,3 +1,4 @@
+import { AdminShell } from "@/components/admin/AdminShell";
 import Link from "next/link";
 import { PortalEntry } from "@/components/pilot/PortalEntry";
 import { Task } from "@/components/pilot/Forms";
@@ -39,7 +40,7 @@ export default async function Enquiries({
   const link = (status: string, page: number) =>
     "?" + new URLSearchParams({ org: org.id, status, page: String(page) });
   return (
-    <main id="main" className="content management-page">
+    <AdminShell org={org.id} current="Customer Management">
       <Link href={"/admin/?org=" + org.id}>Super Admin portal</Link>
       <h1>Commercial enquiries</h1>
       <nav className="management-nav" aria-label="Enquiry status">
@@ -92,6 +93,6 @@ export default async function Enquiries({
           <Link href={link(status, page + 1)}>Next page</Link>
         )}
       </nav>
-    </main>
+    </AdminShell>
   );
 }

@@ -1,5 +1,5 @@
 "use client";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 type Choice = { id: string; name: string };
 export type Field = {
@@ -30,7 +30,45 @@ export async function send(
     throw Error(
       data.error?.message ?? data.error ?? data.message ?? "Request failed",
     );
+  if (path.startsWith("/api/v1/") || path === "/api/studio") {
+    try {
+      window.localStorage.setItem("partsai-last-change", String(Date.now()));
+    } catch {
+      /* Optional in private browsing. */
+    }
+  }
   return data;
+}
+function renderField(f: Field) {
+  return (
+    <label key={f.key}>
+      {f.label}
+      {f.options ? (
+        <select
+          name={f.key}
+          required={!f.optional}
+          defaultValue={f.initial ?? ""}
+        >
+          <option value="">Select…</option>
+          {f.options.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.name}
+            </option>
+          ))}
+        </select>
+      ) : (
+        <input
+          name={f.key}
+          type={f.type ?? "text"}
+          min={f.min}
+          max={f.max}
+          maxLength={1200}
+          defaultValue={f.initial}
+          required={!f.optional}
+        />
+      )}
+    </label>
+  );
 }
 export function Task({
   title,
@@ -42,9 +80,13 @@ export function Task({
   path,
   quote,
   captureMarking,
+  confirmation,
+  optionalSection,
   organizationHome = "/workspace/",
 }: {
   title: string;
+  confirmation?: string;
+  optionalSection?: string;
   op: string;
   fields?: Field[];
   children?: ReactNode;
@@ -58,9 +100,22 @@ export function Task({
   const [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false);
   const router = useRouter();
-  async function submit(e: FormEvent<HTMLFormElement>) {
+  const dialog = useRef<HTMLDialogElement>(null),
+    formRef = useRef<HTMLFormElement>(null),
+    saving = useRef(false);
+  const dialogTitle = useId();
+  function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const form = e.currentTarget;
+    if (saving.current) return;
+    if (confirmation && dialog.current) {
+      if (!dialog.current.open) dialog.current.showModal();
+      return;
+    }
+    void save(e.currentTarget);
+  }
+  async function save(form: HTMLFormElement) {
+    if (saving.current) return;
+    saving.current = true;
     setBusy(true);
     setMessage("");
     try {
@@ -95,44 +150,55 @@ export function Task({
     } catch (err) {
       setMessage(err instanceof Error ? err.message : "Unable to save");
     } finally {
+      saving.current = false;
       setBusy(false);
     }
   }
   return (
-    <form className="task" onSubmit={submit}>
+    <form ref={formRef} className="task" onSubmit={submit}>
       {children}
-      {fields.map((f) => (
-        <label key={f.key}>
-          {f.label}
-          {f.options ? (
-            <select
-              name={f.key}
-              required={!f.optional}
-              defaultValue={f.initial ?? ""}
-            >
-              <option value="">Select…</option>
-              {f.options.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.name}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <input
-              name={f.key}
-              type={f.type ?? "text"}
-              min={f.min}
-              max={f.max}
-              maxLength={1200}
-              defaultValue={f.initial}
-              required={!f.optional}
-            />
-          )}
-        </label>
-      ))}
+      {(optionalSection ? fields.filter((f) => !f.optional) : fields).map(
+        renderField,
+      )}
+      {optionalSection && (
+        <details className="optional-fields">
+          <summary>{optionalSection}</summary>
+          <div>{fields.filter((f) => f.optional).map(renderField)}</div>
+        </details>
+      )}
       <button className="button primary" disabled={busy}>
         {busy ? "Saving…" : title}
       </button>
+      {confirmation && (
+        <dialog
+          ref={dialog}
+          className="confirm-dialog"
+          aria-labelledby={dialogTitle}
+        >
+          <h3 id={dialogTitle}>{title}?</h3>
+          <p>{confirmation}</p>
+          <div className="actions">
+            <button
+              type="button"
+              className="button secondary"
+              onClick={() => dialog.current?.close()}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="button primary"
+              disabled={busy}
+              onClick={() => {
+                dialog.current?.close();
+                if (formRef.current) void save(formRef.current);
+              }}
+            >
+              Confirm
+            </button>
+          </div>
+        </dialog>
+      )}
       <output aria-live="polite">{message}</output>
     </form>
   );

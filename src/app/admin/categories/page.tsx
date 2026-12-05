@@ -1,3 +1,4 @@
+import { AdminShell } from "@/components/admin/AdminShell";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { CategoryCentre } from "@/components/pilot/CategoryCentre";
@@ -9,9 +10,10 @@ export const dynamic = "force-dynamic";
 export default async function Categories({
   searchParams,
 }: {
-  searchParams: Promise<{ org?: string }>;
+  searchParams: Promise<{ org?: string; add?: string }>;
 }) {
-  const session = await portalSession("admin", (await searchParams).org);
+  const { org: requested, add } = await searchParams;
+  const session = await portalSession("admin", requested);
   if (!session?.org) redirect("/admin/");
   const { org, user } = session;
   const categories = await portalData(
@@ -21,7 +23,7 @@ export default async function Categories({
     categoryInventory,
   );
   return (
-    <main id="main" className="content management-page portal-page">
+    <AdminShell org={org.id} current="Automotive Master Data">
       <header className="portal-hero">
         <p className="kicker">Automotive master database</p>
         <h1>Category Management</h1>
@@ -41,7 +43,11 @@ export default async function Categories({
           </Link>
         </div>
       </header>
-      <CategoryCentre org={org.id} categories={categories} />
-    </main>
+      <CategoryCentre
+        showCreate={add === "category"}
+        org={org.id}
+        categories={categories}
+      />
+    </AdminShell>
   );
 }

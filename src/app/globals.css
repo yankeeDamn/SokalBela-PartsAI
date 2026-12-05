@@ -1,16 +1,17 @@
 @import "tailwindcss";
 :root {
   color-scheme: dark;
-  --canvas: #070b12;
-  --surface: #101824;
+  --canvas: #080d16;
+  --surface: #111827;
   --panel: #162438;
-  --ink: #f1f5ff;
-  --muted: #acbdd3;
+  --ink: #f8fafc;
+  --muted: #94a3b8;
   --line: #304058;
   --link: #88baff;
   --navy: #05080e;
   --slate: #14233b;
-  --sky: #81b4ff;
+  --sky: #38bdf8;
+  --accent: #2563eb;
   --success: #22c55e;
   --warning: #f59e0b;
   --error: #ef4444;

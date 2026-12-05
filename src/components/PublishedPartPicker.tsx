@@ -95,6 +95,9 @@ export function PublishedPartPicker({
           </option>
         ))}
       </select>
+      {loading && (
+        <div className="skeleton result-skeleton" aria-hidden="true" />
+      )}
       <p role="status">{status}</p>
     </fieldset>
   );

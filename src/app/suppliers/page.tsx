@@ -31,10 +31,15 @@ export default async function Suppliers({
     new URLSearchParams({ part: part!.id, region, section: "rfq" }) +
     "#rfq";
   return (
-    <main id="main" className="content pilot-section">
-      <p className="kicker">Supplier discovery</p>
-      <h1>Supplier directory</h1>
-      <p>Reviewed supplier businesses with published catalogue listings.</p>
+    <main
+      id="main"
+      className="content pilot-section management-page customer-journey supplier-directory"
+    >
+      <header className="portal-hero">
+        <p className="kicker">Supplier discovery</p>
+        <h1>Supplier directory</h1>
+        <p>Reviewed supplier businesses with published catalogue listings.</p>
+      </header>
       {part && (
         <section className="workspace-panel">
           <h2>{part.name}</h2>
@@ -49,7 +54,7 @@ export default async function Suppliers({
           </div>
         </section>
       )}
-      <form className="task" action="/suppliers/">
+      <form className="task directory-filters" action="/suppliers/">
         {part && <input type="hidden" name="part" value={part.id} />}
         <label>
           Service region
@@ -88,7 +93,18 @@ export default async function Suppliers({
         <p>Exact-part supplier discovery is not available yet.</p>
       )}
       {rows?.length === 0 && (
-        <p>No reviewed supplier listing matches these filters.</p>
+        <div className="inline-empty">
+          <strong>No reviewed supplier listing matches these filters.</strong>
+          <p>Try a different service region or search by part number.</p>
+          {(region || category) && (
+            <Link
+              className="text-link"
+              href={part ? "/suppliers/?part=" + part.id : "/suppliers/"}
+            >
+              Clear supplier filters
+            </Link>
+          )}
+        </div>
       )}
       {part && (
         <p>

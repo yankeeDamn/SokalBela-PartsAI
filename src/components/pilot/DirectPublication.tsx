@@ -19,6 +19,7 @@ export function DirectPublication({
       </p>
       <Task
         title="Publish identity as Super Admin"
+        confirmation="The identity and its admin publication label will become visible in the public catalogue."
         op="admin-direct-publish"
         org={org}
         fixed={{ id: part }}

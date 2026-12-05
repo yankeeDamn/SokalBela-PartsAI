@@ -15,6 +15,8 @@ try {
     "src/app/page.tsx",
     "src/app/icon.svg",
     "src/app/globals.css",
+    "src/app/experience.css",
+    "src/components/experience",
     "src/app/privacy",
     "src/app/terms",
     "src/app/pilot",

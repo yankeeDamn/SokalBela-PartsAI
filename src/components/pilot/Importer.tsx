@@ -1,4 +1,5 @@
 "use client";
+import { ImportSteps } from "./ImportSteps";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { send } from "./Forms";
@@ -9,18 +10,22 @@ import {
 import { isPdf } from "@/modules/digitisation/read-source";
 export function Importer({
   org,
+  guided = false,
   onDocument,
 }: {
   org: string;
+  guided?: boolean;
   onDocument?: (file: File) => void;
 }) {
   const router = useRouter();
+  const [queued, setQueued] = useState(false);
   const [grid, setGrid] = useState<string[][]>([]),
     [mapping, setMapping] = useState<Record<string, string>>({}),
     [msg, setMsg] = useState(""),
     [busy, setBusy] = useState(false),
     [nonTextCells, setNonTextCells] = useState<boolean[][]>([]);
   async function load(file?: File) {
+    setQueued(false);
     setGrid([]);
     setNonTextCells([]);
     setMsg("");
@@ -115,6 +120,9 @@ export function Importer({
   }
   return (
     <div className="task">
+      {guided && (
+        <ImportSteps org={org} step={queued ? 3 : grid.length ? 2 : 1} />
+      )}
       <label>
         {onDocument ? "Choose catalogue file" : "CSV or Excel catalogue"}
         <input
@@ -160,6 +168,7 @@ export function Importer({
                 const rows = mappedImportRows(grid, mapping, nonTextCells);
                 await send("/api/v1/catalogue/import", { rows }, org);
                 setGrid([]);
+                setQueued(true);
                 setMsg(
                   "Queued. Open the draft processing queue to create drafts.",
                 );

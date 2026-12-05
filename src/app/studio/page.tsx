@@ -1,3 +1,4 @@
+import { AdminFrame } from "@/components/admin/AdminFrame";
 import Link from "next/link";
 import { currentUser } from "@/server/auth";
 import { asMember } from "@/server/db";
@@ -7,10 +8,10 @@ export const dynamic = "force-dynamic";
 export default async function Studio({
   searchParams,
 }: {
-  searchParams: Promise<{ org?: string }>;
+  searchParams: Promise<{ org?: string; from?: string }>;
 }) {
   const u = await currentUser();
-  const requested = (await searchParams).org;
+  const { org: requested, from } = await searchParams;
   const all = u ? await memberships(u.id) : [];
   const active = all.find((o) => o.id === requested) ?? all[0];
   if (!u || !active)
@@ -21,6 +22,7 @@ export default async function Studio({
       </main>
     );
   const data = await asMember(u.id, active.id, async (ctx) => ({
+    inAdmin: from === "admin" && ctx.grants.includes("admin"),
     admin: ctx.grants.some((x) => ["admin", "catalogue"].includes(x)),
     tasks: (
       await ctx.db.query(
@@ -54,7 +56,7 @@ export default async function Studio({
     />
   );
   return (
-    <main id="main" className="content management-page">
+    <AdminFrame inAdmin={data.inAdmin} org={active.id} current="Analytics">
       <p className="kicker">Data operations</p>
       <h1>Automotive data studio</h1>
       <nav className="management-nav" aria-label="Data studio navigation">
@@ -63,7 +65,11 @@ export default async function Studio({
         <Link href={"/operations/?org=" + active.id}>Sourcing</Link>
       </nav>
       {data.metrics && (
-        <dl className="management-grid">
+        <dl
+          id="metrics"
+          aria-label="Platform metrics"
+          className="management-grid"
+        >
           {Object.entries(data.metrics).map(([k, v]) => (
             <div key={k}>
               <dt>{k}</dt>
@@ -161,6 +167,6 @@ export default async function Studio({
           ))}
         </details>
       )}
-    </main>
+    </AdminFrame>
   );
 }

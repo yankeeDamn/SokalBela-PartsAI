@@ -1,3 +1,4 @@
+import { AdminFrame } from "@/components/admin/AdminFrame";
 import { DirectPublication } from "@/components/pilot/DirectPublication";
 import { Media } from "@/components/pilot/Media";
 import { PublishedPartPicker } from "@/components/PublishedPartPicker";
@@ -49,6 +50,8 @@ export default async function Workspace({
     section?: string;
     region?: string;
     marking?: string;
+    mode?: string;
+    from?: string;
   }>;
 }) {
   const user = await currentUser();
@@ -129,7 +132,29 @@ export default async function Workspace({
     fixed: Record<string, string> = {},
     children?: ReactNode,
   ) => (
-    <Task op={op} title={title} fields={fields} fixed={fixed} org={org}>
+    <Task
+      op={op}
+      title={title}
+      fields={fields}
+      fixed={fixed}
+      org={org}
+      optionalSection={
+        op === "rfq"
+          ? "Dates and additional requirements (optional)"
+          : undefined
+      }
+      confirmation={
+        op === "review" && fixed.step === "published"
+          ? "The reviewed identity will become visible in the public catalogue."
+          : op === "approve-supplier"
+            ? "This evidence review will mark the supplier as verified."
+            : op === "approve-media"
+              ? "Confirm that the image and its display rights have been reviewed."
+              : op === "accept"
+                ? "Accepting this quotation creates a purchase order with the supplier."
+                : undefined
+      }
+    >
       {children}
     </Task>
   );
@@ -139,7 +164,20 @@ export default async function Workspace({
       currency: "INR",
     }).format(Number(v) / 100);
   return (
-    <main id="main" className="content pilot-section management-page">
+    <AdminFrame
+      inAdmin={p.from === "admin" && Boolean(data?.grants.includes("admin"))}
+      org={org ?? ""}
+      current={
+        p.section === "administration"
+          ? "Supplier Management"
+          : p.section === "orders" || p.section === "quotations"
+            ? "Procurement"
+            : p.section === "imports"
+              ? "Catalogue & Data Studio"
+              : "Verification Centre"
+      }
+      className="content pilot-section management-page"
+    >
       <p className="kicker">Business operations</p>
       <h1>Parts, suppliers and orders</h1>
       <div className="actions">
@@ -248,7 +286,12 @@ export default async function Workspace({
             id="capture"
             open={p.section === "capture" || undefined}
           >
-            <Capture key={org + marking} org={org} initialMarking={marking} />
+            <Capture
+              mode={p.mode}
+              key={org + marking}
+              org={org}
+              initialMarking={marking}
+            />
           </Panel>
           <Panel
             title="Technical identification"
@@ -307,6 +350,11 @@ export default async function Workspace({
                 id="rfq"
                 open={p.section === "rfq" || undefined}
               >
+                <p className="quote-guide">
+                  Choose a published part, enter the quantity and tell suppliers
+                  where to deliver. You can add dates and any fitment
+                  requirements.
+                </p>
                 {task(
                   "rfq",
                   "Request quotation",
@@ -466,6 +514,10 @@ export default async function Workspace({
                 f("manufacturer", "Manufacturer", { options: makes }),
                 f("name", "Model name"),
               ])}
+              <h3 id="supplier-evidence">Supplier evidence</h3>
+              {!data.suppliers.length && (
+                <p>No supplier evidence is waiting for verification.</p>
+              )}
               {data.suppliers.map((s) => (
                 <article key={s.id}>
                   <strong>{s.name}</strong>
@@ -551,7 +603,10 @@ export default async function Workspace({
                   {r.name} · {r.original_number}
                 </h3>
                 <p>
-                  {r.state} · {r.source} · {r.permission}
+                  <span className="status-pill">
+                    {r.state.replaceAll("_", " ")}
+                  </span>{" "}
+                  · {r.source} · {r.permission}
                 </p>
                 {r.contributor === user.id &&
                   ["draft", "needs_correction"].includes(r.state) && (
@@ -645,6 +700,6 @@ export default async function Workspace({
           )}
         </>
       )}
-    </main>
+    </AdminFrame>
   );
 }

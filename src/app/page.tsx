@@ -1,12 +1,15 @@
 import Link from "next/link";
-import Image from "next/image";
+import { ComponentStudy } from "@/components/experience/ComponentStudy";
+import { CategoryCards } from "@/components/experience/CategoryCards";
+import { CaptureLinks } from "@/components/experience/CaptureLinks";
+import { Icon } from "@/components/experience/Icon";
 import { Catalogue } from "@/components/Catalogue";
 
 export default function Home() {
   const live = process.env.NEXT_PUBLIC_PILOT_ONLY !== "1";
   return (
     <main id="main">
-      <section className="hero">
+      <section className="hero discovery-hero">
         <div className="content hero-layout">
           <div className="hero-copy">
             <p className="kicker">
@@ -15,14 +18,11 @@ export default function Home() {
             <h1>
               Find the Right Part.
               <br />
-              <em>
-                Connect with the
-                <br className="wide-break" /> Right Supplier.
-              </em>
+              <em>Connect with the Right Supplier.</em>
             </h1>
             <p className="intro">
-              Search Indian truck and trailer parts by number, or scan a label
-              to find verified suppliers.
+              Search by part number, scan a label or browse the catalogue to
+              find suppliers for Indian trucks and trailers.
             </p>
             {live && (
               <form className="home-part-search" action="/discover/">
@@ -34,21 +34,17 @@ export default function Home() {
                     id="home-part-query"
                     name="q"
                     maxLength={160}
-                    placeholder="Part number, name or brand"
+                    placeholder="Part number or name"
                   />
-                  <button className="button primary">Find parts</button>
+                  <button className="button primary">
+                    <Icon name="search" size={17} />
+                    Find parts
+                  </button>
                 </div>
               </form>
             )}
-            <div className="actions">
-              {live && (
-                <Link
-                  className="button secondary"
-                  href="/discover/?camera=1#camera"
-                >
-                  Identify with a photo
-                </Link>
-              )}
+            {live && <CaptureLinks />}
+            <div className="actions hero-secondary">
               {live ? (
                 <Link className="text-link" href="/suppliers/">
                   Browse verified suppliers →
@@ -60,24 +56,7 @@ export default function Home() {
               )}
             </div>
           </div>
-          <figure className="plate">
-            <div className="plate-caption">
-              <span>Component study</span>
-              <span>Wheel end</span>
-            </div>
-            <Image
-              src="/media/bearing.webp"
-              alt="Original illustration of a tapered roller bearing showing the rollers and inner race"
-              width={870}
-              height={720}
-              priority
-              unoptimized
-            />
-            <figcaption>
-              <span>Tapered roller bearing</span>
-              <small>Illustrative model</small>
-            </figcaption>
-          </figure>
+          <ComponentStudy />
         </div>
       </section>
       <div className="industry">
@@ -89,6 +68,7 @@ export default function Home() {
           <strong>Industrial components</strong>
         </div>
       </div>
+      {live && <CategoryCards />}
       <div className="content sample-entry">
         <a className="text-link" href="#search">
           Explore sample parts

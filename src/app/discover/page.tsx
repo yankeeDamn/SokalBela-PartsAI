@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CaptureLinks } from "@/components/experience/CaptureLinks";
 import { Capture } from "@/components/pilot/Capture";
 import { search, uuid } from "@/server/catalogue";
 import { pool } from "@/server/db";
@@ -13,6 +14,7 @@ export default async function Discovery({
     category?: string;
     offset?: string;
     camera?: string;
+    mode?: string;
   }>;
 }) {
   const p = await searchParams;
@@ -74,22 +76,13 @@ export default async function Discovery({
         <aside>
           <h2>Have a part in hand?</h2>
           <p>Read the printed marking or barcode from a photo.</p>
-          <Link
-            className="button secondary"
-            href={
-              "/discover/?" +
-              new URLSearchParams({ q, brand, category, camera: "1" }) +
-              "#camera"
-            }
-          >
-            Identify with a photo
-          </Link>
+          <CaptureLinks params={{ q, brand, category }} />
         </aside>
       </header>
       {p.camera === "1" && (
         <details className="workspace-panel" id="camera" open>
           <summary>Identify a part with your camera</summary>
-          <Capture initialMarking={q} key={q} />
+          <Capture mode={p.mode} initialMarking={q} key={q} />
         </details>
       )}
       <div className="customer-section-heading" id="results">

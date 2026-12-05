@@ -1,3 +1,4 @@
+import { AdminFrame } from "@/components/admin/AdminFrame";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { portalSession, portalData } from "@/server/portals";
@@ -15,16 +16,18 @@ const formats = {
 export default async function ImportCatalogue({
   searchParams,
 }: {
-  searchParams: Promise<{ org?: string; format?: string }>;
+  searchParams: Promise<{ org?: string; format?: string; from?: string }>;
 }) {
-  const { org: requested, format } = await searchParams;
+  const { org: requested, format, from } = await searchParams;
   const session = await portalSession("import", requested);
   if (!session?.org)
     return <PortalEntry title="Catalogue import" signedIn={Boolean(session)} />;
   const { org, user } = session;
   if (format !== undefined && !Object.hasOwn(formats, format)) notFound();
   const options = await portalData("import", user.id, org.id, async (ctx) => {
-    if (format === "spreadsheet") return { manufacturers: [], categories: [] };
+    const inAdmin = from === "admin" && ctx.grants.includes("admin");
+    if (format === "spreadsheet")
+      return { manufacturers: [], categories: [], inAdmin };
     const makes = await ctx.db.query(
       "SELECT name FROM manufacturers WHERE archived_at IS NULL ORDER BY name LIMIT 250",
     );
@@ -32,20 +35,29 @@ export default async function ImportCatalogue({
       "SELECT name FROM categories WHERE archived_at IS NULL ORDER BY name LIMIT 250",
     );
     return {
+      inAdmin,
       manufacturers: makes.rows.map((r) => String(r.name)),
       categories: cats.rows.map((r) => String(r.name)),
     };
   });
   return (
-    <main className="content management-page" id="main">
+    <AdminFrame
+      inAdmin={options.inAdmin}
+      org={org.id}
+      current="Catalogue & Data Studio"
+    >
       <Link
         href={
-          (org.kind === "supplier" ? "/supplier/" : "/workspace/") +
+          (options.inAdmin
+            ? "/admin/"
+            : org.kind === "supplier"
+              ? "/supplier/"
+              : "/workspace/") +
           "?org=" +
           org.id
         }
       >
-        Back to workspace
+        {options.inAdmin ? "Back to Super Admin" : "Back to workspace"}
       </Link>
       <h1>Import a catalogue</h1>
       <p>
@@ -69,7 +81,13 @@ export default async function ImportCatalogue({
             <Link
               key={key}
               aria-current={format === key ? "page" : undefined}
-              href={"?org=" + org.id + "&format=" + key}
+              href={
+                "?org=" +
+                org.id +
+                "&format=" +
+                key +
+                (options.inAdmin ? "&from=admin" : "")
+              }
             >
               {title}
             </Link>
@@ -79,9 +97,11 @@ export default async function ImportCatalogue({
       {format && (
         <section key={org.id + format} className="workspace-panel">
           <h2>{formats[format as keyof typeof formats]}</h2>
-          {format === "spreadsheet" && <Importer org={org.id} />}
-          {format === "pdf" && <BulkDigitise org={org.id} {...options} />}
-          {format === "image" && <Digitise org={org.id} {...options} />}
+          {format === "spreadsheet" && <Importer guided org={org.id} />}
+          {format === "pdf" && (
+            <BulkDigitise guided org={org.id} {...options} />
+          )}
+          {format === "image" && <Digitise guided org={org.id} {...options} />}
         </section>
       )}
       <section className="workspace-panel">
@@ -101,6 +121,6 @@ export default async function ImportCatalogue({
           </Link>
         </div>
       </section>
-    </main>
+    </AdminFrame>
   );
 }

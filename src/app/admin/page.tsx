@@ -1,5 +1,8 @@
+import { AdminShell } from "@/components/admin/AdminShell";
+import { OverviewRefresh } from "@/components/admin/OverviewRefresh";
+import { Icon, type IconName } from "@/components/experience/Icon";
 import Link from "next/link";
-import { PortalEntry, PortalLinks } from "@/components/pilot/PortalEntry";
+import { PortalEntry } from "@/components/pilot/PortalEntry";
 import { portalData, portalSession } from "@/server/portals";
 export const dynamic = "force-dynamic";
 export default async function AdminPortal({
@@ -33,163 +36,242 @@ export default async function AdminPortal({
       (SELECT count(*) FROM parts) AS parts,
       (SELECT count(*) FROM users) AS users,
       (SELECT count(*) FROM organizations) AS organizations,
-      (SELECT count(*) FROM organizations WHERE kind='supplier' AND verified) AS verified_suppliers`);
+      (SELECT count(*) FROM organizations WHERE kind='supplier' AND verified) AS verified_suppliers, clock_timestamp() AS updated_at`);
     const { rows: audit } = await ctx.db.query(
       "SELECT action,subject,created_at FROM audit_logs ORDER BY id DESC LIMIT 15",
     );
     return { summary, audit };
   });
   const scope = "?org=" + org.id;
+  const ops = (section: string, anchor = section) =>
+    "/operations/" + scope + "&from=admin&section=" + section + "#" + anchor;
+  const parts = "/admin/parts/" + scope,
+    makes = "/admin/manufacturers/" + scope,
+    cats = "/admin/categories/" + scope,
+    imports = "/catalogue/import/" + scope + "&from=admin",
+    foundation = "/foundation/" + scope + "&from=admin";
+  const quick: [string, IconName, string][] = [
+    ["Add part", "box", parts + "&add=part#add-record"],
+    ["Add category", "grid", cats + "&add=category#add-record"],
+    ["Add manufacturer", "factory", makes + "&add=manufacturer#add-record"],
+    ["Add brand", "tag", makes + "&add=brand#add-record"],
+    ["Upload catalogue", "upload", imports],
+  ];
+  const metrics: [string, string, IconName, string][] = [
+    [
+      "Published parts",
+      data.summary.published,
+      "box",
+      parts + "&state=published",
+    ],
+    ["Awaiting assignment", data.summary.submissions, "clock", ops("review")],
+    [
+      "Verified suppliers",
+      data.summary.verified_suppliers,
+      "shield",
+      "/suppliers/",
+    ],
+    [
+      "Organizations",
+      data.summary.organizations,
+      "people",
+      foundation + "#organizations",
+    ],
+  ];
+  const centres = [
+    [
+      "Electronic Parts Catalogue Studio",
+      "Inspect private diagrams and link assembly components.",
+      "/admin/epc/" + scope,
+    ],
+    ["Category Management", "Organize groups and categories.", cats],
+    [
+      "Manufacturer & Brand Management",
+      "Manage makes, brands and vehicle models.",
+      makes,
+    ],
+    [
+      "Automotive Master Data",
+      "Maintain technical attributes and vehicle variants.",
+      foundation + "#master-data",
+    ],
+    [
+      "Spare Parts Management",
+      "Search records and edit eligible drafts.",
+      parts,
+    ],
+    ["Published catalogue", "See the parts customers can find.", "/discover/"],
+    [
+      "Draft processing queue",
+      "Process source rows and correct errors.",
+      ops("imports"),
+    ],
+    [
+      "Technical Image Library",
+      "Inspect authorized product images.",
+      foundation + "#technical-images",
+    ],
+    [
+      "Technical data and rights",
+      "Review annotations and export permissions.",
+      "/studio/" + scope + "&from=admin",
+    ],
+    [
+      "Commercial enquiries",
+      "Review service requests and private proposals.",
+      "/admin/enquiries/" + scope,
+    ],
+    [
+      "Accounts and organizations",
+      "Review business registrations and access.",
+      foundation + "#super-admin",
+    ],
+  ];
   return (
-    <main className="content management-page portal-page" id="main">
-      <header className="portal-hero">
-        <p className="kicker">Platform administration</p>
-        <h1>Super Admin portal</h1>
-        <p>
-          Signed in as {user.name} · Active workspace {org.name}
-        </p>
-        <div className="actions">
-          <Link
-            className="button primary"
-            href={"/operations/" + scope + "&section=review#review"}
-          >
-            Open review queue
-          </Link>
-          <Link
-            className="button secondary"
-            href={"/catalogue/import/" + scope}
-          >
-            Upload catalogue
-          </Link>
-        </div>
-      </header>
-      <nav className="management-nav" aria-label="Administration workspaces">
-        {session.organizations.map((o) => (
-          <Link
-            key={o.id}
-            href={"/admin/?org=" + o.id}
-            aria-current={o.id === org.id ? "page" : undefined}
-          >
-            {o.name}
-          </Link>
-        ))}
-        <Link href={"/workspace/" + scope}>Workspace settings</Link>
-      </nav>
-      <section className="dashboard-metrics" aria-label="Platform activity">
-        {[
-          [data.summary.submissions, "Parts awaiting assignment"],
-          [data.summary.suppliers, "Suppliers awaiting verification"],
-          [data.summary.published, "Published parts"],
-          [data.summary.manufacturers, "Active manufacturers"],
-          [data.summary.brands, "Active brands"],
-          [data.summary.models, "Active vehicle models"],
-          [data.summary.categories, "Active categories"],
-          [data.summary.parts, "Total catalogue records"],
-          [data.summary.users, "Registered accounts"],
-          [data.summary.organizations, "Organizations"],
-          [data.summary.verified_suppliers, "Verified suppliers"],
-        ].map(([value, label]) => (
-          <article key={label}>
-            <p>{label}</p>
-            <strong>{value}</strong>
-          </article>
-        ))}
-      </section>
-      <h2>Master database</h2>
-      <PortalLinks
-        links={[
-          {
-            name: "Category Management",
-            href: "/admin/categories/" + scope,
-            detail: "Add, group, edit, search and safely archive categories.",
-          },
-          {
-            name: "Manufacturer & Brand Management",
-            href: "/admin/manufacturers/" + scope,
-            detail:
-              "Manage manufacturers, brands, vehicle models and variants.",
-          },
-          {
-            name: "Automotive Master Data",
-            href: "/foundation/" + scope + "#master-data",
-            detail: "Manage brands, variants and technical attributes.",
-          },
-          {
-            name: "Electronic Parts Catalogue Studio",
-            href: "/admin/epc/" + scope,
-            detail: "Import and inspect private interactive assembly diagrams.",
-          },
-          {
-            name: "Technical Image Library",
-            href: "/foundation/" + scope + "#technical-images",
-            detail: "Manage authorized product photos and technical images.",
-          },
-          {
-            name: "Spare Parts Management",
-            href: "/admin/parts/" + scope,
-            detail:
-              "Create drafts, search records and review technical evidence.",
-          },
-          {
-            name: "Published catalogue",
-            href: "/discover/",
-            detail:
-              "Check the public catalogue and its verified product details.",
-          },
-          {
-            name: "Draft processing queue",
-            href: "/operations/" + scope + "&section=imports#imports",
-            detail: "Process source rows and correct failed imports.",
-          },
-        ]}
-      />
-      <h2>Administration</h2>
-      <PortalLinks
-        links={[
-          {
-            name: "Commercial enquiries",
-            href: "/admin/enquiries/" + scope,
-            detail:
-              "Review requests and send private service proposals in INR.",
-          },
-          {
-            name: "Accounts and organizations",
-            href: "/foundation/" + scope + "#super-admin",
-            detail: "Review business registrations and manage account access.",
-          },
-          {
-            name: "Supplier verification",
-            href:
-              "/operations/" + scope + "&section=administration#administration",
-            detail: "Check evidence and verify eligible businesses.",
-          },
-          {
-            name: "Catalogue review",
-            href: "/operations/" + scope + "&section=review#review",
-            detail: "Assign reviewers and publish approved identities.",
-          },
-          {
-            name: "Import a catalogue",
-            href: "/catalogue/import/" + scope,
-            detail: "Review source rows before creating drafts.",
-          },
-          {
-            name: "Technical data and rights",
-            href: "/studio/" + scope,
-            detail: "Review annotations and export permissions.",
-          },
-        ]}
-      />
-      <section className="workspace-panel">
-        <h2>Recent audit events</h2>
-        {!data.audit.length && <p>No events recorded yet.</p>}
-        {data.audit.map((row, i) => (
-          <p key={i}>
-            {row.action} · {row.subject} ·{" "}
-            {new Date(row.created_at).toISOString()}
+    <AdminShell org={org.id} current="Overview">
+      <header className="admin-heading">
+        <div>
+          <p className="kicker">Workspace overview</p>
+          <h1>Super Admin portal</h1>
+          <p>
+            {org.name} · {user.name}
           </p>
+        </div>
+        <OverviewRefresh at={new Date(data.summary.updated_at).toISOString()} />
+      </header>
+      {session.organizations.length > 1 && (
+        <nav className="management-nav" aria-label="Administration workspaces">
+          {session.organizations.map((o) => (
+            <Link
+              key={o.id}
+              href={"/admin/?org=" + o.id}
+              aria-current={o.id === org.id ? "page" : undefined}
+            >
+              {o.name}
+            </Link>
+          ))}
+        </nav>
+      )}
+      <section className="overview-metrics" aria-label="Platform activity">
+        {metrics.map(([label, value, icon, href]) => (
+          <Link key={label} prefetch={false} href={href}>
+            <span>
+              <Icon name={icon} size={17} />
+              {label}
+            </span>
+            <strong>{value}</strong>
+          </Link>
         ))}
       </section>
-    </main>
+      <section className="admin-block" aria-labelledby="quick-heading">
+        <h2 id="quick-heading">Quick actions</h2>
+        <div className="admin-quick">
+          {quick.map(([label, icon, href]) => (
+            <Link key={label} href={href} prefetch={false}>
+              <span className="icon-tile">
+                <Icon name={icon} />
+              </span>
+              <strong>{label}</strong>
+              <Icon name="right" size={14} />
+            </Link>
+          ))}
+        </div>
+      </section>
+      <div className="overview-columns">
+        <section className="admin-block">
+          <h2>Pending tasks</h2>
+          <Link className="queue-row" href={ops("review")}>
+            <Icon name="box" />
+            <span>
+              <strong>Parts awaiting assignment</strong>
+              <small>
+                {Number(data.summary.submissions)
+                  ? "Choose an independent reviewer."
+                  : "The assignment queue is clear."}
+              </small>
+            </span>
+            <b>{data.summary.submissions}</b>
+          </Link>
+          <Link
+            className="queue-row"
+            href={ops("administration", "supplier-evidence")}
+          >
+            <Icon name="shop" />
+            <span>
+              <strong>Supplier verification</strong>
+              <small>
+                {Number(data.summary.suppliers)
+                  ? "Check the submitted business evidence."
+                  : "No supplier evidence is waiting."}
+              </small>
+            </span>
+            <b>{data.summary.suppliers}</b>
+          </Link>
+          <Link className="text-link" href={ops("review")}>
+            Open review queue <Icon name="arrow" size={15} />
+          </Link>
+        </section>
+        <section className="admin-block">
+          <h2>Catalogue summary</h2>
+          <dl className="summary-list">
+            {[
+              ["Total catalogue records", data.summary.parts],
+              ["Active manufacturers", data.summary.manufacturers],
+              ["Active brands", data.summary.brands],
+              ["Active vehicle models", data.summary.models],
+              ["Active categories", data.summary.categories],
+              ["Registered accounts", data.summary.users],
+            ].map(([label, v]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      </div>
+      <section className="admin-block">
+        <h2>Recent audit events</h2>
+        {data.audit.length ? (
+          <ol className="audit-list">
+            {data.audit.map((e, i) => (
+              <li key={i}>
+                <span className="event-mark" />
+                <span>
+                  <strong>{String(e.action).replace(/[_.-]/g, " ")}</strong>
+                  <small>{e.subject}</small>
+                </span>
+                <time dateTime={new Date(e.created_at).toISOString()}>
+                  {new Intl.DateTimeFormat("en-GB", {
+                    day: "numeric",
+                    month: "short",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    timeZone: "UTC",
+                  }).format(new Date(e.created_at))}{" "}
+                  UTC
+                </time>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p className="inline-empty">
+            No events recorded yet. Changes to catalogue records and accounts
+            will appear here.
+          </p>
+        )}
+      </section>
+      <section className="admin-block">
+        <h2>Management centres</h2>
+        <div className="centre-links">
+          {centres.map(([name, detail, href]) => (
+            <Link key={name} prefetch={false} href={href}>
+              <strong>{name}</strong>
+              <small>{detail}</small>
+            </Link>
+          ))}
+        </div>
+      </section>
+    </AdminShell>
   );
 }

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Footer, Header } from "@/components/Identity";
 import "./globals.css";
+import "./experience.css";
 
 export const metadata: Metadata = {
   title: { default: "SokalBela Parts AI", template: "%s · SokalBela Parts AI" },
