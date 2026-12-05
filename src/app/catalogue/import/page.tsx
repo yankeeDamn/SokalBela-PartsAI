@@ -29,7 +29,7 @@ export default async function ImportCatalogue({
       "SELECT name FROM manufacturers ORDER BY name LIMIT 250",
     );
     const cats = await ctx.db.query(
-      "SELECT name FROM categories ORDER BY name LIMIT 250",
+      "SELECT name FROM categories WHERE archived_at IS NULL ORDER BY name LIMIT 250",
     );
     return {
       manufacturers: makes.rows.map((r) => String(r.name)),
