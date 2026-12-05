@@ -34,11 +34,13 @@ export default async function PartsCentre({
       part,
     });
   const ownDraft =
-    selected?.owner_org === org.id &&
+    selected !== undefined &&
+    selected.owner_org === org.id &&
     selected.contributor === user.id &&
     selected.state === "draft";
   const canUpload =
-    selected?.owner_org === org.id &&
+    selected !== undefined &&
+    selected.owner_org === org.id &&
     selected.contributor === user.id &&
     ["draft", "needs_correction"].includes(selected.state) &&
     [
