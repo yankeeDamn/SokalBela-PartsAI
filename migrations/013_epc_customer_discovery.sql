@@ -1,13 +1,15 @@
 -- Existing private assemblies remain private. No existing part is modified.
 ALTER TABLE epc_assemblies ADD COLUMN public_permission text,
+  ADD COLUMN public_attribution text,
   ADD COLUMN published_at timestamptz,
   ADD COLUMN published_by text REFERENCES users;
 ALTER TABLE epc_assemblies ADD CONSTRAINT epc_release_complete CHECK (
-  (published_at IS NULL AND public_permission IS NULL AND published_by IS NULL)
+  (published_at IS NULL AND public_permission IS NULL AND public_attribution IS NULL AND published_by IS NULL)
   OR (published_at IS NOT NULL AND public_permission IS NOT NULL AND published_by IS NOT NULL
+    AND public_attribution IS NOT NULL AND length(btrim(public_attribution)) BETWEEN 1 AND 1200
     AND archived_at IS NULL AND length(btrim(public_permission)) BETWEEN 1 AND 1200)
 );
-GRANT UPDATE(public_permission,published_at,published_by) ON epc_assemblies TO partsai_runtime;
+GRANT UPDATE(public_permission,public_attribution,published_at,published_by) ON epc_assemblies TO partsai_runtime;
 
 -- Any diagram or mapping revision requires explicit renewed publication.
 CREATE FUNCTION epc_clear_release() RETURNS trigger LANGUAGE plpgsql
@@ -18,6 +20,7 @@ BEGIN
     OR NEW.source IS DISTINCT FROM OLD.source OR NEW.rights IS DISTINCT FROM OLD.rights
     OR NEW.manufacturer_id IS DISTINCT FROM OLD.manufacturer_id THEN
     NEW.public_permission := NULL;
+    NEW.public_attribution := NULL;
     NEW.published_at := NULL;
     NEW.published_by := NULL;
   END IF;
@@ -72,7 +75,7 @@ GRANT EXECUTE ON FUNCTION epc_related_assemblies(uuid) TO partsai_runtime;
 CREATE FUNCTION epc_customer_assembly(target uuid)
 RETURNS TABLE(id uuid,title text,manufacturer text,source text,image bytea,items jsonb)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public AS $$
-SELECT a.id,a.title,m.name,a.source,a.image,
+SELECT a.id,a.title,m.name,a.public_attribution,a.image,
   (SELECT jsonb_agg(jsonb_build_object('item',l.item,'part_id',l.part_id,
     'number',l.number,'name',l.name,'quantity',l.quantity,'wear',l.wear,'points',l.points)
     ORDER BY l.item) FROM public.epc_public_links l WHERE l.assembly_id=a.id)
