@@ -115,6 +115,11 @@ export default async function AdminPortal({
             detail: "Manage brands, variants and technical attributes.",
           },
           {
+            name: "Electronic Parts Catalogue Studio",
+            href: "/admin/epc/" + scope,
+            detail: "Import and inspect private interactive assembly diagrams.",
+          },
+          {
             name: "Technical Image Library",
             href: "/foundation/" + scope + "#technical-images",
             detail: "Manage authorized product photos and technical images.",
