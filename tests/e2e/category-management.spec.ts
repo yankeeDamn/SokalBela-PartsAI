@@ -39,8 +39,9 @@ test("administrator manages categories without removing referenced data", async 
     const name = "Test category " + randomUUID();
     const data = { name, group: "Test group", description: "Fixture only" };
     expect(
-      (await post(buyer.c, path, { operation: "create", ...data }, other))
-        .status(),
+      (
+        await post(buyer.c, path, { operation: "create", ...data }, other)
+      ).status(),
     ).toBe(403);
     const id = (
       await success(admin.c, path, { operation: "create", ...data }, org)
