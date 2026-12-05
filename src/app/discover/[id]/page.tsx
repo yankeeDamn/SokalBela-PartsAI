@@ -81,12 +81,19 @@ export default async function Part({
       {assemblies.length > 0 && (
         <section className="workspace-panel" aria-label="Related assemblies">
           <h2>Explore related components</h2>
-          <p>Open the source assembly to discover other published spare parts.</p>
+          <p>
+            Open the source assembly to discover other published spare parts.
+          </p>
           {assemblies.map((assembly) => (
             <article key={assembly.id}>
               <h3>{assembly.title}</h3>
               <p>{assembly.manufacturer}</p>
-              <Link className="button primary" href={"/assemblies/" + assembly.id + "/?part=" + id}>View complete assembly</Link>
+              <Link
+                className="button primary"
+                href={"/assemblies/" + assembly.id + "/?part=" + id}
+              >
+                View complete assembly
+              </Link>
             </article>
           ))}
         </section>
