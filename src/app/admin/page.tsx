@@ -26,7 +26,9 @@ export default async function AdminPortal({
       (SELECT count(*) FROM parts WHERE state='submitted') AS submissions,
       (SELECT count(*) FROM organizations o JOIN supplier_evidence e ON e.org_id=o.id WHERE NOT o.verified) AS suppliers,
       (SELECT count(*) FROM parts WHERE state='published') AS published,
-      (SELECT count(*) FROM manufacturers) AS manufacturers,
+      (SELECT count(*) FROM manufacturers WHERE archived_at IS NULL) AS manufacturers,
+      (SELECT count(*) FROM brands WHERE archived_at IS NULL) AS brands,
+      (SELECT count(*) FROM vehicle_models WHERE archived_at IS NULL) AS models,
       (SELECT count(*) FROM categories WHERE archived_at IS NULL) AS categories,
       (SELECT count(*) FROM parts) AS parts,
       (SELECT count(*) FROM users) AS users,
@@ -78,7 +80,9 @@ export default async function AdminPortal({
           [data.summary.submissions, "Parts awaiting assignment"],
           [data.summary.suppliers, "Suppliers awaiting verification"],
           [data.summary.published, "Published parts"],
-          [data.summary.manufacturers, "Manufacturers"],
+          [data.summary.manufacturers, "Active manufacturers"],
+          [data.summary.brands, "Active brands"],
+          [data.summary.models, "Active vehicle models"],
           [data.summary.categories, "Active categories"],
           [data.summary.parts, "Total catalogue records"],
           [data.summary.users, "Registered accounts"],
@@ -100,10 +104,10 @@ export default async function AdminPortal({
             detail: "Add, group, edit, search and safely archive categories.",
           },
           {
-            name: "Manufacturers and vehicles",
-            href:
-              "/operations/" + scope + "&section=administration#administration",
-            detail: "Register manufacturers and vehicle models.",
+            name: "Manufacturer & Brand Management",
+            href: "/admin/manufacturers/" + scope,
+            detail:
+              "Manage manufacturers, brands, vehicle models and variants.",
           },
           {
             name: "Automotive Master Data",

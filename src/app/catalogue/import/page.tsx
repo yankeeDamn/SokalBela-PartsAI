@@ -26,7 +26,7 @@ export default async function ImportCatalogue({
   const options = await portalData("import", user.id, org.id, async (ctx) => {
     if (format === "spreadsheet") return { manufacturers: [], categories: [] };
     const makes = await ctx.db.query(
-      "SELECT name FROM manufacturers ORDER BY name LIMIT 250",
+      "SELECT name FROM manufacturers WHERE archived_at IS NULL ORDER BY name LIMIT 250",
     );
     const cats = await ctx.db.query(
       "SELECT name FROM categories WHERE archived_at IS NULL ORDER BY name LIMIT 250",

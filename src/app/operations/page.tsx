@@ -102,7 +102,7 @@ export default async function Workspace({
   const [makes, cats] = data
     ? await Promise.all([
         loadOptions(
-          "SELECT id,name FROM manufacturers ORDER BY name LIMIT 250",
+          "SELECT id,name FROM manufacturers WHERE archived_at IS NULL ORDER BY name LIMIT 250",
         ),
         loadOptions(
           "SELECT id,name FROM categories WHERE archived_at IS NULL ORDER BY name LIMIT 250",

@@ -86,7 +86,7 @@ export async function imports(
       const r = item.payload;
       const master = (
         await db.query(
-          "SELECT m.id AS manufacturer,c.id AS category FROM manufacturers m CROSS JOIN categories c WHERE lower(m.name)=lower($1) AND lower(c.name)=lower($2) AND c.archived_at IS NULL",
+          "SELECT m.id AS manufacturer,c.id AS category FROM manufacturers m CROSS JOIN categories c WHERE lower(m.name)=lower($1) AND lower(c.name)=lower($2) AND c.archived_at IS NULL AND m.archived_at IS NULL",
           [r.manufacturer, r.category],
         )
       ).rows[0];

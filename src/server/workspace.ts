@@ -9,6 +9,7 @@ import { serviceEnquiry } from "./commercial";
 import { command } from "./procurement";
 import { foundation, foundationOps } from "./foundation";
 import { categoryManagement } from "./category-management";
+import { manufacturerManagement } from "./manufacturer-management";
 export async function act(
   ctx: Context,
   op: string,
@@ -16,6 +17,7 @@ export async function act(
 ) {
   const { db, org } = ctx;
   if (op === "manage-category") return categoryManagement(ctx, f);
+  if (op === "manage-manufacturer") return manufacturerManagement(ctx, f);
   if (["request-service", "quote-service", "close-service"].includes(op))
     return serviceEnquiry(ctx, op, f);
   if (foundationOps.includes(op)) return foundation(ctx, op, f);

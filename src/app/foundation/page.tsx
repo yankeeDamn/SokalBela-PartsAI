@@ -93,6 +93,14 @@ export default async function FoundationCentre({
             Category Management
           </Link>
         )}
+        {data.admin && (
+          <Link
+            className="button primary"
+            href={"/admin/manufacturers/?org=" + active.id}
+          >
+            Manufacturer &amp; Brand Management
+          </Link>
+        )}
         {data.catalogue && (
           <Link
             className="button secondary"
