@@ -109,16 +109,16 @@ export async function foundationSnapshot(ctx: Context) {
     admin,
     verifier: admin || ctx.grants.includes("verifier"),
     manufacturers: await rows(
-      "SELECT id,name FROM manufacturers ORDER BY name LIMIT 250",
+      "SELECT id,name FROM manufacturers WHERE archived_at IS NULL ORDER BY name LIMIT 250",
     ),
     categories: await rows(
       "SELECT id,name FROM categories WHERE archived_at IS NULL ORDER BY name LIMIT 250",
     ),
     brands: await rows(
-      "SELECT b.id,b.name,m.name AS manufacturer FROM brands b LEFT JOIN manufacturers m ON m.id=b.manufacturer_id ORDER BY b.name LIMIT 100",
+      "SELECT b.id,b.name,m.name AS manufacturer FROM brands b LEFT JOIN manufacturers m ON m.id=b.manufacturer_id WHERE b.archived_at IS NULL ORDER BY b.name LIMIT 100",
     ),
     models: await rows(
-      "SELECT id,name FROM vehicle_models ORDER BY name LIMIT 250",
+      "SELECT id,name FROM vehicle_models WHERE archived_at IS NULL ORDER BY name LIMIT 250",
     ),
     variants: await rows(
       "SELECT v.id,v.name,v.source,m.name AS model FROM vehicle_variants v JOIN vehicle_models m ON m.id=v.model_id ORDER BY v.name LIMIT 100",
