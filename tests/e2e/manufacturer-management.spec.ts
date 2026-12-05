@@ -86,8 +86,9 @@ test("manufacturer centre preserves linked identities and permissions", async ({
       ).status(),
     ).toBe(409);
     expect(
-      (await post(admin.c, path, { ...create, id, operation: "archive" }, org))
-        .status(),
+      (
+        await post(admin.c, path, { ...create, id, operation: "archive" }, org)
+      ).status(),
     ).toBe(409);
     expect(
       (
@@ -100,9 +101,8 @@ test("manufacturer centre preserves linked identities and permissions", async ({
       ).status(),
     ).toBe(409);
     expect(
-      (
-        await db.query("SELECT name FROM manufacturers WHERE id=$1", [id])
-      ).rows[0].name,
+      (await db.query("SELECT name FROM manufacturers WHERE id=$1", [id]))
+        .rows[0].name,
     ).toBe(revised);
     await success(
       admin.c,
@@ -130,7 +130,9 @@ test("manufacturer centre preserves linked identities and permissions", async ({
       await expect(page.getByText(revised + " · Active")).toBeVisible();
       await page.getByText(revised + " · Active").click();
       await expect(
-        page.getByText("0 linked parts · 0 published · 1 brands · 1 vehicle models"),
+        page.getByText(
+          "0 linked parts · 0 published · 1 brands · 1 vehicle models",
+        ),
       ).toBeVisible();
       expect(
         await page.evaluate(
