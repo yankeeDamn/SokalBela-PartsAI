@@ -9,6 +9,9 @@ export const uuid = z.uuid();
 export function requirePublicPermission(value: string) {
   const permission = note.parse(value);
   if (
+    /^(publish|yes|ok|approved|authorized|permission|n\/a|none)$/i.test(
+      permission,
+    ) ||
     /\b(internal|testing|test only|private|pending|unknown|unconfirmed|not authorized|no permission)\b/i.test(
       permission,
     )
