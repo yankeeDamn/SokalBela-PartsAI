@@ -59,7 +59,8 @@ export async function GET(req: Request, { params }: Args) {
         });
       }
       const sql: Record<string, string> = {
-        manufacturers: "SELECT id,name FROM manufacturers WHERE archived_at IS NULL",
+        manufacturers:
+          "SELECT id,name FROM manufacturers WHERE archived_at IS NULL",
         categories: "SELECT id,name FROM categories WHERE archived_at IS NULL",
         vehicles:
           "SELECT id,name,manufacturer_id FROM vehicle_models WHERE archived_at IS NULL",
