@@ -70,13 +70,20 @@ export function EpcUpload({
         <select required name="manufacturer">
           <option value="">Select manufacturer</option>
           {manufacturers.map((m) => (
-            <option key={m.id} value={m.id}>{m.name}</option>
+            <option key={m.id} value={m.id}>
+              {m.name}
+            </option>
           ))}
         </select>
       </label>
       <label>
         EPC diagram and component package (JSON)
-        <input required type="file" name="package" accept=".json,application/json" />
+        <input
+          required
+          type="file"
+          name="package"
+          accept=".json,application/json"
+        />
       </label>
       <label>
         <input required type="checkbox" name="confirm" /> I confirm that private
@@ -90,7 +97,13 @@ export function EpcUpload({
   );
 }
 
-export function EpcViewer({ org, assembly }: { org: string; assembly: Assembly }) {
+export function EpcViewer({
+  org,
+  assembly,
+}: {
+  org: string;
+  assembly: Assembly;
+}) {
   const router = useRouter();
   const [items, setItems] = useState(assembly.items);
   const [selection, setSelection] = useState(assembly.items[0].item);
@@ -106,11 +119,17 @@ export function EpcViewer({ org, assembly }: { org: string; assembly: Assembly }
   const selected = items.find((i) => i.item === selection) ?? items[0];
   const link = assembly.links.find((l) => l.item === selected.item);
   const part = link?.part;
-  const visible = items.filter((i) =>
-    (!wearOnly || i.wear) &&
-    [i.item, i.number, i.name].some((s) => s.toLowerCase().includes(q.trim().toLowerCase())),
+  const visible = items.filter(
+    (i) =>
+      (!wearOnly || i.wear) &&
+      [i.item, i.number, i.name].some((s) =>
+        s.toLowerCase().includes(q.trim().toLowerCase()),
+      ),
   );
-  const select = (id: string) => { setSelection(id); setPoint(0); };
+  const select = (id: string) => {
+    setSelection(id);
+    setPoint(0);
+  };
   async function save(operation: "edit" | "archive" | "restore") {
     setBusy(true);
     setMessage("");
@@ -132,97 +151,254 @@ export function EpcViewer({ org, assembly }: { org: string; assembly: Assembly }
   return (
     <section className="workspace-panel epc-panel">
       <h2>{assembly.title}</h2>
-      <p>Private Super Admin preview · {assembly.archived ? "Archived" : "Draft assembly"}</p>
+      <p>
+        Private Super Admin preview ·{" "}
+        {assembly.archived ? "Archived" : "Draft assembly"}
+      </p>
       <p>Source: {assembly.source}</p>
       <p>Usage: {assembly.rights}</p>
       <div className="actions flex-wrap">
-        <button className="button secondary" onClick={() => setZoom(Math.max(100, zoom - 25))}>−</button>
+        <button
+          className="button secondary"
+          onClick={() => setZoom(Math.max(100, zoom - 25))}
+        >
+          −
+        </button>
         <span>{zoom}%</span>
-        <button className="button secondary" onClick={() => setZoom(Math.min(250, zoom + 25))}>+</button>
-        <button className="button secondary" onClick={() => setZoom(100)}>Reset zoom</button>
-        <button className="button secondary" onClick={() => setMarkers(!markers)}>{markers ? "Hide markers" : "Show markers"}</button>
-        {!assembly.archived && <button className="button secondary" onClick={() => { setEditing(!editing); setMarkers(true); }}>{editing ? "Stop editing" : "Edit hotspots"}</button>}
+        <button
+          className="button secondary"
+          onClick={() => setZoom(Math.min(250, zoom + 25))}
+        >
+          +
+        </button>
+        <button className="button secondary" onClick={() => setZoom(100)}>
+          Reset zoom
+        </button>
+        <button
+          className="button secondary"
+          onClick={() => setMarkers(!markers)}
+        >
+          {markers ? "Hide markers" : "Show markers"}
+        </button>
+        {!assembly.archived && (
+          <button
+            className="button secondary"
+            onClick={() => {
+              setEditing(!editing);
+              setMarkers(true);
+            }}
+          >
+            {editing ? "Stop editing" : "Edit hotspots"}
+          </button>
+        )}
       </div>
-      {editing && <p>Choose a component and marker, then click the diagram to reposition it. Save changes when finished.</p>}
+      {editing && (
+        <p>
+          Choose a component and marker, then click the diagram to reposition
+          it. Save changes when finished.
+        </p>
+      )}
       <div className="epc-layout">
         <div className="epc-viewport">
           <div className="epc-stage" style={{ width: zoom + "%" }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={assembly.image} alt="Source exploded assembly diagram" draggable={false} />
+            <img
+              src={assembly.image}
+              alt="Source exploded assembly diagram"
+              draggable={false}
+            />
             {editing && !assembly.archived && (
-              <button type="button" className="epc-position" aria-label="Place selected marker"
-                onClick={(e) => {
-                  const rect = e.currentTarget.getBoundingClientRect();
-                  const x = Math.max(0, Math.min(100, (e.clientX - rect.left) / rect.width * 100));
-                  const y = Math.max(0, Math.min(100, (e.clientY - rect.top) / rect.height * 100));
-                  setItems((old) => old.map((i) => i.item === selected.item ? {
-                    ...i,
-                    points: i.points.map((p, index) => index === point ? { x, y } : p),
-                  } : i));
-                }} />
-            )}
-            {markers && visible.flatMap((i) => i.points.map((p, index) => (
               <button
                 type="button"
-                key={i.item + ":" + index}
-                aria-label={"Item " + i.item + ": " + i.name}
-                aria-pressed={selection === i.item}
-                className={"epc-marker" + (i.wear ? " wear" : "") + (selection === i.item ? " active" : "")}
-                style={{ left: p.x + "%", top: p.y + "%" }}
-                onClick={() => { setSelection(i.item); setPoint(index); }}
-              >{i.item}</button>
-            )))}
+                className="epc-position"
+                aria-label="Place selected marker"
+                onClick={(e) => {
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  const x = Math.max(
+                    0,
+                    Math.min(100, ((e.clientX - rect.left) / rect.width) * 100),
+                  );
+                  const y = Math.max(
+                    0,
+                    Math.min(100, ((e.clientY - rect.top) / rect.height) * 100),
+                  );
+                  setItems((old) =>
+                    old.map((i) =>
+                      i.item === selected.item
+                        ? {
+                            ...i,
+                            points: i.points.map((p, index) =>
+                              index === point ? { x, y } : p,
+                            ),
+                          }
+                        : i,
+                    ),
+                  );
+                }}
+              />
+            )}
+            {markers &&
+              visible.flatMap((i) =>
+                i.points.map((p, index) => (
+                  <button
+                    type="button"
+                    key={i.item + ":" + index}
+                    aria-label={"Item " + i.item + ": " + i.name}
+                    aria-pressed={selection === i.item}
+                    className={
+                      "epc-marker" +
+                      (i.wear ? " wear" : "") +
+                      (selection === i.item ? " active" : "")
+                    }
+                    style={{ left: p.x + "%", top: p.y + "%" }}
+                    onClick={() => {
+                      setSelection(i.item);
+                      setPoint(index);
+                    }}
+                  >
+                    {i.item}
+                  </button>
+                )),
+              )}
           </div>
         </div>
         <aside className="epc-inspector">
-          <h3>Item {selected.item} · {selected.name}</h3>
+          <h3>
+            Item {selected.item} · {selected.name}
+          </h3>
           <p>Order number: {selected.number || "Not confirmed"}</p>
-          <p>Quantity per set: {selected.quantity ?? "Unknown"} · {selected.wear ? "Wear and tear (source)" : "Standard (source)"}</p>
+          <p>
+            Quantity per set: {selected.quantity ?? "Unknown"} ·{" "}
+            {selected.wear ? "Wear and tear (source)" : "Standard (source)"}
+          </p>
           {selected.note && <p>{selected.note}</p>}
           {part ? (
             <>
-              <p>Linked master record: {part.name} · {part.category} · {part.state}</p>
+              <p>
+                Linked master record: {part.name} · {part.category} ·{" "}
+                {part.state}
+              </p>
               <p>Source: {part.source}</p>
-              {Object.entries(part.specifications).map(([k, v]) => <p key={k}>{k}: {v}</p>)}
-              <Link className="button secondary" href={"/admin/parts/?org=" + org + "&part=" + part.id}>Open master part details</Link>
+              {Object.entries(part.specifications).map(([k, v]) => (
+                <p key={k}>
+                  {k}: {v}
+                </p>
+              ))}
+              <Link
+                className="button secondary"
+                href={"/admin/parts/?org=" + org + "&part=" + part.id}
+              >
+                Open master part details
+              </Link>
             </>
-          ) : <p>{link?.ambiguous ? "Ambiguous reference: resolve duplicate master records." : "No exact master part match. No new part has been created."}</p>}
-          <button className="button secondary" onClick={() => setPick((old) => old.includes(selected.item) ? old.filter((i) => i !== selected.item) : [...old, selected.item])}>{pick.includes(selected.item) ? "Remove from pick list" : "Add to pick list"}</button>
+          ) : (
+            <p>
+              {link?.ambiguous
+                ? "Ambiguous reference: resolve duplicate master records."
+                : "No exact master part match. No new part has been created."}
+            </p>
+          )}
+          <button
+            className="button secondary"
+            onClick={() =>
+              setPick((old) =>
+                old.includes(selected.item)
+                  ? old.filter((i) => i !== selected.item)
+                  : [...old, selected.item],
+              )
+            }
+          >
+            {pick.includes(selected.item)
+              ? "Remove from pick list"
+              : "Add to pick list"}
+          </button>
           {editing && !assembly.archived && (
             <div className="task">
-              <label>Marker position
-                <select value={point} onChange={(e) => setPoint(Number(e.target.value))}>
-                  {selected.points.map((_, i) => <option key={i} value={i}>Marker {i + 1}</option>)}
+              <label>
+                Marker position
+                <select
+                  value={point}
+                  onChange={(e) => setPoint(Number(e.target.value))}
+                >
+                  {selected.points.map((_, i) => (
+                    <option key={i} value={i}>
+                      Marker {i + 1}
+                    </option>
+                  ))}
                 </select>
               </label>
-              <button className="button primary" disabled={busy} onClick={() => save("edit")}>Save hotspot positions</button>
+              <button
+                className="button primary"
+                disabled={busy}
+                onClick={() => save("edit")}
+              >
+                Save hotspot positions
+              </button>
             </div>
           )}
         </aside>
       </div>
       <div className="task">
-        <label>Search components
-          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Item, order number or name" />
+        <label>
+          Search components
+          <input
+            type="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Item, order number or name"
+          />
         </label>
-        <label><input type="checkbox" checked={wearOnly} onChange={(e) => setWearOnly(e.target.checked)} /> Wear and tear only</label>
+        <label>
+          <input
+            type="checkbox"
+            checked={wearOnly}
+            onChange={(e) => setWearOnly(e.target.checked)}
+          />{" "}
+          Wear and tear only
+        </label>
       </div>
-      <p>{visible.length} component entries · {assembly.links.filter((l) => l.part).length} exact matches · Pick list: {pick.length}</p>
+      <p>
+        {visible.length} component entries ·{" "}
+        {assembly.links.filter((l) => l.part).length} exact matches · Pick list:{" "}
+        {pick.length}
+      </p>
       <div className="epc-table">
         {visible.map((i) => (
-          <button key={i.item} type="button" aria-pressed={selection === i.item} onClick={() => select(i.item)}>
-            <strong>{i.item} · {i.name}</strong>
-            <span>{i.number || "No confirmed number"} · Qty {i.quantity ?? "—"}</span>
+          <button
+            key={i.item}
+            type="button"
+            aria-pressed={selection === i.item}
+            onClick={() => select(i.item)}
+          >
+            <strong>
+              {i.item} · {i.name}
+            </strong>
+            <span>
+              {i.number || "No confirmed number"} · Qty {i.quantity ?? "—"}
+            </span>
           </button>
         ))}
       </div>
       {pick.length > 0 && (
         <section>
           <h3>Private pick list</h3>
-          {items.filter((i) => pick.includes(i.item)).map((i) => <p key={i.item}>{i.item} · {i.number || "Unconfirmed"} · {i.name}</p>)}
+          {items
+            .filter((i) => pick.includes(i.item))
+            .map((i) => (
+              <p key={i.item}>
+                {i.item} · {i.number || "Unconfirmed"} · {i.name}
+              </p>
+            ))}
           <p>Assembly quantities are not live stock or order quantities.</p>
         </section>
       )}
-      <button className="button secondary" disabled={busy} onClick={() => save(assembly.archived ? "restore" : "archive")}>{assembly.archived ? "Restore assembly" : "Archive assembly"}</button>
+      <button
+        className="button secondary"
+        disabled={busy}
+        onClick={() => save(assembly.archived ? "restore" : "archive")}
+      >
+        {assembly.archived ? "Restore assembly" : "Archive assembly"}
+      </button>
       <output role="status">{message}</output>
     </section>
   );
