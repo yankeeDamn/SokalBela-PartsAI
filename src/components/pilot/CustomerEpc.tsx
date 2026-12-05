@@ -1,0 +1,119 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import type { PublicComponent } from "@/server/public-epc";
+
+function csvCell(value: string | number | null) {
+  let s = String(value ?? "");
+  if (/^\s*[=+\-@\t\r]/.test(s)) s = "'" + s;
+  return '"' + s.replaceAll('"', '""') + '"';
+}
+
+export function CustomerEpc({
+  image,
+  items,
+  anchor,
+}: {
+  image: string;
+  items: PublicComponent[];
+  anchor?: string;
+}) {
+  const [selected, setSelected] = useState(
+    items.find((i) => i.part_id === anchor)?.item ?? items[0].item,
+  );
+  const [zoom, setZoom] = useState(100);
+  const [wide, setWide] = useState(false);
+  const [q, setQ] = useState("");
+  const [wearOnly, setWearOnly] = useState(false);
+  const [pick, setPick] = useState<string[]>([]);
+  const part = items.find((i) => i.item === selected) ?? items[0];
+  const visible = items.filter(
+    (i) =>
+      (!wearOnly || i.wear) &&
+      [i.item, i.number, i.name].some((v) =>
+        v.toLowerCase().includes(q.trim().toLowerCase()),
+      ),
+  );
+  function download() {
+    const lines = [
+      ["Item", "Part number", "Description", "Quantity per set"],
+      ...items.filter((i) => pick.includes(i.item)).map((i) => [
+        i.item, i.number, i.name, i.quantity,
+      ]),
+    ];
+    const blob = new Blob([lines.map((line) => line.map(csvCell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "assembly-pick-list.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+  return (
+    <section className="workspace-panel epc-panel">
+      <div className="actions flex-wrap">
+        <button className="button secondary" aria-label="Zoom out" onClick={() => setZoom(Math.max(100, zoom - 25))}>−</button>
+        <span>{zoom}%</span>
+        <button className="button secondary" aria-label="Zoom in" onClick={() => setZoom(Math.min(300, zoom + 25))}>+</button>
+        <button className="button secondary" onClick={() => setZoom(100)}>Reset zoom</button>
+        <button className="button secondary" aria-pressed={wide} onClick={() => setWide(!wide)}>{wide ? "Show side panel" : "Expand diagram"}</button>
+      </div>
+      <p>Select a numbered marker or component row. Only eligible published components are interactive.</p>
+      <div className={"epc-layout" + (wide ? " epc-expanded" : "")}>
+        <div className="epc-viewport">
+          <div className="epc-stage" style={{ width: zoom + "%" }}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={image} alt="Authorized exploded assembly diagram" />
+            {visible.flatMap((i) =>
+              i.points.map((p, index) => (
+                <button
+                  type="button"
+                  key={i.item + ":" + index}
+                  className={"epc-marker" + (i.wear ? " wear" : "") + (selected === i.item ? " active" : "")}
+                  style={{ left: p.x + "%", top: p.y + "%" }}
+                  aria-label={"Item " + i.item + ": " + i.name}
+                  aria-pressed={selected === i.item}
+                  onClick={() => setSelected(i.item)}
+                >{i.item}</button>
+              )),
+            )}
+          </div>
+        </div>
+        <aside className="epc-inspector" aria-label="Selected component">
+          <h3>{part.item} · {part.name}</h3>
+          <p className="part-number">{part.number}</p>
+          <p>Quantity per set: {part.quantity ?? "Unknown"}</p>
+          {part.wear && <p>Wear and tear part (catalogue classification)</p>}
+          <Link className="button primary" href={"/discover/" + part.part_id + "/"}>View part details</Link>
+          <Link className="button secondary" href={"/suppliers/?part=" + part.part_id}>Find verified suppliers</Link>
+          <Link className="button secondary" href={"/operations/?part=" + part.part_id + "&section=rfq#rfq"}>Request quotation</Link>
+          <button className="button secondary" onClick={() => setPick((old) => old.includes(part.item) ? old.filter((i) => i !== part.item) : [...old, part.item])}>{pick.includes(part.item) ? "Remove from pick list" : "Add to pick list"}</button>
+        </aside>
+      </div>
+      <div className="task">
+        <label>Search components
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Item, part number or name" />
+        </label>
+        <label><input type="checkbox" checked={wearOnly} onChange={(e) => setWearOnly(e.target.checked)} /> Wear and tear only</label>
+      </div>
+      <p>{visible.length} published component entries</p>
+      <div className="epc-table">
+        {visible.map((i) => (
+          <button key={i.item} type="button" aria-pressed={selected === i.item} onClick={() => setSelected(i.item)}>
+            <strong>{i.item} · {i.name}</strong>
+            <span>{i.number} · Qty {i.quantity ?? "—"}</span>
+          </button>
+        ))}
+      </div>
+      {pick.length > 0 && (
+        <section className="epc-inspector">
+          <h3>Component pick list ({pick.length})</h3>
+          {items.filter((i) => pick.includes(i.item)).map((i) => <p key={i.item}>{i.item} · {i.number} · {i.name}</p>)}
+          <button className="button primary" onClick={download}>Download CSV pick list</button>
+        </section>
+      )}
+      <p>Catalogue relationships are not verified vehicle fitment or interchangeability. Assembly quantities are not stock or purchase quantities. Confirm technical specifications before ordering.</p>
+    </section>
+  );
+}
