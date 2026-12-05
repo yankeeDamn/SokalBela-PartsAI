@@ -25,7 +25,13 @@ export default async function AdminPortal({
     } = await ctx.db.query(`SELECT
       (SELECT count(*) FROM parts WHERE state='submitted') AS submissions,
       (SELECT count(*) FROM organizations o JOIN supplier_evidence e ON e.org_id=o.id WHERE NOT o.verified) AS suppliers,
-      (SELECT count(*) FROM parts WHERE state='published') AS published`);
+      (SELECT count(*) FROM parts WHERE state='published') AS published,
+      (SELECT count(*) FROM manufacturers) AS manufacturers,
+      (SELECT count(*) FROM categories WHERE archived_at IS NULL) AS categories,
+      (SELECT count(*) FROM parts) AS parts,
+      (SELECT count(*) FROM users) AS users,
+      (SELECT count(*) FROM organizations) AS organizations,
+      (SELECT count(*) FROM organizations WHERE kind='supplier' AND verified) AS verified_suppliers`);
     const { rows: audit } = await ctx.db.query(
       "SELECT action,subject,created_at FROM audit_logs ORDER BY id DESC LIMIT 15",
     );
@@ -72,6 +78,12 @@ export default async function AdminPortal({
           [data.summary.submissions, "Parts awaiting assignment"],
           [data.summary.suppliers, "Suppliers awaiting verification"],
           [data.summary.published, "Published parts"],
+          [data.summary.manufacturers, "Manufacturers"],
+          [data.summary.categories, "Active categories"],
+          [data.summary.parts, "Total catalogue records"],
+          [data.summary.users, "Registered accounts"],
+          [data.summary.organizations, "Organizations"],
+          [data.summary.verified_suppliers, "Verified suppliers"],
         ].map(([value, label]) => (
           <article key={label}>
             <p>{label}</p>
@@ -79,6 +91,42 @@ export default async function AdminPortal({
           </article>
         ))}
       </section>
+      <h2>Master database</h2>
+      <PortalLinks
+        links={[
+          {
+            name: "Category Management",
+            href: "/admin/categories/" + scope,
+            detail: "Add, group, edit, search and safely archive categories.",
+          },
+          {
+            name: "Manufacturers and vehicles",
+            href:
+              "/operations/" + scope + "&section=administration#administration",
+            detail: "Register manufacturers and vehicle models.",
+          },
+          {
+            name: "Automotive Master Data",
+            href: "/foundation/" + scope + "#master-data",
+            detail: "Manage brands, variants and technical attributes.",
+          },
+          {
+            name: "Technical Image Library",
+            href: "/foundation/" + scope + "#technical-images",
+            detail: "Manage authorized product photos and technical images.",
+          },
+          {
+            name: "Published catalogue",
+            href: "/discover/",
+            detail: "Check the public catalogue and its verified product details.",
+          },
+          {
+            name: "Draft processing queue",
+            href: "/operations/" + scope + "&section=imports#imports",
+            detail: "Process source rows and correct failed imports.",
+          },
+        ]}
+      />
       <h2>Administration</h2>
       <PortalLinks
         links={[
