@@ -8,12 +8,14 @@ import {
 import { serviceEnquiry } from "./commercial";
 import { command } from "./procurement";
 import { foundation, foundationOps } from "./foundation";
+import { categoryManagement } from "./category-management";
 export async function act(
   ctx: Context,
   op: string,
   f: Record<string, unknown>,
 ) {
   const { db, org } = ctx;
+  if (op === "manage-category") return categoryManagement(ctx, f);
   if (["request-service", "quote-service", "close-service"].includes(op))
     return serviceEnquiry(ctx, op, f);
   if (foundationOps.includes(op)) return foundation(ctx, op, f);
