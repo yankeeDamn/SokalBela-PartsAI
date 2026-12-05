@@ -1,17 +1,5 @@
-import { note, uuid } from "./catalogue";
+import { requirePublicPermission, uuid } from "./catalogue";
 import { audit, platform, Problem, type Context } from "./db";
-
-// A status note is not evidence of public display permission.
-export function requirePublicPermission(value: string) {
-  const permission = note.parse(value);
-  if (
-    /\b(internal|testing|test only|private|pending|unknown|unconfirmed|not authorized|no permission)\b/i.test(
-      permission,
-    )
-  )
-    throw new Problem(409, "Confirmed public display permission required");
-  return permission;
-}
 
 export async function directPublish(
   ctx: Context,
