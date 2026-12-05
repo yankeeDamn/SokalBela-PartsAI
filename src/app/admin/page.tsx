@@ -120,6 +120,11 @@ export default async function AdminPortal({
             detail: "Manage authorized product photos and technical images.",
           },
           {
+            name: "Spare Parts Management",
+            href: "/admin/parts/" + scope,
+            detail: "Create drafts, search records and review technical evidence.",
+          },
+          {
             name: "Published catalogue",
             href: "/discover/",
             detail:
