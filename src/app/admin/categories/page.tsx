@@ -14,12 +14,7 @@ export default async function Categories({
   const session = await portalSession("admin", (await searchParams).org);
   if (!session?.org) redirect("/admin/");
   const { org, user } = session;
-  const categories = await portalData(
-    "admin",
-    user.id,
-    org.id,
-    categoryInventory,
-  );
+  const categories = await portalData("admin", user.id, org.id, categoryInventory);
   return (
     <main id="main" className="content management-page portal-page">
       <header className="portal-hero">
