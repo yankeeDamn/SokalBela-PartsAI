@@ -14,7 +14,12 @@ export default async function Manufacturers({
   const session = await portalSession("admin", (await searchParams).org);
   if (!session?.org) redirect("/admin/");
   const { org, user } = session;
-  const data = await portalData("admin", user.id, org.id, manufacturerInventory);
+  const data = await portalData(
+    "admin",
+    user.id,
+    org.id,
+    manufacturerInventory,
+  );
   return (
     <main id="main" className="content management-page portal-page">
       <header className="portal-hero">
