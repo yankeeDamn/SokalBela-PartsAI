@@ -60,7 +60,7 @@ export async function GET(req: Request, { params }: Args) {
       }
       const sql: Record<string, string> = {
         manufacturers: "SELECT id,name FROM manufacturers",
-        categories: "SELECT id,name FROM categories",
+        categories: "SELECT id,name FROM categories WHERE archived_at IS NULL",
         vehicles: "SELECT id,name,manufacturer_id FROM vehicle_models",
       };
       if (path.length === 1 && sql[key])
