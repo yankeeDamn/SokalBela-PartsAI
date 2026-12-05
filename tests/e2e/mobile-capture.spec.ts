@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { randomUUID } from "node:crypto";
 import { account, success } from "../support/pilot";
 
 test("manual capture confirmation uses the existing tenant request workflow", async ({
@@ -12,6 +13,13 @@ test("manual capture confirmation uses the existing tenant request workflow", as
     kind: "workshop",
     region: "Test",
   });
+  // Avoid fuzzy matches against catalogue fixtures created by earlier tests.
+  const markings = randomUUID().replaceAll("-", "");
+  const search = await owner.c.get(
+    "/api/v1/parts/search?" + new URLSearchParams({ q: markings }),
+  );
+  expect(search.ok()).toBeTruthy();
+  expect(await search.json()).toEqual([]);
   const context = await browser.newContext({
     storageState: await owner.c.storageState(),
     viewport: { width: 390, height: 844 },
@@ -32,7 +40,7 @@ test("manual capture confirmation uses the existing tenant request workflow", as
     await expect(
       panel.getByRole("button", { name: "Open camera" }),
     ).toBeVisible();
-    await panel.getByLabel("Confirm part markings").fill("FIXTURE AB12345");
+    await panel.getByLabel("Confirm part markings").fill(markings);
     await panel.getByRole("button", { name: "Find matching parts" }).click();
     await expect(
       panel.getByText("No published matches.", { exact: false }),
@@ -49,7 +57,7 @@ test("manual capture confirmation uses the existing tenant request workflow", as
     expect(result.ok()).toBeTruthy();
     expect((await result.json()).identifications).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ markings: "FIXTURE AB12345" }),
+        expect.objectContaining({ markings }),
       ]),
     );
     const manifest = await owner.c.get("/manifest.webmanifest");
