@@ -175,6 +175,74 @@ test("private EPC links existing parts and rejects other workspaces", async ({
       await db.query("SELECT state FROM parts WHERE id=$1", [part])
     ).rows[0];
     expect(saved.state).toBe("draft");
+
+    // A separate public release must not reveal private or placeholder-rights records.
+    const publicPath = "/assemblies/" + id + "/";
+    const permission = "Fixture confirmed catalogue display licence";
+    const release = { operation: "publish", id, permission, attribution: "Fixture public attribution", confirmation: "PUBLISH" };
+    expect((await outsider.c.get(publicPath)).status()).toBe(404);
+    expect((await post(outsider.c, path, release, otherOrg)).status()).toBe(404);
+    expect((await post(admin.c, path, { ...release, permission: "Internal testing" }, org)).status()).toBe(409);
+    expect((await post(admin.c, path, release, org)).status()).toBe(409);
+    const extra = async (name: string) => {
+      const number = "EPC-" + randomUUID();
+      const record = await success(admin.c, "/api/v1/workspace/manage-part", {
+        operation: "create", manufacturer, category, number, name,
+        source: "Fixture source", permission: "Internal testing",
+      }, org);
+      return { id: record.id, number, name };
+    };
+    const second = await extra("Fixture second published component");
+    const hidden = await extra("Private component must not leak");
+    const placeholder = await extra("Placeholder permission must not leak");
+    const publish = async (partId: string) => success(admin.c, "/api/v1/workspace/admin-direct-publish", {
+      id: partId, permission, confirmation: "PUBLISH",
+    }, org);
+    await publish(part);
+    await publish(second.id);
+    // Simulate an older invalid publication on the disposable database only.
+    await db.query("UPDATE parts SET state='published',permission='PUBLISH',reviewed_at=now() WHERE id=$1", [placeholder.id]);
+    const expanded = [
+      ...items,
+      ...[second, hidden, placeholder].map((p, i) => ({
+        item: String(i + 2), number: p.number, name: p.name, quantity: 1,
+        wear: false, points: [{ x: 20 + i * 20, y: 20 }], note: "Private component note",
+      })),
+    ];
+    await success(admin.c, path, { operation: "edit", id, items: expanded }, org);
+    await success(admin.c, path, release, org);
+    const customer = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    try {
+      const page = await customer.newPage();
+      await page.goto("/discover/" + part + "/");
+      await page.getByRole("link", { name: "View complete assembly" }).click();
+      await expect(page.getByRole("heading", { name: "Private fixture diagram" })).toBeVisible();
+      await expect(page.getByText("3 published component entries")).toBeVisible();
+      await expect(page.getByText(hidden.name)).toHaveCount(0);
+      await expect(page.getByText(placeholder.name)).toHaveCount(0);
+      await expect(page.getByText("Private component note")).toHaveCount(0);
+      await page.getByRole("button", { name: "Item 2: " + second.name, exact: true }).click();
+      await expect(page.getByRole("link", { name: "View part details" })).toHaveAttribute("href", "/discover/" + second.id + "/");
+      await expect(page.getByRole("link", { name: "Find verified suppliers" })).toHaveAttribute("href", "/suppliers/?part=" + second.id);
+      await expect(page.getByRole("link", { name: "Request quotation" })).toHaveAttribute("href", "/operations/?part=" + second.id + "&section=rfq#rfq");
+      await page.getByRole("button", { name: "Add to pick list" }).click();
+      const download = page.waitForEvent("download");
+      await page.getByRole("button", { name: "Download CSV pick list" }).click();
+      expect((await download).suggestedFilename()).toBe("assembly-pick-list.csv");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBeTruthy();
+    } finally {
+      await customer.close();
+    }
+    await success(admin.c, path, { operation: "unpublish", id }, org);
+    expect((await outsider.c.get(publicPath)).status()).toBe(404);
+    await success(admin.c, path, release, org);
+    await success(admin.c, path, { operation: "edit", id, items: expanded.map((i) => i.item === "1" ? { ...i, points: [{ x: 51, y: 50 }] } : i) }, org);
+    expect((await outsider.c.get(publicPath)).status()).toBe(404);
+    await success(admin.c, path, release, org);
+    await success(admin.c, path, { operation: "archive", id }, org);
+    await success(admin.c, path, { operation: "restore", id }, org);
+    expect((await outsider.c.get(publicPath)).status()).toBe(404);
+
   } finally {
     await Promise.all([admin.c.dispose(), outsider.c.dispose()]);
     await db.end();
