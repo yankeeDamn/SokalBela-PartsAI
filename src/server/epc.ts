@@ -1,0 +1,112 @@
+import sharp from "sharp";
+import { z } from "zod";
+import { epcImport, epcItems, type EpcLink } from "@/modules/epc/schema";
+import { uuid } from "./catalogue";
+import { audit, platform, Problem, type Context } from "./db";
+
+export async function epcAction(
+  ctx: Context,
+  fields: Record<string, unknown>,
+) {
+  platform(ctx, "admin");
+  const op = z.enum(["import", "edit", "archive", "restore"]).parse(fields.operation);
+  if (op === "import") {
+    const manufacturer = uuid.parse(fields.manufacturer);
+    const input = epcImport.parse(fields);
+    if (fields.confirmPrivate !== true)
+      throw new Problem(400, "Confirm authorized private evaluation");
+    const active = await ctx.db.query(
+      "SELECT id FROM manufacturers WHERE id=$1 AND archived_at IS NULL",
+      [manufacturer],
+    );
+    if (!active.rowCount) throw new Problem(400, "Choose an active manufacturer");
+    await ctx.db.query("SELECT pg_advisory_xact_lock(hashtextextended($1,19))", [
+      ctx.org,
+    ]);
+    const count = await ctx.db.query(
+      "SELECT count(*)::int AS n FROM epc_assemblies WHERE org_id=$1",
+      [ctx.org],
+    );
+    if (count.rows[0].n >= 20)
+      throw new Problem(409, "Pilot limit is 20 assembly diagrams per workspace");
+    let image: Buffer;
+    try {
+      const source = sharp(Buffer.from(input.image, "base64"), {
+        limitInputPixels: 16000000,
+      });
+      const meta = await source.metadata();
+      if (!["png", "jpeg", "webp"].includes(meta.format ?? ""))
+        throw new Error("Unsupported format");
+      // Do not change the coordinate system or crop the image.
+      if (meta.orientation && meta.orientation !== 1)
+        throw new Error("Normalize image orientation before importing");
+      image = await source.webp({ quality: 90 }).toBuffer();
+    } catch {
+      throw new Problem(400, "Use an upright PNG, JPEG or WebP diagram");
+    }
+    if (image.length > 3000000)
+      throw new Problem(413, "Processed image exceeds 3 MB");
+    const r = await ctx.db.query(
+      "INSERT INTO epc_assemblies(org_id,manufacturer_id,contributor,title,source,rights,image,items) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id",
+      [ctx.org, manufacturer, ctx.user, input.title, input.source, input.rights, image, JSON.stringify(input.items)],
+    );
+    await audit(ctx, "epc-import-private", r.rows[0].id);
+    return r.rows[0];
+  }
+  const id = uuid.parse(fields.id);
+  const r = op === "edit"
+    ? await ctx.db.query(
+        "UPDATE epc_assemblies SET items=$3,updated_at=now() WHERE id=$1 AND org_id=$2 AND archived_at IS NULL RETURNING id",
+        [id, ctx.org, JSON.stringify(epcItems.parse(fields.items))],
+      )
+    : await ctx.db.query(
+        "UPDATE epc_assemblies SET archived_at=CASE WHEN $3 THEN now() ELSE NULL END,updated_at=now() WHERE id=$1 AND org_id=$2 RETURNING id",
+        [id, ctx.org, op === "archive"],
+      );
+  if (!r.rowCount) throw new Problem(404, "Assembly unavailable");
+  await audit(ctx, "epc-" + op, id);
+  return r.rows[0];
+}
+
+export async function epcData(ctx: Context, requested?: string) {
+  platform(ctx, "admin");
+  const manufacturers = (await ctx.db.query<{ id: string; name: string }>(
+    "SELECT id,name FROM manufacturers WHERE archived_at IS NULL ORDER BY name",
+  )).rows;
+  const assemblies = (await ctx.db.query<{ id: string; title: string; manufacturer: string; archived: boolean }>(
+    "SELECT a.id,a.title,m.name AS manufacturer,a.archived_at IS NOT NULL AS archived FROM epc_assemblies a JOIN manufacturers m ON m.id=a.manufacturer_id WHERE a.org_id=$1 ORDER BY a.created_at DESC LIMIT 20",
+    [ctx.org],
+  )).rows;
+  const id = z.uuid().safeParse(requested);
+  const selected = id.success
+    ? (await ctx.db.query(
+        "SELECT id,title,manufacturer_id,source,rights,image,items,archived_at IS NOT NULL AS archived FROM epc_assemblies WHERE id=$1 AND org_id=$2",
+        [id.data,ctx.org],
+      )).rows[0]
+    : undefined;
+  if (!selected) return { manufacturers, assemblies, selected: null };
+  const items = epcItems.parse(selected.items);
+  const numbers = items.map((i) => i.number.toLowerCase()).filter(Boolean);
+  const matches = (await ctx.db.query<EpcLink>(
+    "SELECT p.id,p.name,p.original_number,p.state,p.specifications,p.source,c.name AS category FROM parts p JOIN categories c ON c.id=p.category_id WHERE p.owner_org=$1 AND p.manufacturer_id=$2 AND lower(p.original_number)=ANY($3::text[])",
+    [ctx.org,selected.manufacturer_id,numbers],
+  )).rows;
+  const links = items.map((i) => {
+    const candidates = matches.filter((p) => p.original_number.toLowerCase() === i.number.toLowerCase());
+    return { item: i.item, part: candidates.length === 1 ? candidates[0] : null, ambiguous: candidates.length > 1 };
+  });
+  return {
+    manufacturers,
+    assemblies,
+    selected: {
+      id: String(selected.id),
+      title: String(selected.title),
+      source: String(selected.source),
+      rights: String(selected.rights),
+      archived: Boolean(selected.archived),
+      image: "data:image/webp;base64," + Buffer.from(selected.image).toString("base64"),
+      items,
+      links,
+    },
+  };
+}
