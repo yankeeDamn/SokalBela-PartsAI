@@ -230,7 +230,7 @@ test("publication, reviewed references and dataset rights follow withdrawal", as
       "/compare/?" + new URLSearchParams({ a: part.id, b: alt.id }),
     );
     const table = page.getByRole("table", {
-      name: "Reviewed catalogue information",
+      name: "Published catalogue information and reviewed evidence",
     });
     await expect(
       table.getByRole("row", { name: /Vehicle fitment/ }),
