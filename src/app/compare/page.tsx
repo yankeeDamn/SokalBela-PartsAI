@@ -49,7 +49,9 @@ export default async function Compare({
             tabIndex={0}
           >
             <table className="comparison-table">
-              <caption>Reviewed catalogue information</caption>
+              <caption>
+                Published catalogue information and reviewed evidence
+              </caption>
               <thead>
                 <tr>
                   <th scope="col">Attribute</th>
@@ -61,6 +63,18 @@ export default async function Compare({
                 </tr>
               </thead>
               <tbody>
+                <tr>
+                  <th scope="row">Identity review</th>
+                  {items.map((p, i) => (
+                    <td key={i}>
+                      {!p
+                        ? "Unknown"
+                        : p.independently_reviewed
+                          ? "Independently reviewed"
+                          : "Independent review not recorded"}
+                    </td>
+                  ))}
+                </tr>
                 {(
                   [
                     "name",

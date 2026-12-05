@@ -17,6 +17,7 @@ type Match = {
   manufacturer: string;
   category: string;
   match: string;
+  independently_reviewed?: boolean;
 };
 
 type Listing = {
@@ -429,6 +430,11 @@ export function Capture({
                 {part.original_number} · {part.manufacturer} · {part.category}
               </p>
               <p>{part.match}</p>
+              <p>
+                {part.independently_reviewed
+                  ? "Independently reviewed identity"
+                  : "Independent identity review not recorded"}
+              </p>
               <SupplierMatches part={part.id} />
               <div className="actions">
                 <Link

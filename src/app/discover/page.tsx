@@ -111,6 +111,11 @@ export default async function Discovery({
               <p>
                 {part.manufacturer} · {part.category}
               </p>
+              <p>
+                {part.independently_reviewed
+                  ? "Independently reviewed identity"
+                  : "Independent identity review not recorded"}
+              </p>
               {q && <small>{part.match}</small>}
               <div className="actions">
                 <Link

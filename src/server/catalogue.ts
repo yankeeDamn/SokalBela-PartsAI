@@ -5,6 +5,20 @@ import { audit, platform, memberRole, Problem, pool, type Context } from "./db";
 export const short = z.string().trim().min(1).max(160);
 export const note = z.string().trim().min(1).max(1200);
 export const uuid = z.uuid();
+// Status notes do not establish public display rights.
+export function requirePublicPermission(value: string) {
+  const permission = note.parse(value);
+  if (
+    /^(publish|yes|ok|approved|authorized|permission|n\/a|none)$/i.test(
+      permission,
+    ) ||
+    /\b(internal|testing|test only|private|pending|unknown|unconfirmed|not authorized|no permission)\b/i.test(
+      permission,
+    )
+  )
+    throw new Problem(409, "Confirmed public display permission required");
+  return permission;
+}
 export const draftSchema = z.object({
   manufacturer: uuid,
   category: uuid,
@@ -95,6 +109,7 @@ export async function review(
         409,
         "Reviewed identity and display permission required",
       );
+    requirePublicPermission(p.permission);
     if (
       (
         await ctx.db.query(
@@ -128,7 +143,7 @@ export async function search(
   const t = z.string().max(160).parse(q.trim()),
     c = category ? uuid.parse(category) : null;
   const result = await pool().query(
-    `SELECT p.id,p.original_number,p.name,m.name AS manufacturer,c.name AS category,p.reviewed_at,
+    `SELECT p.id,p.original_number,p.name,m.name AS manufacturer,c.name AS category,p.reviewed_at,(p.reviewer IS NOT NULL AND p.reviewer<>p.contributor) AS independently_reviewed,
  CASE WHEN p.original_number=$1 THEN 'Exact original marking' WHEN claim.kind IS NOT NULL THEN 'Reviewed '||claim.kind WHEN p.normalized_number=$2 THEN 'Normalized marking' WHEN lower(p.name)=lower($1) THEN 'Exact name' ELSE 'Catalogue match' END AS match
  FROM parts p JOIN manufacturers m ON m.id=p.manufacturer_id JOIN categories c ON c.id=p.category_id LEFT JOIN LATERAL (SELECT k.kind FROM part_claims k WHERE k.part_id=p.id AND ${publishedClaim} AND lower(k.value)=lower($1) ORDER BY CASE k.kind WHEN 'oem' THEN 1 WHEN 'alternative' THEN 2 WHEN 'compatibility' THEN 3 ELSE 4 END LIMIT 1) claim ON true
  WHERE p.state='published' AND ($3::uuid IS NULL OR p.category_id=$3) AND ($5='' OR lower(m.name)=lower($5))

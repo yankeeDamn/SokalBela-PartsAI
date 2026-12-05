@@ -126,6 +126,66 @@ test("parts centre preserves private drafts and independent review", async ({
         )
       ).status(),
     ).toBe(409);
+    const direct = "/api/v1/workspace/admin-direct-publish";
+    const publish = {
+      id,
+      permission: "Fixture public display authorization reference",
+      confirmation: "PUBLISH",
+    };
+    expect((await post(other.c, direct, publish, otherOrg)).status()).toBe(403);
+    expect(
+      (
+        await post(
+          admin.c,
+          direct,
+          { ...publish, permission: "Internal testing" },
+          org,
+        )
+      ).status(),
+    ).toBe(409);
+    expect(
+      (
+        await post(admin.c, direct, { ...publish, confirmation: "" }, org)
+      ).status(),
+    ).toBe(400);
+    expect(
+      (
+        await post(admin.c, direct, { ...publish, permission: "PUBLISH" }, org)
+      ).status(),
+    ).toBe(409);
+    expect((await other.c.get("/api/v1/parts/" + id)).status()).toBe(404);
+    await success(admin.c, direct, publish, org);
+    const published = await other.c.get("/api/v1/parts/" + id);
+    expect(published.status()).toBe(200);
+    expect((await published.json()).independently_reviewed).toBe(false);
+    const saved = (
+      await db.query(
+        "SELECT state,reviewer,permission FROM parts WHERE id=$1",
+        [id],
+      )
+    ).rows[0];
+    expect(saved).toEqual({
+      state: "published",
+      reviewer: null,
+      permission: publish.permission,
+    });
+    expect(
+      (
+        await db.query(
+          "SELECT count(*)::int AS n FROM reviews WHERE part_id=$1",
+          [id],
+        )
+      ).rows[0].n,
+    ).toBe(0);
+    expect(
+      (
+        await db.query(
+          "SELECT count(*)::int AS n FROM audit_logs WHERE subject=$1 AND action='admin-direct-publish'",
+          [id],
+        )
+      ).rows[0].n,
+    ).toBe(1);
+    expect((await post(admin.c, direct, publish, org)).status()).toBe(409);
   } finally {
     await Promise.all([admin.c.dispose(), other.c.dispose()]);
     await db.end();

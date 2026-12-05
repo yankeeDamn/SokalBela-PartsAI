@@ -55,7 +55,12 @@ export default async function Part({
           {p.manufacturer} · {p.category}
         </p>
         <p>
-          Identity reviewed {new Date(p.reviewed_at).toISOString().slice(0, 10)}
+          {p.independently_reviewed
+            ? "Independently reviewed identity"
+            : "Published identity — independent review not recorded"}
+          {p.reviewed_at
+            ? " · " + new Date(p.reviewed_at).toISOString().slice(0, 10)
+            : ""}
           .
         </p>
         <small>Catalogue ID: {id}</small>
@@ -168,7 +173,7 @@ export default async function Part({
         );
       })}
       <p>
-        Identity review does not establish universal fitment, current stock or
+        Publication does not establish universal fitment, current stock or
         interchangeability.
       </p>
     </main>

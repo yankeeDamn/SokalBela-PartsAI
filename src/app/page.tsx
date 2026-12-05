@@ -27,7 +27,7 @@ export default function Home() {
             {live && (
               <form className="home-part-search" action="/discover/">
                 <label htmlFor="home-part-query">
-                  Search verified spare parts
+                  Search published spare parts
                 </label>
                 <div className="dashboard-search-row">
                   <input

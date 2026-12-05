@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { PartEditor } from "@/components/pilot/PartEditor";
 import { Media } from "@/components/pilot/Media";
 import { Task } from "@/components/pilot/Forms";
+import { DirectPublication } from "@/components/pilot/DirectPublication";
 import { partsInventory, partStates } from "@/server/parts-management";
 import { portalData, portalSession } from "@/server/portals";
 
@@ -178,6 +179,11 @@ export default async function PartsCentre({
               fixed={{ id: selected.id, step: "submitted" }}
             />
           )}
+          {selected.owner_org === org.id &&
+            selected.reviewer === null &&
+            ["draft", "submitted"].includes(selected.state) && (
+              <DirectPublication org={org.id} part={selected.id} />
+            )}
           <div className="actions">
             <Link
               className="button secondary"

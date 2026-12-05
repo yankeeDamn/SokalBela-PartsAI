@@ -9,6 +9,7 @@ type Detail = {
   manufacturer: string;
   category: string;
   reviewed_at: Date;
+  independently_reviewed: boolean;
   media: {
     id: string;
     view_type: string;
@@ -27,7 +28,7 @@ type Detail = {
 };
 export async function details(id: string): Promise<Detail | null> {
   const r = await pool().query(
-    "SELECT p.id,p.name,p.original_number,p.aliases,p.reviewed_at,m.name AS manufacturer,c.name AS category FROM parts p JOIN manufacturers m ON m.id=p.manufacturer_id JOIN categories c ON c.id=p.category_id WHERE p.id=$1 AND p.state='published'",
+    "SELECT p.id,p.name,p.original_number,p.aliases,p.reviewed_at,(p.reviewer IS NOT NULL AND p.reviewer<>p.contributor) AS independently_reviewed,m.name AS manufacturer,c.name AS category FROM parts p JOIN manufacturers m ON m.id=p.manufacturer_id JOIN categories c ON c.id=p.category_id WHERE p.id=$1 AND p.state='published'",
     [uuid.parse(id)],
   );
   if (!r.rowCount) return null;
