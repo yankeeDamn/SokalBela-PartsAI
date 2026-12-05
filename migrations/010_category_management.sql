@@ -31,8 +31,8 @@ BEGIN
     RAISE EXCEPTION 'Choose an active category' USING ERRCODE='23514';
   END IF;
   RETURN NEW;
-END
-$$;
+END;
+$;
 -- Locking a row requires UPDATE privilege. Execute the trigger as its owner,
 -- without granting general category mutation rights to the runtime login.
 ALTER FUNCTION require_active_category() SECURITY DEFINER;
@@ -47,8 +47,8 @@ CREATE TRIGGER attributes_active_category BEFORE INSERT OR UPDATE OF category_id
 CREATE FUNCTION admin_category_change(operation text,target uuid,new_name text,new_group text,new_description text)
 RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
 DECLARE current_category public.categories%ROWTYPE;
-DECLARE result_id uuid;
-DECLARE unresolved boolean;
+  result_id uuid;
+  unresolved boolean;
 BEGIN
   IF NOT public.platform_access('admin') THEN
     RAISE EXCEPTION 'Platform administrator required' USING ERRCODE='42501';
@@ -95,7 +95,7 @@ BEGIN
     RAISE EXCEPTION 'Unknown category operation' USING ERRCODE='23514';
   END IF;
   RETURN target;
-END
-$$;
+END;
+$;
 REVOKE ALL ON FUNCTION admin_category_change(text,uuid,text,text,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION admin_category_change(text,uuid,text,text,text) TO partsai_runtime;
