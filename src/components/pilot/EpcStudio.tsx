@@ -11,6 +11,7 @@ type Assembly = {
   source: string;
   rights: string;
   archived: boolean;
+  published: boolean;
   image: string;
   items: EpcItem[];
   links: { item: string; part: EpcLink | null; ambiguous: boolean }[];
@@ -152,8 +153,8 @@ export function EpcViewer({
     <section className="workspace-panel epc-panel">
       <h2>{assembly.title}</h2>
       <p>
-        Private Super Admin preview ·{" "}
-        {assembly.archived ? "Archived" : "Draft assembly"}
+        Super Admin preview ·{" "}
+        {assembly.archived ? "Archived" : assembly.published ? "Customer release" : "Draft assembly"}
       </p>
       <p>Source: {assembly.source}</p>
       <p>Usage: {assembly.rights}</p>
