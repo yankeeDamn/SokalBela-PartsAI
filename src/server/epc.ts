@@ -1,13 +1,13 @@
 import sharp from "sharp";
 import { z } from "zod";
 import { epcImport, epcItems, type EpcLink } from "@/modules/epc/schema";
-import { uuid } from "./catalogue";
+import { note, requirePublicPermission, uuid } from "./catalogue";
 import { audit, platform, Problem, type Context } from "./db";
 
 export async function epcAction(ctx: Context, fields: Record<string, unknown>) {
   platform(ctx, "admin");
   const op = z
-    .enum(["import", "edit", "archive", "restore"])
+    .enum(["import", "edit", "archive", "restore", "publish", "unpublish"])
     .parse(fields.operation);
   if (op === "import") {
     const manufacturer = uuid.parse(fields.manufacturer);
@@ -67,6 +67,36 @@ export async function epcAction(ctx: Context, fields: Record<string, unknown>) {
     return r.rows[0];
   }
   const id = uuid.parse(fields.id);
+  if (op === "publish" || op === "unpublish") {
+    const current = await ctx.db.query(
+      "SELECT id FROM epc_assemblies WHERE id=$1 AND org_id=$2 AND archived_at IS NULL FOR UPDATE",
+      [id, ctx.org],
+    );
+    if (!current.rowCount) throw new Problem(404, "Assembly unavailable");
+    if (op === "publish") {
+      if (fields.confirmation !== "PUBLISH")
+        throw new Problem(400, "Confirm reviewed mappings and display rights");
+      const permission = requirePublicPermission(String(fields.permission ?? ""));
+      const attribution = note.parse(fields.attribution);
+      await ctx.db.query(
+        "UPDATE epc_assemblies SET public_permission=$2,public_attribution=$3,published_at=now(),published_by=$4,updated_at=now() WHERE id=$1",
+        [id, permission, attribution, ctx.user],
+      );
+      const eligible = await ctx.db.query(
+        "SELECT id FROM epc_customer_assembly($1)",
+        [id],
+      );
+      if (!eligible.rowCount)
+        throw new Problem(409, "At least one eligible published part is required");
+    } else {
+      await ctx.db.query(
+        "UPDATE epc_assemblies SET public_permission=NULL,public_attribution=NULL,published_at=NULL,published_by=NULL,updated_at=now() WHERE id=$1",
+        [id],
+      );
+    }
+    await audit(ctx, "epc-" + op, id);
+    return { id };
+  }
   const r =
     op === "edit"
       ? await ctx.db.query(
@@ -95,8 +125,9 @@ export async function epcData(ctx: Context, requested?: string) {
       title: string;
       manufacturer: string;
       archived: boolean;
+      published: boolean;
     }>(
-      "SELECT a.id,a.title,m.name AS manufacturer,a.archived_at IS NOT NULL AS archived FROM epc_assemblies a JOIN manufacturers m ON m.id=a.manufacturer_id WHERE a.org_id=$1 ORDER BY a.created_at DESC LIMIT 20",
+      "SELECT a.id,a.title,m.name AS manufacturer,a.archived_at IS NOT NULL AS archived,a.published_at IS NOT NULL AS published FROM epc_assemblies a JOIN manufacturers m ON m.id=a.manufacturer_id WHERE a.org_id=$1 ORDER BY a.created_at DESC LIMIT 20",
       [ctx.org],
     )
   ).rows;
@@ -104,7 +135,7 @@ export async function epcData(ctx: Context, requested?: string) {
   const selected = id.success
     ? (
         await ctx.db.query(
-          "SELECT id,title,manufacturer_id,source,rights,image,items,archived_at IS NOT NULL AS archived FROM epc_assemblies WHERE id=$1 AND org_id=$2",
+          "SELECT id,title,manufacturer_id,source,rights,image,items,archived_at IS NOT NULL AS archived,published_at IS NOT NULL AS published FROM epc_assemblies WHERE id=$1 AND org_id=$2",
           [id.data, ctx.org],
         )
       ).rows[0]
@@ -137,6 +168,7 @@ export async function epcData(ctx: Context, requested?: string) {
       source: String(selected.source),
       rights: String(selected.rights),
       archived: Boolean(selected.archived),
+      published: Boolean(selected.published),
       image:
         "data:image/webp;base64," +
         Buffer.from(selected.image).toString("base64"),
