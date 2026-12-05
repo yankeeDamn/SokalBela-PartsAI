@@ -32,7 +32,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$$;
 -- Locking a row requires UPDATE privilege. Execute the trigger as its owner,
 -- without granting general category mutation rights to the runtime login.
 ALTER FUNCTION require_active_category() SECURITY DEFINER;
@@ -96,6 +96,6 @@ BEGIN
   END IF;
   RETURN target;
 END;
-$;
+$$;
 REVOKE ALL ON FUNCTION admin_category_change(text,uuid,text,text,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION admin_category_change(text,uuid,text,text,text) TO partsai_runtime;
