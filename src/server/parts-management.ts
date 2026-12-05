@@ -17,11 +17,23 @@ export const partStates = [
 
 const filters = z.object({
   q: z.string().trim().max(160).catch("").default(""),
-  manufacturer: z.union([uuid, z.literal("")]).catch("").default(""),
-  category: z.union([uuid, z.literal("")]).catch("").default(""),
-  state: z.union([z.enum(partStates), z.literal("")]).catch("").default(""),
+  manufacturer: z
+    .union([uuid, z.literal("")])
+    .catch("")
+    .default(""),
+  category: z
+    .union([uuid, z.literal("")])
+    .catch("")
+    .default(""),
+  state: z
+    .union([z.enum(partStates), z.literal("")])
+    .catch("")
+    .default(""),
   page: z.coerce.number().int().min(0).max(10000).catch(0).default(0),
-  part: z.union([uuid, z.literal("")]).catch("").default(""),
+  part: z
+    .union([uuid, z.literal("")])
+    .catch("")
+    .default(""),
 });
 
 export async function managePart(
@@ -50,10 +62,9 @@ export async function managePart(
     if (evidence.rows[0].linked)
       throw new Problem(409, "Linked evidence prevents direct identity edits");
   }
-  await ctx.db.query(
-    "SELECT pg_advisory_xact_lock(hashtextextended($1,12))",
-    [p.manufacturer + ":" + normalized],
-  );
+  await ctx.db.query("SELECT pg_advisory_xact_lock(hashtextextended($1,12))", [
+    p.manufacturer + ":" + normalized,
+  ]);
   const duplicate = await ctx.db.query(
     "SELECT 1 FROM parts WHERE manufacturer_id=$1 AND normalized_number=$2 AND (state='published' OR owner_org=$3) AND ($4::uuid IS NULL OR id<>$4) LIMIT 1",
     [p.manufacturer, normalized, ctx.org, id],
