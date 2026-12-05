@@ -1,5 +1,5 @@
 "use client";
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 type Choice = { id: string; name: string };
 export type Field = {
@@ -36,19 +36,23 @@ export function Task({
   title,
   op,
   fields = [],
+  children,
   org = "",
   fixed = {},
   path,
   quote,
+  captureMarking,
   organizationHome = "/workspace/",
 }: {
   title: string;
   op: string;
   fields?: Field[];
+  children?: ReactNode;
   org?: string;
   fixed?: Record<string, string>;
   path?: string;
-  organizationHome?: "/workspace/" | "/supplier/";
+  organizationHome?: "/workspace/" | "/supplier/" | "/customer/";
+  captureMarking?: string;
   quote?: { part: string; region: string };
 }) {
   const [message, setMessage] = useState(""),
@@ -77,7 +81,15 @@ export function Task({
                   section: "rfq",
                 }) +
                 "#rfq"
-            : organizationHome + "?org=" + result.id,
+            : captureMarking !== undefined
+              ? "/operations/?" +
+                new URLSearchParams({
+                  org: result.id,
+                  section: "capture",
+                  marking: captureMarking,
+                }) +
+                "#capture"
+              : organizationHome + "?org=" + result.id,
         );
       router.refresh();
     } catch (err) {
@@ -88,6 +100,7 @@ export function Task({
   }
   return (
     <form className="task" onSubmit={submit}>
+      {children}
       {fields.map((f) => (
         <label key={f.key}>
           {f.label}
@@ -124,8 +137,13 @@ export function Task({
     </form>
   );
 }
-type LoginProps = { initialRegister?: boolean; allowRegistration?: boolean };
+type LoginProps = {
+  initialRegister?: boolean;
+  allowRegistration?: boolean;
+  destination?: string;
+};
 export function Login({
+  destination,
   initialRegister = false,
   allowRegistration = true,
 }: LoginProps) {
@@ -142,12 +160,20 @@ export function Login({
         setMessage("");
         const data = Object.fromEntries(new FormData(e.currentTarget));
         try {
-          await send(
+          const result = await send(
             "/api/auth/" + (register ? "sign-up" : "sign-in") + "/email",
             data,
           );
+          if (register && !result.token) {
+            setMessage(
+              "Check your email to verify your account, then sign in.",
+            );
+            setRegister(false);
+            return;
+          }
           window.dispatchEvent(new Event("partsai-session-changed"));
-          router.refresh();
+          if (destination) window.location.replace(destination);
+          else router.refresh();
         } catch (err) {
           setMessage(
             err instanceof Error ? err.message : "Authentication failed",

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { portalSession, portalData } from "@/server/portals";
 import { PortalEntry } from "@/components/pilot/PortalEntry";
+import { CatalogueUpload } from "@/components/pilot/CatalogueUpload";
 import { Importer } from "@/components/pilot/Importer";
 import { BulkDigitise } from "@/components/pilot/BulkDigitise";
 import { Digitise } from "@/components/pilot/Digitise";
@@ -23,8 +24,7 @@ export default async function ImportCatalogue({
   const { org, user } = session;
   if (format !== undefined && !Object.hasOwn(formats, format)) notFound();
   const options = await portalData("import", user.id, org.id, async (ctx) => {
-    if (format !== "pdf" && format !== "image")
-      return { manufacturers: [], categories: [] };
+    if (format === "spreadsheet") return { manufacturers: [], categories: [] };
     const makes = await ctx.db.query(
       "SELECT name FROM manufacturers ORDER BY name LIMIT 250",
     );
@@ -52,17 +52,30 @@ export default async function ImportCatalogue({
         {org.name} · Choose an authorized source, check the extracted rows and
         queue drafts for independent review.
       </p>
-      <nav className="management-nav" aria-label="Source format">
-        {Object.entries(formats).map(([key, title]) => (
-          <Link
-            key={key}
-            aria-current={format === key ? "page" : undefined}
-            href={"?org=" + org.id + "&format=" + key}
-          >
-            {title}
-          </Link>
-        ))}
-      </nav>
+      {!format && (
+        <section className="workspace-panel">
+          <h2>Upload a source file</h2>
+          <p>
+            Choose a spreadsheet, PDF or photo. You can check the extracted
+            details before queuing drafts.
+          </p>
+          <CatalogueUpload key={org.id} org={org.id} {...options} />
+        </section>
+      )}
+      <details open={format ? true : undefined}>
+        <summary>Choose a format manually</summary>
+        <nav className="management-nav" aria-label="Source format">
+          {Object.entries(formats).map(([key, title]) => (
+            <Link
+              key={key}
+              aria-current={format === key ? "page" : undefined}
+              href={"?org=" + org.id + "&format=" + key}
+            >
+              {title}
+            </Link>
+          ))}
+        </nav>
+      </details>
       {format && (
         <section key={org.id + format} className="workspace-panel">
           <h2>{formats[format as keyof typeof formats]}</h2>

@@ -49,6 +49,8 @@ test("foundation grants and independent claim review", async ({
       });
       try {
         const page = await context.newPage();
+        await page.goto("/dashboard/");
+        await expect(page).toHaveURL(isAdmin ? /\/admin\/$/ : /\/supplier\/$/);
         await page.goto("http://127.0.0.1:4173/workspace/?org=" + org);
         const nav = page.getByRole("navigation", {
           name: "Workspace navigation",
@@ -69,6 +71,29 @@ test("foundation grants and independent claim review", async ({
             page.getByRole("heading", { name: "Business verification" }),
           ).toBeVisible();
           await page.getByRole("link", { name: /Import a catalogue/ }).click();
+          const picker = page.getByLabel("Choose catalogue file");
+          await picker.setInputFiles({
+            name: "catalogue.pdf",
+            mimeType: "application/pdf",
+            buffer: Buffer.from("%PDF-"),
+          });
+          await expect(
+            page.getByRole("button", { name: "Read PDF pages" }),
+          ).toBeVisible();
+          await page
+            .getByRole("button", { name: "Choose another file" })
+            .click();
+          await picker.setInputFiles({
+            name: "parts.csv",
+            mimeType: "text/csv",
+            buffer: Buffer.from(
+              "product_name,original_part_number\nFixture,00123",
+            ),
+          });
+          await expect(
+            page.getByRole("button", { name: "Queue draft import" }),
+          ).toBeDisabled();
+          await page.getByText("Choose a format manually").click();
           await page
             .getByRole("link", { name: "CSV or Excel", exact: true })
             .click();

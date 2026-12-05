@@ -35,13 +35,15 @@ export function BulkDigitise({
   org,
   manufacturers,
   categories,
+  initialFile,
 }: {
+  initialFile?: File;
   org: string;
   manufacturers: string[];
   categories: string[];
 }) {
   const router = useRouter();
-  const [file, setFile] = useState<File | null>(null);
+  const [file, setFile] = useState<File | null>(initialFile ?? null);
   const [first, setFirst] = useState("1");
   const [last, setLast] = useState("");
   const [rows, setRows] = useState<CatalogueRow[]>([]);
@@ -133,18 +135,20 @@ export function BulkDigitise({
         Review local PDF rows before queuing drafts. No PDF or prices are sent.
       </p>
       <div className="task">
-        <label>
-          Bulk PDF source
-          <input
-            type="file"
-            accept="application/pdf,.pdf"
-            disabled={busy}
-            onChange={(event) => {
-              setFile(event.target.files?.[0] ?? null);
-              resetPreview();
-            }}
-          />
-        </label>
+        {!initialFile && (
+          <label>
+            Bulk PDF source
+            <input
+              type="file"
+              accept="application/pdf,.pdf"
+              disabled={busy}
+              onChange={(event) => {
+                setFile(event.target.files?.[0] ?? null);
+                resetPreview();
+              }}
+            />
+          </label>
+        )}
         <label>
           First page
           <input

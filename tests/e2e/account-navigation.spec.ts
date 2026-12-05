@@ -68,3 +68,42 @@ test("authenticated navigation and sign-out", async ({
     await fixture.c.dispose();
   }
 });
+
+test("customer sign-in lands in purchasing and admin sign-in cannot grant access", async ({
+  playwright,
+  page,
+}, info) => {
+  test.skip(info.project.name !== "desktop");
+  const fixture = await account(playwright, "Customer routing");
+  try {
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.goto("/login/customer/");
+    await page.getByLabel("Email", { exact: true }).fill(fixture.email);
+    await page.getByLabel("Password", { exact: true }).fill(fixture.password);
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(page).toHaveURL(/\/customer\/$/);
+    await page.getByLabel("Business name").fill("Fixture customer");
+    await page.getByLabel("Business type").selectOption("fleet");
+    await page.getByLabel("Service region").fill("Fixture region");
+    await page
+      .getByRole("button", { name: "Create customer workspace" })
+      .click();
+    await expect(
+      page.getByRole("heading", { name: "Purchasing activity" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "Track orders" }),
+    ).toBeVisible();
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await page.goto("/login/admin/");
+    await expect(page).toHaveURL(/\/customer\/$/);
+    await page.goto("/admin/");
+    await expect(page.getByRole("heading", { name: "404" })).toBeVisible();
+  } finally {
+    await fixture.c.dispose();
+  }
+});

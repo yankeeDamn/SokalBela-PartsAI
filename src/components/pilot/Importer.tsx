@@ -6,7 +6,14 @@ import {
   mappedImportRows,
   requiredColumns as required,
 } from "@/modules/digitisation/import-preflight";
-export function Importer({ org }: { org: string }) {
+import { isPdf } from "@/modules/digitisation/read-source";
+export function Importer({
+  org,
+  onDocument,
+}: {
+  org: string;
+  onDocument?: (file: File) => void;
+}) {
   const router = useRouter();
   const [grid, setGrid] = useState<string[][]>([]),
     [mapping, setMapping] = useState<Record<string, string>>({}),
@@ -18,7 +25,18 @@ export function Importer({ org }: { org: string }) {
     setNonTextCells([]);
     setMsg("");
     if (!file) return;
+    setBusy(true);
     try {
+      if (
+        onDocument &&
+        (isPdf(file) ||
+          ["image/jpeg", "image/png", "image/webp"].includes(file.type))
+      ) {
+        if (isPdf(file) ? file.size > 12_000_000 : file.size > 3_000_000)
+          throw Error("Choose a PDF up to 12 MB or an image up to 3 MB.");
+        onDocument(file);
+        return;
+      }
       if (file.size > 256000) throw Error("Use a CSV or XLSX under 250 KB.");
       let rows: unknown[][];
       if (file.name.toLowerCase().endsWith(".csv")) {
@@ -47,7 +65,12 @@ export function Importer({ org }: { org: string }) {
         });
         const { readSheet } = await import("read-excel-file/browser");
         rows = await readSheet(file);
-      } else throw Error("Choose CSV or XLSX.");
+      } else
+        throw Error(
+          onDocument
+            ? "Choose a PDF, CSV, XLSX, JPEG, PNG or WebP file."
+            : "Choose CSV or XLSX.",
+        );
       if (
         rows.length < 2 ||
         rows.length > 251 ||
@@ -86,15 +109,22 @@ export function Importer({ org }: { org: string }) {
       );
     } catch (err) {
       setMsg(err instanceof Error ? err.message : "Cannot read the file");
+    } finally {
+      setBusy(false);
     }
   }
   return (
     <div className="task">
       <label>
-        CSV or Excel catalogue
+        {onDocument ? "Choose catalogue file" : "CSV or Excel catalogue"}
         <input
           type="file"
-          accept=".csv,.xlsx"
+          disabled={busy}
+          accept={
+            onDocument
+              ? ".csv,.xlsx,.pdf,image/png,image/jpeg,image/webp"
+              : ".csv,.xlsx"
+          }
           onChange={(e) => void load(e.target.files?.[0])}
         />
       </label>

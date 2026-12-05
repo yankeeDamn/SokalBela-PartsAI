@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { PublishedPartPicker } from "@/components/PublishedPartPicker";
 import { details } from "@/server/discovery";
 import { uuid } from "@/server/catalogue";
 export const dynamic = "force-dynamic";
@@ -11,14 +13,30 @@ export default async function Compare({
     [a, b].map((id) => (uuid.safeParse(id).success ? details(id!) : null)),
   );
   return (
-    <main id="main" className="content document">
+    <main id="main" className="content management-page customer-journey">
+      <Link className="text-link" href="/discover/">
+        Back to parts search
+      </Link>
       <h1>Compare published parts</h1>
-      <form className="task">
+      <p className="muted">
+        Choose two parts to compare their reviewed specifications and vehicle
+        fitment.
+      </p>
+      <form className="task compare-picker">
         {["a", "b"].map((k, i) => (
-          <label key={k}>
-            Catalogue ID {i + 1}
-            <input name={k} defaultValue={i ? b : a} required />
-          </label>
+          <PublishedPartPicker
+            key={k + (items[i]?.id ?? "")}
+            name={k}
+            label={i ? "Second part" : "First part"}
+            initial={
+              items[i] && {
+                id: items[i].id,
+                name: items[i].name,
+                original_number: items[i].original_number,
+                manufacturer: items[i].manufacturer,
+              }
+            }
+          />
         ))}
         <button className="button primary">Compare</button>
       </form>

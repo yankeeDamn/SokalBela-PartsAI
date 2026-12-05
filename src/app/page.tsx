@@ -21,8 +21,8 @@ export default function Home() {
               </em>
             </h1>
             <p className="intro">
-              Search a printed part number, check its technical details and find
-              suppliers who list it.
+              Search Indian truck and trailer parts by number, or scan a label
+              to find verified suppliers.
             </p>
             {live && (
               <form className="home-part-search" action="/discover/">
@@ -38,7 +38,6 @@ export default function Home() {
                   />
                   <button className="button primary">Find parts</button>
                 </div>
-                <Link href="/suppliers/">Browse verified suppliers →</Link>
               </form>
             )}
             <div className="actions">
@@ -50,12 +49,15 @@ export default function Home() {
                   Identify with a photo
                 </Link>
               )}
-              <a className="text-link" href="#search">
-                Explore sample parts
-              </a>
-              <Link className="button secondary" href="/pilot/demo/">
-                Request a Business Demo
-              </Link>
+              {live ? (
+                <Link className="text-link" href="/suppliers/">
+                  Browse verified suppliers →
+                </Link>
+              ) : (
+                <Link className="button secondary" href="/pilot/demo/">
+                  Request a Business Demo
+                </Link>
+              )}
             </div>
           </div>
           <figure className="plate">
@@ -86,6 +88,16 @@ export default function Home() {
           <strong>Tippers</strong>
           <strong>Industrial components</strong>
         </div>
+      </div>
+      <div className="content sample-entry">
+        <a className="text-link" href="#search">
+          Explore sample parts
+        </a>
+        {live && (
+          <Link className="text-link" href="/discover/">
+            Open published catalogue
+          </Link>
+        )}
       </div>
       <Catalogue />
       <section id="workflow" className="workflow">
@@ -152,10 +164,13 @@ export default function Home() {
             Excel
           </a>
         </p>
-        <p className="future">
-          Future enterprise APIs will support scoped access to published
-          catalogue data.
-        </p>
+        {live && (
+          <nav className="management-nav" aria-label="Business portals">
+            <Link href="/login/customer/">Customer sign-in</Link>
+            <Link href="/login/supplier/">Supplier sign-in</Link>
+            <Link href="/login/admin/">Super Admin sign-in</Link>
+          </nav>
+        )}
         <p className="tagline">
           Every Part. Every Machine. One Intelligence Network.
         </p>

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { requireUser } from "@/server/auth";
 import { asMember, pool, Problem } from "@/server/db";
+import { exactSuppliers } from "@/server/supplier-discovery";
 import { details } from "@/server/discovery";
 import { search, uuid } from "@/server/catalogue";
 import { createOrg, invite, acceptInvite } from "@/server/organizations";
@@ -30,6 +31,12 @@ export async function GET(req: Request, { params }: Args) {
             url.searchParams.get("brand") ?? "",
           ),
         );
+      if (key === "parts" && sub === "suppliers" && path.length === 3) {
+        const rows = await exactSuppliers(uuid.parse(id));
+        if (rows === null)
+          throw new Problem(503, "Supplier directory unavailable");
+        return json(rows);
+      }
       if (
         key === "parts" &&
         (path.length === 2 ||
