@@ -38,11 +38,7 @@ export async function categoryManagement(
     await audit(ctx, "category-" + f.operation, id);
     return { id };
   } catch (error) {
-    if (
-      error instanceof Error &&
-      "code" in error &&
-      error.code === "P0001"
-    )
+    if (error instanceof Error && "code" in error && error.code === "P0001")
       throw new Problem(409, error.message);
     throw error;
   }
