@@ -24,7 +24,11 @@ export const epcImport = z.object({
   title: z.string().trim().min(1).max(160),
   source: z.string().trim().min(1).max(1200),
   rights: z.string().trim().min(1).max(1200),
-  image: z.string().min(1).max(480000).regex(/^[A-Za-z0-9+/]+={0,2}$/),
+  image: z
+    .string()
+    .min(1)
+    .max(480000)
+    .regex(/^[A-Za-z0-9+/]+={0,2}$/),
   items: epcItems,
 });
 export type EpcItem = z.infer<typeof epcItem>;
