@@ -1730,3 +1730,13 @@ figcaption {
     font-size: 10px;
   }
 }
+
+.epc-layout.epc-expanded {
+  grid-template-columns: minmax(0, 1fr);
+}
+.epc-expanded .epc-viewport {
+  max-height: 85vh;
+}
+.epc-panel .actions {
+  flex-wrap: wrap;
+}
