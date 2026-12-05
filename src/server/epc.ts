@@ -76,7 +76,9 @@ export async function epcAction(ctx: Context, fields: Record<string, unknown>) {
     if (op === "publish") {
       if (fields.confirmation !== "PUBLISH")
         throw new Problem(400, "Confirm reviewed mappings and display rights");
-      const permission = requirePublicPermission(String(fields.permission ?? ""));
+      const permission = requirePublicPermission(
+        String(fields.permission ?? ""),
+      );
       const attribution = note.parse(fields.attribution);
       await ctx.db.query(
         "UPDATE epc_assemblies SET public_permission=$2,public_attribution=$3,published_at=now(),published_by=$4,updated_at=now() WHERE id=$1",
@@ -87,7 +89,10 @@ export async function epcAction(ctx: Context, fields: Record<string, unknown>) {
         [id],
       );
       if (!eligible.rowCount)
-        throw new Problem(409, "At least one eligible published part is required");
+        throw new Problem(
+          409,
+          "At least one eligible published part is required",
+        );
     } else {
       await ctx.db.query(
         "UPDATE epc_assemblies SET public_permission=NULL,public_attribution=NULL,published_at=NULL,published_by=NULL,updated_at=now() WHERE id=$1",
