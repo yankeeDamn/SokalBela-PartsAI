@@ -1632,3 +1632,101 @@ figcaption {
 .sample-entry + .catalogue {
   padding-top: 1rem;
 }
+
+/* Private EPC Studio; scoped to the new workspace. */
+.epc-panel {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.epc-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 1rem;
+}
+.epc-viewport {
+  overflow: auto;
+  max-height: 680px;
+  min-width: 0;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.epc-stage {
+  position: relative;
+}
+.epc-stage img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.epc-marker {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  min-width: 26px;
+  height: 26px;
+  padding: 0 3px;
+  border: 2px solid #2563eb;
+  border-radius: 999px;
+  background: #eff6ffe8;
+  color: #172554;
+  font-size: 11px;
+  font-weight: bold;
+  z-index: 2;
+}
+.epc-marker.wear {
+  border-color: #ea580c;
+  background: #fff7ed;
+  color: #9a3412;
+}
+.epc-marker.active {
+  background: #2563eb;
+  color: white;
+  box-shadow: 0 0 0 3px #93c5fd;
+  z-index: 3;
+}
+.epc-position {
+  position: absolute;
+  inset: 0;
+  background: transparent;
+  border: 0;
+  cursor: crosshair;
+  z-index: 1;
+}
+.epc-inspector {
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 1rem;
+  background: var(--panel);
+  border-radius: 12px;
+}
+.epc-table {
+  display: grid;
+  gap: 0.5rem;
+  max-height: 420px;
+  overflow: auto;
+}
+.epc-table button {
+  display: grid;
+  gap: 0.25rem;
+  text-align: left;
+  padding: 0.75rem;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.epc-table button[aria-pressed="true"] {
+  border-color: var(--sky);
+}
+@media (max-width: 800px) {
+  .epc-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .epc-marker {
+    min-width: 22px;
+    height: 22px;
+    font-size: 10px;
+  }
+}
