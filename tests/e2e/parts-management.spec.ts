@@ -148,6 +148,11 @@ test("parts centre preserves private drafts and independent review", async ({
         await post(admin.c, direct, { ...publish, confirmation: "" }, org)
       ).status(),
     ).toBe(400);
+    expect(
+      (
+        await post(admin.c, direct, { ...publish, permission: "PUBLISH" }, org)
+      ).status(),
+    ).toBe(409);
     expect((await other.c.get("/api/v1/parts/" + id)).status()).toBe(404);
     await success(admin.c, direct, publish, org);
     const published = await other.c.get("/api/v1/parts/" + id);
