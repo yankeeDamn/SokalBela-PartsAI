@@ -93,7 +93,11 @@ export function PartEditor({
       </label>
       <label>
         Category
-        <select name="category" defaultValue={draft?.category_id ?? ""} required>
+        <select
+          name="category"
+          defaultValue={draft?.category_id ?? ""}
+          required
+        >
           <option value="">Select category</option>
           {categories.map((c) => (
             <option key={c.id} value={c.id}>
@@ -113,7 +117,12 @@ export function PartEditor({
       </label>
       <label>
         Product name
-        <input name="name" defaultValue={draft?.name} maxLength={160} required />
+        <input
+          name="name"
+          defaultValue={draft?.name}
+          maxLength={160}
+          required
+        />
       </label>
       <label>
         Search aliases (optional)
@@ -173,7 +182,9 @@ export function PartEditor({
             <button
               type="button"
               className="button secondary"
-              onClick={() => setSpecs((old) => old.filter((v) => v.id !== s.id))}
+              onClick={() =>
+                setSpecs((old) => old.filter((v) => v.id !== s.id))
+              }
             >
               Remove field
             </button>
