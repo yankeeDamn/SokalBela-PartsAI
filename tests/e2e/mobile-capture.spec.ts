@@ -56,9 +56,7 @@ test("manual capture confirmation uses the existing tenant request workflow", as
     });
     expect(result.ok()).toBeTruthy();
     expect((await result.json()).identifications).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ markings }),
-      ]),
+      expect.arrayContaining([expect.objectContaining({ markings })]),
     );
     const manifest = await owner.c.get("/manifest.webmanifest");
     expect(manifest.ok()).toBeTruthy();
