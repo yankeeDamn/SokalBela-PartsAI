@@ -11,6 +11,7 @@ import { foundation, foundationOps } from "./foundation";
 import { categoryManagement } from "./category-management";
 import { manufacturerManagement } from "./manufacturer-management";
 import { managePart } from "./parts-management";
+import { directPublish } from "./direct-publication";
 export async function act(
   ctx: Context,
   op: string,
@@ -20,6 +21,7 @@ export async function act(
   if (op === "manage-category") return categoryManagement(ctx, f);
   if (op === "manage-manufacturer") return manufacturerManagement(ctx, f);
   if (op === "manage-part") return managePart(ctx, f);
+  if (op === "admin-direct-publish") return directPublish(ctx, f);
   if (["request-service", "quote-service", "close-service"].includes(op))
     return serviceEnquiry(ctx, op, f);
   if (foundationOps.includes(op)) return foundation(ctx, op, f);
@@ -93,7 +95,7 @@ export async function snapshot(user: string, org: string) {
         [org, user],
       ),
       parts: await list(
-        "SELECT id,name,original_number,state,reviewer,contributor,source,permission FROM parts WHERE state<>'published' AND (owner_org=$1 OR reviewer=$2 OR platform_access('catalogue')) ORDER BY created_at DESC LIMIT 50",
+        "SELECT id,name,original_number,state,reviewer,contributor,source,permission,owner_org FROM parts WHERE state<>'published' AND (owner_org=$1 OR reviewer=$2 OR platform_access('catalogue')) ORDER BY created_at DESC LIMIT 50",
         [org, user],
       ),
       listings: await list(
