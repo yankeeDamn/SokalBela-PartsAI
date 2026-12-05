@@ -118,7 +118,8 @@ export default async function AdminPortal({
           {
             name: "Published catalogue",
             href: "/discover/",
-            detail: "Check the public catalogue and its verified product details.",
+            detail:
+              "Check the public catalogue and its verified product details.",
           },
           {
             name: "Draft processing queue",
