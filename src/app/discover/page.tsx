@@ -22,7 +22,9 @@ export default async function Discovery({
   const offset = Math.min(10000, Math.max(0, parseInt(p.offset ?? "0") || 0));
   const [records, categories] = await Promise.all([
     search(q, category || null, offset, brand),
-    pool().query("SELECT id,name FROM categories ORDER BY name,id"),
+    pool().query(
+      "SELECT id,name FROM categories WHERE archived_at IS NULL ORDER BY name,id",
+    ),
   ]);
   const filtered = Boolean(q || brand || category);
   const pageLink = (start: number) =>

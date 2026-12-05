@@ -112,7 +112,7 @@ export async function foundationSnapshot(ctx: Context) {
       "SELECT id,name FROM manufacturers ORDER BY name LIMIT 250",
     ),
     categories: await rows(
-      "SELECT id,name FROM categories ORDER BY name LIMIT 250",
+      "SELECT id,name FROM categories WHERE archived_at IS NULL ORDER BY name LIMIT 250",
     ),
     brands: await rows(
       "SELECT b.id,b.name,m.name AS manufacturer FROM brands b LEFT JOIN manufacturers m ON m.id=b.manufacturer_id ORDER BY b.name LIMIT 100",

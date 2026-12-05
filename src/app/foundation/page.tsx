@@ -85,6 +85,14 @@ export default async function FoundationCentre({
         <p className="management-hint">
           Register manufacturers and categories before importing parts.
         </p>
+        {data.admin && (
+          <Link
+            className="button primary"
+            href={"/admin/categories/?org=" + active.id}
+          >
+            Category Management
+          </Link>
+        )}
         {data.catalogue && (
           <Link
             className="button secondary"

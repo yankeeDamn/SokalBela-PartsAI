@@ -104,7 +104,9 @@ export default async function Workspace({
         loadOptions(
           "SELECT id,name FROM manufacturers ORDER BY name LIMIT 250",
         ),
-        loadOptions("SELECT id,name FROM categories ORDER BY name LIMIT 250"),
+        loadOptions(
+          "SELECT id,name FROM categories WHERE archived_at IS NULL ORDER BY name LIMIT 250",
+        ),
       ])
     : [[], []];
   const operationLink = (section: string) =>
