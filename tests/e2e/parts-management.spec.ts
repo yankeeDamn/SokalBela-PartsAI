@@ -45,7 +45,9 @@ test("parts centre preserves private drafts and independent review", async ({
       )
     ).id;
     const category = (
-      await db.query("SELECT id FROM categories WHERE archived_at IS NULL LIMIT 1")
+      await db.query(
+        "SELECT id FROM categories WHERE archived_at IS NULL LIMIT 1",
+      )
     ).rows[0].id;
     const name = "Fixture part " + randomUUID();
     const data = {
@@ -69,7 +71,10 @@ test("parts centre preserves private drafts and independent review", async ({
       org,
     );
     const row = (
-      await db.query("SELECT original_number,name,specifications FROM parts WHERE id=$1", [id])
+      await db.query(
+        "SELECT original_number,name,specifications FROM parts WHERE id=$1",
+        [id],
+      )
     ).rows[0];
     expect(row.original_number).toBe(data.number);
     expect(row.name).toBe(revised);
@@ -81,14 +86,20 @@ test("parts centre preserves private drafts and independent review", async ({
     });
     try {
       const page = await context.newPage();
-      await page.goto("/admin/parts/?org=" + org + "&q=" + encodeURIComponent(revised));
-      await expect(page.getByRole("heading", { name: "Spare Parts Management" })).toBeVisible();
+      await page.goto(
+        "/admin/parts/?org=" + org + "&q=" + encodeURIComponent(revised),
+      );
+      await expect(
+        page.getByRole("heading", { name: "Spare Parts Management" }),
+      ).toBeVisible();
       await expect(page.getByRole("heading", { name: revised })).toBeVisible();
       await page.getByRole("link", { name: "Open part details" }).click();
       await expect(page.getByText("Diameter: 100 mm")).toBeVisible();
       expect(
         await page.evaluate(
-          () => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1,
+          () =>
+            document.documentElement.scrollWidth <=
+            document.documentElement.clientWidth + 1,
         ),
       ).toBeTruthy();
     } finally {
@@ -101,7 +112,9 @@ test("parts centre preserves private drafts and independent review", async ({
       org,
     );
     expect(
-      (await post(admin.c, path, { ...data, id, operation: "edit" }, org)).status(),
+      (
+        await post(admin.c, path, { ...data, id, operation: "edit" }, org)
+      ).status(),
     ).toBe(409);
     expect(
       (
