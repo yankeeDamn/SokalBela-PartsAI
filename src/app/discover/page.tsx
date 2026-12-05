@@ -43,7 +43,7 @@ export default async function Discovery({
                 type="search"
                 defaultValue={q}
                 maxLength={160}
-                placeholder="Search the published catalogue"
+                placeholder="e.g. wheel bearing"
               />
               <button className="button primary">Find parts</button>
             </div>
@@ -84,14 +84,12 @@ export default async function Discovery({
           </Link>
         </aside>
       </header>
-      <details
-        className="workspace-panel"
-        id="camera"
-        open={p.camera === "1" || undefined}
-      >
-        <summary>Identify a part with your camera</summary>
-        <Capture initialMarking={q} key={q} />
-      </details>
+      {p.camera === "1" && (
+        <details className="workspace-panel" id="camera" open>
+          <summary>Identify a part with your camera</summary>
+          <Capture initialMarking={q} key={q} />
+        </details>
+      )}
       <div className="customer-section-heading" id="results">
         <h2>{filtered ? "Search results" : "Published parts catalogue"}</h2>
         {filtered && (
