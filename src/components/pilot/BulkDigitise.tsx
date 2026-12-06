@@ -46,6 +46,7 @@ export function BulkDigitise({
   const [file, setFile] = useState<File | null>(initialFile ?? null);
   const [first, setFirst] = useState("1");
   const [last, setLast] = useState("");
+  const [pageCount, setPageCount] = useState(0);
   const [rows, setRows] = useState<CatalogueRow[]>([]);
   const [pages, setPages] = useState<SourcePage[]>([]);
   const [queued, setQueued] = useState<string[]>([]);
@@ -79,8 +80,13 @@ export function BulkDigitise({
   async function read() {
     if (!file || busy) return;
     if (queued.length)
-      return setMessage("Choose a new file before starting another preview.");
-    resetPreview();
+      return setMessage("Choose the next page range using the next batch button.");
+    setRows([]);
+    setPages([]);
+    setConfirmed(false);
+    setVisiblePage("");
+    setPriceLabels(["", "", "", ""]);
+    setMessage("");
     setBusy(true);
     try {
       if (!isPdf(file)) throw Error("Choose a PDF source.");
@@ -88,7 +94,8 @@ export function BulkDigitise({
       if (!Number.isSafeInteger(start) || start < 1)
         throw Error("Enter a valid starting page.");
       const initial = await readSourcePage(file, start);
-      const end = last ? Number(last) : initial.pages;
+      setPageCount(initial.pages);
+      const end = last ? Number(last) : Math.min(initial.pages, start + 19);
       if (
         !Number.isSafeInteger(end) ||
         end < start ||
@@ -144,6 +151,9 @@ export function BulkDigitise({
               disabled={busy}
               onChange={(event) => {
                 setFile(event.target.files?.[0] ?? null);
+                setPageCount(0);
+                setFirst("1");
+                setLast("");
                 resetPreview();
               }}
             />
@@ -160,7 +170,7 @@ export function BulkDigitise({
           />
         </label>
         <label>
-          Last page (blank means end of PDF)
+          Last page (blank reads up to 20 pages)
           <input
             type="number"
             min={1}
@@ -178,6 +188,11 @@ export function BulkDigitise({
           Read PDF pages
         </button>
       </div>
+      {pageCount > 0 && (
+        <p>
+          PDF contains {pageCount} pages. Review in batches of up to 20 pages.
+        </p>
+      )}
       {pages.length > 0 && (
         <>
           <p className="management-hint">
@@ -490,6 +505,34 @@ export function BulkDigitise({
           </button>
         </form>
       )}
+      {pages.length > 0 &&
+        pages[pages.length - 1].page < pageCount && (
+          <button
+            type="button"
+            className="button secondary"
+            disabled={busy || rows.some((row) => row.selected)}
+            onClick={() => {
+              const next = pages[pages.length - 1].page + 1;
+              if (
+                !window.confirm(
+                  "Finish reviewing this batch? Unqueued rows will be discarded.",
+                )
+              )
+                return;
+              setRows([]);
+              setPages([]);
+              setQueued([]);
+              setConfirmed(false);
+              setVisiblePage("");
+              setPriceLabels(["", "", "", ""]);
+              setMessage("");
+              setFirst(String(next));
+              setLast(String(Math.min(pageCount, next + 19)));
+            }}
+          >
+            Prepare next page batch
+          </button>
+        )}
       <output aria-live="polite">{message}</output>
     </div>
   );
