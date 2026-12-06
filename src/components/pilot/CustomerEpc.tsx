@@ -124,24 +124,24 @@ export function CustomerEpc({
           {part.wear && <p>Wear and tear part (catalogue classification)</p>}
           {!preview && (
             <>
-                <Link
-                  className="button primary"
-                  href={"/discover/" + part.part_id + "/"}
-                >
-                  View part details
-                </Link>
-                <Link
-                  className="button secondary"
-                  href={"/suppliers/?part=" + part.part_id}
-                >
-                  Find verified suppliers
-                </Link>
-                <Link
-                  className="button secondary"
-                  href={"/operations/?part=" + part.part_id + "&section=rfq#rfq"}
-                >
-                  Request quotation
-                </Link>
+              <Link
+                className="button primary"
+                href={"/discover/" + part.part_id + "/"}
+              >
+                View part details
+              </Link>
+              <Link
+                className="button secondary"
+                href={"/suppliers/?part=" + part.part_id}
+              >
+                Find verified suppliers
+              </Link>
+              <Link
+                className="button secondary"
+                href={"/operations/?part=" + part.part_id + "&section=rfq#rfq"}
+              >
+                Request quotation
+              </Link>
             </>
           )}
           <button
@@ -179,7 +179,9 @@ export function CustomerEpc({
           Wear and tear only
         </label>
       </div>
-      <p>{visible.length} {preview ? "preview" : "published"} component entries</p>
+      <p>
+        {visible.length} {preview ? "preview" : "published"} component entries
+      </p>
       <div className="epc-table">
         {visible.map((i) => (
           <button
