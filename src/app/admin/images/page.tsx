@@ -7,7 +7,12 @@ export const dynamic = "force-dynamic";
 export default async function ImageLibrary({
   searchParams,
 }: {
-  searchParams: Promise<{ org?: string; q?: string; status?: string; page?: string }>;
+  searchParams: Promise<{
+    org?: string;
+    q?: string;
+    status?: string;
+    page?: string;
+  }>;
 }) {
   const params = await searchParams;
   const session = await portalSession("admin", params.org);
@@ -17,7 +22,10 @@ export default async function ImageLibrary({
   const status = ["approved", "pending"].includes(params.status ?? "")
     ? params.status!
     : "";
-  const page = Math.max(0, Math.min(10000, Math.floor(Number(params.page) || 0)));
+  const page = Math.max(
+    0,
+    Math.min(10000, Math.floor(Number(params.page) || 0)),
+  );
   const images = await portalData("admin", user.id, org.id, async (ctx) => {
     const result = await ctx.db.query<{
       id: string;
@@ -100,7 +108,9 @@ export default async function ImageLibrary({
                 />
               </a>
               <h2>{image.name}</h2>
-              <p>{image.original_number} · {image.view_type}</p>
+              <p>
+                {image.original_number} · {image.view_type}
+              </p>
               <p>{image.approved ? "Approved" : "Pending review"}</p>
               {image.illustrative && <p>Illustrative image</p>}
               <p>Source: {image.attribution}</p>
