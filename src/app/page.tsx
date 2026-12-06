@@ -5,7 +5,7 @@ import { Catalogue } from "@/components/Catalogue";
 export default function Home() {
   const live = process.env.NEXT_PUBLIC_PILOT_ONLY !== "1";
   return (
-    <main id="main">
+    <main id="main" className="epc3-home">
       <section className="hero">
         <div className="content hero-layout">
           <div className="hero-copy">
@@ -34,6 +34,7 @@ export default function Home() {
                     id="home-part-query"
                     name="q"
                     maxLength={160}
+                    type="search"
                     placeholder="Part number, name or brand"
                   />
                   <button className="button primary">Find parts</button>
@@ -59,8 +60,16 @@ export default function Home() {
                 </Link>
               )}
             </div>
+            {live && (
+              <nav className="epc3-tools" aria-label="Part discovery options">
+                <Link href="/discover/?camera=1#camera">Open camera</Link>
+                <Link href="/discover/?camera=1#capture-upload">Upload image</Link>
+                <Link href="/discover/?camera=1#capture-barcode">Scan barcode</Link>
+                <Link href="/discover/">Browse catalogue</Link>
+              </nav>
+            )}
           </div>
-          <figure className="plate">
+          <figure className="plate epc3-study">
             <div className="plate-caption">
               <span>Component study</span>
               <span>Wheel end</span>
@@ -99,6 +108,22 @@ export default function Home() {
           </Link>
         )}
       </div>
+      {live && (
+        <section className="content epc3-guide" aria-labelledby="discovery-guide">
+          <p className="kicker">Explore the catalogue</p>
+          <h2 id="discovery-guide">Find parts, assemblies and suppliers</h2>
+          <div className="epc3-tools">
+            <Link href="/discover/">Browse by manufacturer or category</Link>
+            <Link href="/discover/">Find related 2D assemblies from a part</Link>
+            <Link href="/suppliers/">Explore verified suppliers</Link>
+            <Link href="/login/customer/">My purchasing workspace</Link>
+          </div>
+          <p>
+            Assembly diagrams appear on eligible part pages when released for
+            customer access.
+          </p>
+        </section>
+      )}
       <Catalogue />
       <section id="workflow" className="workflow">
         <div className="content">
