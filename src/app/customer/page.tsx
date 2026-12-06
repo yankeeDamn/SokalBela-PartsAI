@@ -61,6 +61,11 @@ export default async function CustomerDashboard({
             Browse verified suppliers
           </Link>
         </div>
+        <nav className="epc3-tools" aria-label="Customer discovery options">
+          <Link href="/discover/?camera=1#capture-upload">Upload image</Link>
+          <Link href="/discover/?camera=1#capture-barcode">Scan barcode</Link>
+          <Link href="/discover/">Browse parts and related assemblies</Link>
+        </nav>
       </header>
       <nav className="management-nav" aria-label="Customer workspaces">
         {organizations.map((o) => (
