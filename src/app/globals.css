@@ -1731,3 +1731,56 @@ figcaption {
     font-size: 10px;
   }
 }
+
+.epc-layout.epc-expanded {
+  grid-template-columns: minmax(0, 1fr);
+}
+.epc-expanded .epc-viewport {
+  max-height: 85vh;
+}
+.epc-panel .actions {
+  flex-wrap: wrap;
+}
+
+/* EPC-3: customer discovery only; respect reduced motion. */
+.epc3-home .hero {
+  background: radial-gradient(ellipse at 85% 35%, #102c54, #080d16 70%);
+}
+.epc3-tools {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+  margin-block: 1rem;
+}
+.epc3-tools a {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0.8rem;
+  border: 1px solid #31547d;
+  border-radius: 12px;
+  background: #101e31;
+  color: #b9d8ff;
+  overflow-wrap: anywhere;
+  transition:
+    border-color 180ms,
+    background 180ms;
+}
+.epc3-tools a:hover,
+.epc3-tools a:focus-visible {
+  border-color: #60a5fa;
+  background: #183453;
+}
+.epc3-guide {
+  padding-block: 1.5rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  .epc3-tools a {
+    transition: none;
+  }
+}
+@media (max-width: 360px) {
+  .epc3-tools {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

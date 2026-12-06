@@ -32,6 +32,7 @@ export default function Home() {
                 <div className="dashboard-search-row">
                   <input
                     id="home-part-query"
+                    type="search"
                     name="q"
                     maxLength={160}
                     placeholder="Part number or name"
@@ -79,6 +80,27 @@ export default function Home() {
           </Link>
         )}
       </div>
+      {live && (
+        <section
+          className="content epc3-guide"
+          aria-labelledby="discovery-guide"
+        >
+          <p className="kicker">Explore the catalogue</p>
+          <h2 id="discovery-guide">Find parts, assemblies and suppliers</h2>
+          <div className="epc3-tools">
+            <Link href="/discover/">Browse by manufacturer or category</Link>
+            <Link href="/discover/">
+              Find related 2D assemblies from a part
+            </Link>
+            <Link href="/suppliers/">Explore verified suppliers</Link>
+            <Link href="/login/customer/">My purchasing workspace</Link>
+          </div>
+          <p>
+            Assembly diagrams appear on eligible part pages when released for
+            customer access.
+          </p>
+        </section>
+      )}
       <Catalogue />
       <section id="workflow" className="workflow">
         <div className="content">

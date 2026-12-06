@@ -67,7 +67,7 @@ export function ComponentStudy() {
     setIndex((i) => (i + delta + studies.length) % studies.length);
   return (
     <figure
-      className="plate study"
+      className="plate study epc3-study"
       data-paused={paused || !visible}
       ref={frame}
       aria-label="Component study"

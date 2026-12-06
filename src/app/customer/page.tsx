@@ -66,6 +66,9 @@ export default async function CustomerDashboard({
           <Link className="text-link" href="/suppliers/">
             Browse verified suppliers
           </Link>
+          <Link className="text-link" href="/discover/">
+            Browse parts and related assemblies
+          </Link>
         </div>
       </header>
       <nav className="management-nav" aria-label="Customer workspaces">

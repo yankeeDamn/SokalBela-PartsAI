@@ -22,7 +22,9 @@ test("discovers a sample, shows evidence and recovers from an empty result", asy
       .evaluate((img) => (img as HTMLImageElement).naturalWidth),
   ).toBeGreaterThan(0);
   await page.getByRole("link", { name: "Explore sample parts" }).click();
-  await page.getByRole("searchbox").fill("ब्रेक ड्रम");
+  await page
+    .getByRole("searchbox", { name: "Part name or sample reference" })
+    .fill("ब्रेक ड्रम");
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.locator("summary")).toHaveCount(1);
   await page.locator("summary").click();

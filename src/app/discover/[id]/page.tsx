@@ -4,6 +4,7 @@ import Image from "next/image";
 import { uuid } from "@/server/catalogue";
 import { details } from "@/server/discovery";
 import { exactSuppliers } from "@/server/supplier-discovery";
+import { relatedAssemblies } from "@/server/public-epc";
 import { SharePart } from "@/components/pilot/SharePart";
 export const dynamic = "force-dynamic";
 
@@ -22,7 +23,10 @@ export default async function Part({
   if (!uuid.safeParse(id).success) notFound();
   const p = await details(id);
   if (!p) notFound();
-  const suppliers = await exactSuppliers(id);
+  const [suppliers, assemblies] = await Promise.all([
+    exactSuppliers(id),
+    relatedAssemblies(id),
+  ]);
   return (
     <main
       id="main"
@@ -52,6 +56,9 @@ export default async function Part({
       <nav className="detail-nav" aria-label="Part information">
         {[
           ["part-identity", "Part identity"],
+          ...(assemblies.length
+            ? [["related-assemblies", "Related assemblies"]]
+            : []),
           ["supplier-listings", "Suppliers"],
           ["technical-images", "Images"],
           ["specification", "Specifications"],
@@ -92,6 +99,30 @@ export default async function Part({
           </Link>
         </div>
       </section>
+      {assemblies.length > 0 && (
+        <section
+          className="workspace-panel"
+          id="related-assemblies"
+          aria-label="Related assemblies"
+        >
+          <h2>Explore related components</h2>
+          <p>
+            Open the source assembly to discover other published spare parts.
+          </p>
+          {assemblies.map((assembly) => (
+            <article key={assembly.id}>
+              <h3>{assembly.title}</h3>
+              <p>{assembly.manufacturer}</p>
+              <Link
+                className="button primary"
+                href={"/assemblies/" + assembly.id + "/?part=" + id}
+              >
+                View complete assembly
+              </Link>
+            </article>
+          ))}
+        </section>
+      )}
       <section
         className="workspace-panel"
         id="supplier-listings"

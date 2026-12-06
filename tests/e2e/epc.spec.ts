@@ -1,7 +1,51 @@
 import { test, expect } from "@playwright/test";
 import pg from "pg";
+import { deflateSync } from "node:zlib";
 import { randomUUID } from "node:crypto";
 import { account, post, success } from "../support/pilot";
+
+// Original schematic: two separated rectangular components on a white field.
+// Generated only inside the disposable browser-test database.
+function demonstrationDiagram() {
+  const width = 120;
+  const height = 80;
+  const pixels = Buffer.alloc(height * (width * 3 + 1), 255);
+  for (let y = 0; y < height; y++) {
+    pixels[y * (width * 3 + 1)] = 0;
+    for (let x = 0; x < width; x++) {
+      if (y > 20 && y < 65 && ((x > 15 && x < 45) || (x > 65 && x < 100))) {
+        const i = y * (width * 3 + 1) + 1 + x * 3;
+        pixels.set([45, 100, 160], i);
+      }
+    }
+  }
+  function chunk(type: string, data: Buffer) {
+    const body = Buffer.concat([Buffer.from(type), data]);
+    let crc = 0xffffffff;
+    for (const byte of body) {
+      crc ^= byte;
+      for (let bit = 0; bit < 8; bit++) {
+        crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
+      }
+    }
+    const header = Buffer.alloc(4);
+    header.writeUInt32BE(data.length);
+    const tail = Buffer.alloc(4);
+    tail.writeUInt32BE((crc ^ 0xffffffff) >>> 0);
+    return Buffer.concat([header, body, tail]);
+  }
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width);
+  header.writeUInt32BE(height, 4);
+  header[8] = 8;
+  header[9] = 2;
+  return Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    chunk("IHDR", header),
+    chunk("IDAT", deflateSync(pixels)),
+    chunk("IEND", Buffer.alloc(0)),
+  ]).toString("base64");
+}
 
 test("private EPC links existing parts and rejects other workspaces", async ({
   playwright,
@@ -96,8 +140,7 @@ test("private EPC links existing parts and rejects other workspaces", async ({
       source: "Disposable fixture",
       rights: "Internal testing",
       confirmPrivate: true,
-      image:
-        "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAIAAAAt2Q6oAAAAR0lEQVR4nO3OQQ0AIRAAseP8e1488BhC0irompnvNf/twAnpinRFuiJdka5IV6Qr0hXpinRFuiJdka5IV6Qr0hXpinRFurIBCe0DTR7xkQEAAAAASUVORK5CYII=",
+      image: demonstrationDiagram(),
       items,
     };
     expect((await post(outsider.c, path, payload, otherOrg)).status()).toBe(
@@ -175,6 +218,160 @@ test("private EPC links existing parts and rejects other workspaces", async ({
       await db.query("SELECT state FROM parts WHERE id=$1", [part])
     ).rows[0];
     expect(saved.state).toBe("draft");
+
+    // A separate public release must not reveal private or placeholder-rights records.
+    const publicPath = "/assemblies/" + id + "/";
+    const permission =
+      "Original schematic created for disposable EPC regression";
+    const release = {
+      operation: "publish",
+      id,
+      permission,
+      attribution: "Fixture public attribution",
+      confirmation: "PUBLISH",
+    };
+    expect((await outsider.c.get(publicPath)).status()).toBe(404);
+    expect((await post(outsider.c, path, release, otherOrg)).status()).toBe(
+      404,
+    );
+    expect(
+      (
+        await post(
+          admin.c,
+          path,
+          { ...release, permission: "Internal testing" },
+          org,
+        )
+      ).status(),
+    ).toBe(409);
+    expect((await post(admin.c, path, release, org)).status()).toBe(409);
+    const extra = async (name: string) => {
+      const number = "EPC-" + randomUUID();
+      const record = await success(
+        admin.c,
+        "/api/v1/workspace/manage-part",
+        {
+          operation: "create",
+          manufacturer,
+          category,
+          number,
+          name,
+          source: "Fixture source",
+          permission: "Internal testing",
+        },
+        org,
+      );
+      return { id: record.id, number, name };
+    };
+    const second = await extra("Fixture second published component");
+    const hidden = await extra("Private component must not leak");
+    const placeholder = await extra("Placeholder permission must not leak");
+    const publish = async (partId: string) =>
+      success(
+        admin.c,
+        "/api/v1/workspace/admin-direct-publish",
+        {
+          id: partId,
+          permission,
+          confirmation: "PUBLISH",
+        },
+        org,
+      );
+    await publish(part);
+    await publish(second.id);
+    // Simulate an older invalid publication on the disposable database only.
+    await db.query(
+      "UPDATE parts SET state='published',permission='PUBLISH',reviewed_at=now() WHERE id=$1",
+      [placeholder.id],
+    );
+    const expanded = [
+      ...items,
+      ...[second, hidden, placeholder].map((p, i) => ({
+        item: String(i + 2),
+        number: p.number,
+        name: p.name,
+        quantity: 1,
+        wear: false,
+        points: [{ x: 20 + i * 20, y: 20 }],
+        note: "Private component note",
+      })),
+    ];
+    await success(
+      admin.c,
+      path,
+      { operation: "edit", id, items: expanded },
+      org,
+    );
+    await success(admin.c, path, release, org);
+    const customer = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+    });
+    try {
+      const page = await customer.newPage();
+      await page.goto("/discover/" + part + "/");
+      await page.getByRole("link", { name: "View complete assembly" }).click();
+      await expect(
+        page.getByRole("heading", { name: "Private fixture diagram" }),
+      ).toBeVisible();
+      await expect(
+        page.getByText("3 published component entries"),
+      ).toBeVisible();
+      await expect(page.getByText(hidden.name)).toHaveCount(0);
+      await expect(page.getByText(placeholder.name)).toHaveCount(0);
+      await expect(page.getByText("Private component note")).toHaveCount(0);
+      await page
+        .getByRole("button", { name: "Item 2: " + second.name, exact: true })
+        .click();
+      await expect(
+        page.getByRole("link", { name: "View part details" }),
+      ).toHaveAttribute("href", "/discover/" + second.id + "/");
+      await expect(
+        page.getByRole("link", { name: "Find verified suppliers" }),
+      ).toHaveAttribute("href", "/suppliers/?part=" + second.id);
+      await expect(
+        page.getByRole("link", { name: "Request quotation" }),
+      ).toHaveAttribute(
+        "href",
+        "/operations/?part=" + second.id + "&section=rfq#rfq",
+      );
+      await page.getByRole("button", { name: "Add to pick list" }).click();
+      const download = page.waitForEvent("download");
+      await page
+        .getByRole("button", { name: "Download CSV pick list" })
+        .click();
+      expect((await download).suggestedFilename()).toBe(
+        "assembly-pick-list.csv",
+      );
+      expect(
+        await page.evaluate(
+          () =>
+            document.documentElement.scrollWidth <=
+            document.documentElement.clientWidth + 1,
+        ),
+      ).toBeTruthy();
+    } finally {
+      await customer.close();
+    }
+    await success(admin.c, path, { operation: "unpublish", id }, org);
+    expect((await outsider.c.get(publicPath)).status()).toBe(404);
+    await success(admin.c, path, release, org);
+    await success(
+      admin.c,
+      path,
+      {
+        operation: "edit",
+        id,
+        items: expanded.map((i) =>
+          i.item === "1" ? { ...i, points: [{ x: 51, y: 50 }] } : i,
+        ),
+      },
+      org,
+    );
+    expect((await outsider.c.get(publicPath)).status()).toBe(404);
+    await success(admin.c, path, release, org);
+    await success(admin.c, path, { operation: "archive", id }, org);
+    await success(admin.c, path, { operation: "restore", id }, org);
+    expect((await outsider.c.get(publicPath)).status()).toBe(404);
   } finally {
     await Promise.all([admin.c.dispose(), outsider.c.dispose()]);
     await db.end();

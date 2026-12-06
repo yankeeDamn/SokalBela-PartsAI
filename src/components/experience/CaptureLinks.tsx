@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Icon } from "./Icon";
 const methods = [
-  ["camera", "Camera"],
+  ["camera", "Open camera"],
   ["upload", "Upload image"],
   ["barcode", "Scan barcode"],
 ] as const;
@@ -13,7 +13,12 @@ export function CaptureLinks({
   workspace?: boolean;
 }) {
   return (
-    <nav className="capture-links" aria-label="Identify a part">
+    <nav
+      className="capture-links"
+      aria-label={
+        workspace ? "Customer discovery options" : "Part discovery options"
+      }
+    >
       {methods.map(([mode, label]) => {
         const query = new URLSearchParams({
           ...params,
@@ -26,10 +31,18 @@ export function CaptureLinks({
             href={
               (workspace ? "/operations/?" : "/discover/?") +
               query +
-              (workspace ? "#capture" : "#camera")
+              (mode === "upload"
+                ? "#capture-upload"
+                : mode === "barcode"
+                  ? "#capture-barcode"
+                  : workspace
+                    ? "#capture"
+                    : "#camera")
             }
             aria-label={
-              mode === "camera" ? "Camera · Identify with a photo" : undefined
+              mode === "camera"
+                ? "Open camera · Identify with a photo"
+                : undefined
             }
           >
             <Icon name={mode} size={18} />

@@ -352,7 +352,7 @@ export function Capture({
           Take photo
         </button>
       )}
-      <label className="capture-upload">
+      <label className="capture-upload" id="capture-upload">
         Upload an image (up to 3 MB)
         <input
           type="file"
@@ -391,6 +391,7 @@ export function Capture({
           className="button secondary"
           disabled={!file || busy || camera || opening}
           data-read="barcode"
+          id="capture-barcode"
           onClick={() => void extract("barcode")}
         >
           Read barcode
