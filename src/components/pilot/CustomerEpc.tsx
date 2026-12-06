@@ -14,10 +14,12 @@ export function CustomerEpc({
   image,
   items,
   anchor,
+  preview = false,
 }: {
   image: string;
   items: PublicComponent[];
   anchor?: string;
+  preview?: boolean;
 }) {
   const [selected, setSelected] = useState(
     items.find((i) => i.part_id === anchor)?.item ?? items[0].item,
@@ -83,8 +85,9 @@ export function CustomerEpc({
         </button>
       </div>
       <p>
-        Select a numbered marker or component row. Only eligible published
-        components are interactive.
+        {preview
+          ? "Private customer preview. No public access or procurement actions."
+          : "Select a numbered marker or component row. Only eligible published components are interactive."}
       </p>
       <div className={"epc-layout" + (wide ? " epc-expanded" : "")}>
         <div className="epc-viewport">
@@ -119,24 +122,28 @@ export function CustomerEpc({
           <p className="part-number">{part.number}</p>
           <p>Quantity per set: {part.quantity ?? "Unknown"}</p>
           {part.wear && <p>Wear and tear part (catalogue classification)</p>}
-          <Link
-            className="button primary"
-            href={"/discover/" + part.part_id + "/"}
-          >
-            View part details
-          </Link>
-          <Link
-            className="button secondary"
-            href={"/suppliers/?part=" + part.part_id}
-          >
-            Find verified suppliers
-          </Link>
-          <Link
-            className="button secondary"
-            href={"/operations/?part=" + part.part_id + "&section=rfq#rfq"}
-          >
-            Request quotation
-          </Link>
+          {!preview && (
+            <>
+                <Link
+                  className="button primary"
+                  href={"/discover/" + part.part_id + "/"}
+                >
+                  View part details
+                </Link>
+                <Link
+                  className="button secondary"
+                  href={"/suppliers/?part=" + part.part_id}
+                >
+                  Find verified suppliers
+                </Link>
+                <Link
+                  className="button secondary"
+                  href={"/operations/?part=" + part.part_id + "&section=rfq#rfq"}
+                >
+                  Request quotation
+                </Link>
+            </>
+          )}
           <button
             className="button secondary"
             onClick={() =>
@@ -172,7 +179,7 @@ export function CustomerEpc({
           Wear and tear only
         </label>
       </div>
-      <p>{visible.length} published component entries</p>
+      <p>{visible.length} {preview ? "preview" : "published"} component entries</p>
       <div className="epc-table">
         {visible.map((i) => (
           <button
