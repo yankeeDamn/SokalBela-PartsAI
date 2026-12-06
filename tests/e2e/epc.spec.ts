@@ -143,9 +143,7 @@ test("private EPC links existing parts and rejects other workspaces", async ({
     });
     expect(media.status()).toBe(201);
     const mediaId = (await media.json()).id;
-    expect(
-      (await outsider.c.get("/api/media/" + mediaId)).status(),
-    ).toBe(404);
+    expect((await outsider.c.get("/api/media/" + mediaId)).status()).toBe(404);
     const context = await browser.newContext({
       storageState: await admin.c.storageState(),
       viewport: { width: 390, height: 844 },
@@ -156,8 +154,12 @@ test("private EPC links existing parts and rejects other workspaces", async ({
       await expect(
         page.getByRole("heading", { name: "Technical Image Library" }),
       ).toBeVisible();
-      await expect(page.getByText("Source: Original fixture artwork")).toBeVisible();
-      await expect(page.getByRole("img", { name: "Fixture axle part — illustration" })).toBeVisible();
+      await expect(
+        page.getByText("Source: Original fixture artwork"),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("img", { name: "Fixture axle part — illustration" }),
+      ).toBeVisible();
       const otherLibrary = await outsider.c.get(
         "/admin/images/?org=" + otherOrg + "&q=" + encodeURIComponent(number),
       );
@@ -185,12 +187,14 @@ test("private EPC links existing parts and rejects other workspaces", async ({
       ).toHaveAttribute("href", "/admin/parts/?org=" + org + "&part=" + part);
       await page.getByRole("button", { name: "Edit hotspots" }).click();
       await page.getByRole("button", { name: "Nudge Right" }).click();
-      await expect(page.getByText("Current position: 76.0%, 75.0%")).toBeVisible();
-      await page
-        .getByRole("button", { name: "Cancel hotspot edits" })
-        .click();
+      await expect(
+        page.getByText("Current position: 76.0%, 75.0%"),
+      ).toBeVisible();
+      await page.getByRole("button", { name: "Cancel hotspot edits" }).click();
       await page.getByRole("button", { name: "Edit hotspots" }).click();
-      await expect(page.getByText("Current position: 75.0%, 75.0%")).toBeVisible();
+      await expect(
+        page.getByText("Current position: 75.0%, 75.0%"),
+      ).toBeVisible();
       await page.getByRole("button", { name: "Nudge Down" }).click();
       await page.getByRole("button", { name: "Save hotspot positions" }).click();
       await expect(page.getByRole("status")).toHaveText("Saved.");
