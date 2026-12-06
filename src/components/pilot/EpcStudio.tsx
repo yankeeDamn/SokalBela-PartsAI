@@ -115,6 +115,9 @@ export function EpcViewer({
   const [markers, setMarkers] = useState(true);
   const [zoom, setZoom] = useState(100);
   const [editing, setEditing] = useState(false);
+  const [advance, setAdvance] = useState(false);
+  const [placed, setPlaced] = useState<string[]>([]);
+  const [savedItems, setSavedItems] = useState(assembly.items);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [pick, setPick] = useState<string[]>([]);
@@ -145,6 +148,8 @@ export function EpcViewer({
         id: assembly.id,
         ...(operation === "edit" ? { items: epcItems.parse(items) } : {}),
       });
+      if (operation === "edit") setSavedItems(items);
+      setPlaced([]);
       setEditing(false);
       setMessage("Saved.");
       router.refresh();
@@ -193,19 +198,25 @@ export function EpcViewer({
         {!assembly.archived && (
           <button
             className="button secondary"
+            disabled={busy}
             onClick={() => {
+              if (editing) {
+                setItems(savedItems);
+                setPlaced([]);
+                setPoint(0);
+              }
               setEditing(!editing);
               setMarkers(true);
             }}
           >
-            {editing ? "Stop editing" : "Edit hotspots"}
+            {editing ? "Cancel hotspot edits" : "Edit hotspots"}
           </button>
         )}
       </div>
       {editing && (
         <p>
           Choose a component and marker, then click the diagram to reposition
-          it. Save changes when finished.
+          it. Save changes when finished. Cancel discards unsaved positions.
         </p>
       )}
       <div className="epc-layout">
@@ -223,6 +234,7 @@ export function EpcViewer({
                 className="epc-position"
                 aria-label="Place selected marker"
                 onClick={(e) => {
+                  if (busy || e.detail === 0) return;
                   const rect = e.currentTarget.getBoundingClientRect();
                   const x = Math.max(
                     0,
@@ -244,6 +256,11 @@ export function EpcViewer({
                         : i,
                     ),
                   );
+                  setPlaced((old) => [...new Set([...old, selected.item])]);
+                  if (advance) {
+                    const next = items[items.indexOf(selected) + 1];
+                    if (next) select(next.item);
+                  }
                 }}
               />
             )}
@@ -325,6 +342,15 @@ export function EpcViewer({
           {editing && !assembly.archived && (
             <div className="task">
               <label>
+                <input
+                  type="checkbox"
+                  checked={advance}
+                  onChange={(e) => setAdvance(e.target.checked)}
+                />{" "}
+                Advance to next component after placement
+              </label>
+              <p>{placed.length} components positioned this session</p>
+              <label>
                 Marker position
                 <select
                   value={point}
@@ -337,6 +363,52 @@ export function EpcViewer({
                   ))}
                 </select>
               </label>
+              <p>
+                Current position: {selected.points[point]?.x.toFixed(1)}%,{" "}
+                {selected.points[point]?.y.toFixed(1)}%
+              </p>
+              <div className="actions flex-wrap">
+                {[
+                  ["Left", -1, 0],
+                  ["Right", 1, 0],
+                  ["Up", 0, -1],
+                  ["Down", 0, 1],
+                ].map(([label, dx, dy]) => (
+                  <button
+                    key={label}
+                    type="button"
+                    className="button secondary"
+                    disabled={busy}
+                    onClick={() =>
+                      setItems((old) =>
+                        old.map((i) =>
+                          i.item !== selected.item
+                            ? i
+                            : {
+                                ...i,
+                                points: i.points.map((p, index) =>
+                                  index === point
+                                    ? {
+                                        x: Math.max(
+                                          0,
+                                          Math.min(100, p.x + Number(dx)),
+                                        ),
+                                        y: Math.max(
+                                          0,
+                                          Math.min(100, p.y + Number(dy)),
+                                        ),
+                                      }
+                                    : p,
+                                ),
+                              },
+                        ),
+                      )
+                    }
+                  >
+                    Nudge {label}
+                  </button>
+                ))}
+              </div>
               <button
                 className="button primary"
                 disabled={busy}
@@ -420,7 +492,7 @@ export function EpcViewer({
       )}
       <button
         className="button secondary"
-        disabled={busy}
+        disabled={busy || editing}
         onClick={() => save(assembly.archived ? "restore" : "archive")}
       >
         {assembly.archived ? "Restore assembly" : "Archive assembly"}

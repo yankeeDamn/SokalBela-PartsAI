@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import pg from "pg";
 import { randomUUID } from "node:crypto";
-import { account, post, success } from "../support/pilot";
+import { account, origin, post, success } from "../support/pilot";
 
 test("private EPC links existing parts and rejects other workspaces", async ({
   playwright,
@@ -129,12 +129,44 @@ test("private EPC links existing parts and rejects other workspaces", async ({
       ).status(),
     ).toBe(404);
     expect((await outsider.c.get("/api/v1/parts/" + part)).status()).toBe(404);
+    const media = await admin.c.post("/api/media", {
+      headers: {
+        origin,
+        "content-type": "image/png",
+        "x-organization": org,
+        "x-part": part,
+        "x-view": "illustration",
+        "x-source": "Original fixture artwork",
+        "x-rights": "Internal testing",
+      },
+      data: Buffer.from(payload.image, "base64"),
+    });
+    expect(media.status()).toBe(201);
+    const mediaId = (await media.json()).id;
+    expect((await outsider.c.get("/api/media/" + mediaId)).status()).toBe(404);
     const context = await browser.newContext({
       storageState: await admin.c.storageState(),
       viewport: { width: 390, height: 844 },
     });
     try {
       const page = await context.newPage();
+      await page.goto("/admin/images/?org=" + org + "&status=pending");
+      await expect(
+        page.getByRole("heading", { name: "Technical Image Library" }),
+      ).toBeVisible();
+      await expect(
+        page.getByText("Source: Original fixture artwork"),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("img", { name: "Fixture axle part — illustration" }),
+      ).toBeVisible();
+      const otherLibrary = await outsider.c.get(
+        "/admin/images/?org=" + otherOrg + "&q=" + encodeURIComponent(number),
+      );
+      expect(otherLibrary.status()).toBe(200);
+      expect(await otherLibrary.text()).not.toContain(
+        "Original fixture artwork",
+      );
       await page.goto("/admin/epc/?org=" + org + "&assembly=" + id);
       await expect(
         page.getByRole("heading", {
@@ -155,6 +187,27 @@ test("private EPC links existing parts and rejects other workspaces", async ({
       await expect(
         page.getByRole("link", { name: "Open master part details" }),
       ).toHaveAttribute("href", "/admin/parts/?org=" + org + "&part=" + part);
+      await page.getByRole("button", { name: "Edit hotspots" }).click();
+      await page.getByRole("button", { name: "Nudge Right" }).click();
+      await expect(
+        page.getByText("Current position: 76.0%, 75.0%"),
+      ).toBeVisible();
+      await page.getByRole("button", { name: "Cancel hotspot edits" }).click();
+      await page.getByRole("button", { name: "Edit hotspots" }).click();
+      await expect(
+        page.getByText("Current position: 75.0%, 75.0%"),
+      ).toBeVisible();
+      await page.getByRole("button", { name: "Nudge Down" }).click();
+      await page
+        .getByRole("button", { name: "Save hotspot positions" })
+        .click();
+      await expect(page.locator(".epc-panel").getByRole("status")).toHaveText(
+        "Saved.",
+      );
+      const stored = (
+        await db.query("SELECT items FROM epc_assemblies WHERE id=$1", [id])
+      ).rows[0].items;
+      expect(stored[1].points[0]).toEqual({ x: 75, y: 76 });
       await page.getByRole("button", { name: "Add to pick list" }).click();
       await expect(
         page.getByRole("heading", { name: "Private pick list" }),
