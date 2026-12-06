@@ -100,17 +100,14 @@ export function BulkPublication({
             <input name="permission" required maxLength={1200} />
           </label>
           <label>
-            <input type="checkbox" required />
-            I reviewed every selected identity and confirmed display rights.
+            <input type="checkbox" required />I reviewed every selected identity
+            and confirmed display rights.
           </label>
           <label>
             Type PUBLISH to confirm
             <input name="confirmation" required pattern="PUBLISH" />
           </label>
-          <button
-            className="button primary"
-            disabled={busy || !chosen.length}
-          >
+          <button className="button primary" disabled={busy || !chosen.length}>
             {busy ? "Publishing…" : "Publish selected identities"}
           </button>
         </fieldset>
