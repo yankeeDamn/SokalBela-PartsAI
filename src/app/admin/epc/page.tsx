@@ -1,3 +1,4 @@
+import { AdminShell } from "@/components/admin/AdminShell";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { portalSession, portalData } from "@/server/portals";
@@ -21,7 +22,7 @@ export default async function EpcPage({
   );
   const scope = "?org=" + org.id;
   return (
-    <main id="main" className="content management-page portal-page">
+    <AdminShell org={org.id} current="Catalogue & Data Studio">
       <header className="portal-hero">
         <p className="kicker">Automotive master database</p>
         <h1>Electronic Parts Catalogue Studio</h1>
@@ -111,6 +112,6 @@ export default async function EpcPage({
           assembly={data.selected}
         />
       )}
-    </main>
+    </AdminShell>
   );
 }

@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { CaptureLinks } from "@/components/experience/CaptureLinks";
+import { Icon } from "@/components/experience/Icon";
 import { Task } from "@/components/pilot/Forms";
 
 import { portalSession, portalData } from "@/server/portals";
@@ -44,28 +46,30 @@ export default async function CustomerDashboard({
               id="customer-query"
               name="q"
               type="search"
-              placeholder="Part number, name or brand"
+              placeholder="Part number or name"
               maxLength={160}
             />
             <button className="button primary">Find parts</button>
           </div>
         </form>
+        <CaptureLinks
+          workspace={Boolean(org)}
+          params={org ? { org: org.id } : {}}
+        />
         <div className="actions">
-          <Link
-            className="button secondary"
-            href={org ? operation("capture") : "/discover/?camera=1#camera"}
-          >
-            Identify with a photo
-          </Link>
+          {canBuy && (
+            <Link className="button primary" href={operation("rfq")}>
+              <Icon name="order" size={17} />
+              Request a quotation
+            </Link>
+          )}
           <Link className="text-link" href="/suppliers/">
             Browse verified suppliers
           </Link>
+          <Link className="text-link" href="/discover/">
+            Browse parts and related assemblies
+          </Link>
         </div>
-        <nav className="epc3-tools" aria-label="Customer discovery options">
-          <Link href="/discover/?camera=1#capture-upload">Upload image</Link>
-          <Link href="/discover/?camera=1#capture-barcode">Scan barcode</Link>
-          <Link href="/discover/">Browse parts and related assemblies</Link>
-        </nav>
       </header>
       <nav className="management-nav" aria-label="Customer workspaces">
         {organizations.map((o) => (
@@ -85,11 +89,6 @@ export default async function CustomerDashboard({
         <>
           <div className="customer-section-heading">
             <h2>Purchasing activity</h2>
-            {canBuy && (
-              <Link className="button primary" href={operation("rfq")}>
-                Request a quotation
-              </Link>
-            )}
           </div>
           <section className="dashboard-metrics" aria-label="Customer activity">
             {[
@@ -108,8 +107,26 @@ export default async function CustomerDashboard({
               [activity.orders, "Purchase orders", "orders", "Track orders"],
             ].map(([value, label, section, action]) => (
               <article key={label}>
+                <Icon
+                  name={
+                    section === "orders"
+                      ? "box"
+                      : section === "quotations"
+                        ? "order"
+                        : "camera"
+                  }
+                />
                 <p>{label}</p>
                 <strong>{value}</strong>
+                {Number(value) === 0 && (
+                  <small>
+                    {section === "orders"
+                      ? "Accepted quotes appear here."
+                      : section === "quotations"
+                        ? "Send a request to receive supplier quotes."
+                        : "Submit a marking to start identification."}
+                  </small>
+                )}
                 <Link className="text-link" href={operation(section)}>
                   {action}
                 </Link>

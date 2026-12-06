@@ -1,16 +1,17 @@
 @import "tailwindcss";
 :root {
   color-scheme: dark;
-  --canvas: #070b12;
-  --surface: #101824;
+  --canvas: #080d16;
+  --surface: #111827;
   --panel: #162438;
-  --ink: #f1f5ff;
-  --muted: #acbdd3;
+  --ink: #f8fafc;
+  --muted: #94a3b8;
   --line: #304058;
   --link: #88baff;
   --navy: #05080e;
   --slate: #14233b;
-  --sky: #81b4ff;
+  --sky: #38bdf8;
+  --accent: #2563eb;
   --success: #22c55e;
   --warning: #f59e0b;
   --error: #ef4444;
@@ -1761,7 +1762,9 @@ figcaption {
   background: #101e31;
   color: #b9d8ff;
   overflow-wrap: anywhere;
-  transition: border-color 180ms, background 180ms;
+  transition:
+    border-color 180ms,
+    background 180ms;
 }
 .epc3-tools a:hover,
 .epc3-tools a:focus-visible {
@@ -1771,45 +1774,7 @@ figcaption {
 .epc3-guide {
   padding-block: 1.5rem;
 }
-.epc3-study {
-  position: relative;
-  overflow: hidden;
-}
-.epc3-study img {
-  animation: epc3-float 7s ease-in-out infinite;
-}
-.epc3-study::after {
-  content: "";
-  position: absolute;
-  inset: 15% 0 auto;
-  height: 2px;
-  background: linear-gradient(90deg, transparent, #60a5fa, transparent);
-  pointer-events: none;
-  animation: epc3-scan 7s ease-in-out infinite;
-}
-@keyframes epc3-float {
-  0%, 100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-6px);
-  }
-}
-@keyframes epc3-scan {
-  0%, 100% {
-    top: 15%;
-    opacity: 0;
-  }
-  50% {
-    top: 75%;
-    opacity: 0.7;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
-  .epc3-study img,
-  .epc3-study::after {
-    animation: none;
-  }
   .epc3-tools a {
     transition: none;
   }

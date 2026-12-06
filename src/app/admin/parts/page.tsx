@@ -1,3 +1,4 @@
+import { AdminShell } from "@/components/admin/AdminShell";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PartEditor } from "@/components/pilot/PartEditor";
@@ -52,7 +53,7 @@ export default async function PartsCentre({
       "org_admin",
     ].includes(org.role);
   return (
-    <main id="main" className="content management-page portal-page">
+    <AdminShell org={org.id} current="Spare Parts Management">
       <header className="portal-hero">
         <p className="kicker">Automotive master database</p>
         <h1>Spare Parts Management</h1>
@@ -93,7 +94,11 @@ export default async function PartsCentre({
           </article>
         ))}
       </section>
-      <details className="workspace-panel">
+      <details
+        className="workspace-panel"
+        id="add-record"
+        open={p.add === "part" || undefined}
+      >
         <summary>Add spare part</summary>
         {data.manufacturers.length && data.categories.length ? (
           <PartEditor
@@ -113,7 +118,7 @@ export default async function PartsCentre({
         )}
       </details>
       {selected && (
-        <section className="workspace-panel">
+        <section className="workspace-panel" id="selected-part">
           <h2>{selected.name}</h2>
           <p>
             {selected.original_number} · {selected.manufacturer} ·{" "}
@@ -248,16 +253,53 @@ export default async function PartsCentre({
         </form>
         <p>{data.total} matching records</p>
         {!data.records.length && <p>No parts match these filters.</p>}
-        {data.records.map((part) => (
-          <article key={part.id}>
-            <h3>{part.name}</h3>
-            <p>
-              {part.original_number} · {part.manufacturer} · {part.category} ·{" "}
-              {part.state.replaceAll("_", " ")}
-            </p>
-            <Link href={href(filters.page, part.id)}>Open part details</Link>
-          </article>
-        ))}
+        {data.records.length > 0 && (
+          <div className="records-wrap">
+            <table className="records-table">
+              <caption className="sr-only">Matching spare parts</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Part</th>
+                  <th scope="col">Manufacturer</th>
+                  <th scope="col">Category</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">
+                    <span className="sr-only">Action</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.records.map((part) => (
+                  <tr key={part.id}>
+                    <th scope="row">
+                      <h3>{part.name}</h3>
+                      <small>{part.original_number}</small>
+                    </th>
+                    <td data-label="Manufacturer">{part.manufacturer}</td>
+                    <td data-label="Category">{part.category}</td>
+                    <td data-label="Status">
+                      <span
+                        className="status-pill"
+                        data-muted={["draft", "archived", "suspended"].includes(
+                          part.state,
+                        )}
+                      >
+                        {part.state.replaceAll("_", " ")}
+                      </span>
+                    </td>
+                    <td>
+                      <Link
+                        href={href(filters.page, part.id) + "#selected-part"}
+                      >
+                        Open part details
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
         {data.total > 30 && (
           <nav className="actions" aria-label="Catalogue pages">
             {filters.page > 0 && (
@@ -272,6 +314,6 @@ export default async function PartsCentre({
           </nav>
         )}
       </section>
-    </main>
+    </AdminShell>
   );
 }

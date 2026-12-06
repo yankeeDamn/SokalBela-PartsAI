@@ -1,12 +1,15 @@
 import Link from "next/link";
-import Image from "next/image";
+import { ComponentStudy } from "@/components/experience/ComponentStudy";
+import { CategoryCards } from "@/components/experience/CategoryCards";
+import { CaptureLinks } from "@/components/experience/CaptureLinks";
+import { Icon } from "@/components/experience/Icon";
 import { Catalogue } from "@/components/Catalogue";
 
 export default function Home() {
   const live = process.env.NEXT_PUBLIC_PILOT_ONLY !== "1";
   return (
-    <main id="main" className="epc3-home">
-      <section className="hero">
+    <main id="main">
+      <section className="hero discovery-hero">
         <div className="content hero-layout">
           <div className="hero-copy">
             <p className="kicker">
@@ -15,14 +18,11 @@ export default function Home() {
             <h1>
               Find the Right Part.
               <br />
-              <em>
-                Connect with the
-                <br className="wide-break" /> Right Supplier.
-              </em>
+              <em>Connect with the Right Supplier.</em>
             </h1>
             <p className="intro">
-              Search Indian truck and trailer parts by number, or scan a label
-              to find verified suppliers.
+              Search by part number, scan a label or browse the catalogue to
+              find suppliers for Indian trucks and trailers.
             </p>
             {live && (
               <form className="home-part-search" action="/discover/">
@@ -32,24 +32,20 @@ export default function Home() {
                 <div className="dashboard-search-row">
                   <input
                     id="home-part-query"
+                    type="search"
                     name="q"
                     maxLength={160}
-                    type="search"
-                    placeholder="Part number, name or brand"
+                    placeholder="Part number or name"
                   />
-                  <button className="button primary">Find parts</button>
+                  <button className="button primary">
+                    <Icon name="search" size={17} />
+                    Find parts
+                  </button>
                 </div>
               </form>
             )}
-            <div className="actions">
-              {live && (
-                <Link
-                  className="button secondary"
-                  href="/discover/?camera=1#camera"
-                >
-                  Identify with a photo
-                </Link>
-              )}
+            {live && <CaptureLinks />}
+            <div className="actions hero-secondary">
               {live ? (
                 <Link className="text-link" href="/suppliers/">
                   Browse verified suppliers →
@@ -60,33 +56,8 @@ export default function Home() {
                 </Link>
               )}
             </div>
-            {live && (
-              <nav className="epc3-tools" aria-label="Part discovery options">
-                <Link href="/discover/?camera=1#camera">Open camera</Link>
-                <Link href="/discover/?camera=1#capture-upload">Upload image</Link>
-                <Link href="/discover/?camera=1#capture-barcode">Scan barcode</Link>
-                <Link href="/discover/">Browse catalogue</Link>
-              </nav>
-            )}
           </div>
-          <figure className="plate epc3-study">
-            <div className="plate-caption">
-              <span>Component study</span>
-              <span>Wheel end</span>
-            </div>
-            <Image
-              src="/media/bearing.webp"
-              alt="Original illustration of a tapered roller bearing showing the rollers and inner race"
-              width={870}
-              height={720}
-              priority
-              unoptimized
-            />
-            <figcaption>
-              <span>Tapered roller bearing</span>
-              <small>Illustrative model</small>
-            </figcaption>
-          </figure>
+          <ComponentStudy />
         </div>
       </section>
       <div className="industry">
@@ -98,6 +69,7 @@ export default function Home() {
           <strong>Industrial components</strong>
         </div>
       </div>
+      {live && <CategoryCards />}
       <div className="content sample-entry">
         <a className="text-link" href="#search">
           Explore sample parts
@@ -109,12 +81,17 @@ export default function Home() {
         )}
       </div>
       {live && (
-        <section className="content epc3-guide" aria-labelledby="discovery-guide">
+        <section
+          className="content epc3-guide"
+          aria-labelledby="discovery-guide"
+        >
           <p className="kicker">Explore the catalogue</p>
           <h2 id="discovery-guide">Find parts, assemblies and suppliers</h2>
           <div className="epc3-tools">
             <Link href="/discover/">Browse by manufacturer or category</Link>
-            <Link href="/discover/">Find related 2D assemblies from a part</Link>
+            <Link href="/discover/">
+              Find related 2D assemblies from a part
+            </Link>
             <Link href="/suppliers/">Explore verified suppliers</Link>
             <Link href="/login/customer/">My purchasing workspace</Link>
           </div>

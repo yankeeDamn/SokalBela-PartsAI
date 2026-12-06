@@ -65,6 +65,21 @@ test("foundation grants and independent claim review", async ({
           await expect(
             page.getByRole("heading", { name: "Recent audit events" }),
           ).toBeVisible();
+          await page.getByRole("button", { name: "Admin menu" }).click();
+          const sections = page.getByRole("navigation", {
+            name: "Administration sections",
+          });
+          await expect(sections.getByRole("link")).toHaveCount(10);
+          await page.getByRole("button", { name: "Close menu" }).click();
+          await expect(sections).toBeHidden();
+          await page
+            .getByRole("link", { name: "Add brand", exact: true })
+            .click();
+          await expect(page.locator("#add-record")).toHaveAttribute("open", "");
+          await expect(page.locator("#add-record summary")).toHaveText(
+            "Add brand",
+          );
+          await expect(page).toHaveURL(new RegExp("org=" + org));
         } else {
           await nav.getByRole("link", { name: "Supplier portal" }).click();
           await expect(

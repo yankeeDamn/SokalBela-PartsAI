@@ -53,7 +53,28 @@ export default async function Part({
           </Link>
         </div>
       </header>
-      <section className="workspace-panel" aria-label="Part identity">
+      <nav className="detail-nav" aria-label="Part information">
+        {[
+          ["part-identity", "Part identity"],
+          ...(assemblies.length
+            ? [["related-assemblies", "Related assemblies"]]
+            : []),
+          ["supplier-listings", "Suppliers"],
+          ["technical-images", "Images"],
+          ["specification", "Specifications"],
+          ["compatibility", "Fitment"],
+          ["alternative", "Alternatives"],
+        ].map(([id, label]) => (
+          <a key={id} href={"#" + id}>
+            {label}
+          </a>
+        ))}
+      </nav>
+      <section
+        id="part-identity"
+        className="workspace-panel"
+        aria-label="Part identity"
+      >
         <h2>{p.original_number}</h2>
         <p>
           {p.manufacturer} · {p.category}
@@ -67,7 +88,7 @@ export default async function Part({
             : ""}
           .
         </p>
-        <small>Catalogue ID: {id}</small>
+        <small className="record-id">Catalogue ID: {id}</small>
         <div className="actions">
           <SharePart id={id} />
           <Link className="button secondary" href={"/compare/?a=" + id}>
@@ -79,7 +100,11 @@ export default async function Part({
         </div>
       </section>
       {assemblies.length > 0 && (
-        <section className="workspace-panel" aria-label="Related assemblies">
+        <section
+          className="workspace-panel"
+          id="related-assemblies"
+          aria-label="Related assemblies"
+        >
           <h2>Explore related components</h2>
           <p>
             Open the source assembly to discover other published spare parts.
@@ -107,7 +132,10 @@ export default async function Part({
         {suppliers === null ? (
           <p>Exact-part supplier discovery is not available yet.</p>
         ) : suppliers.length === 0 ? (
-          <p>No verified supplier listings for this part yet.</p>
+          <p className="inline-empty">
+            No verified supplier listings for this part yet. Check the marking
+            before searching for an alternative.
+          </p>
         ) : (
           suppliers.map((supplier, index) => (
             <article key={index} className="supplier-match">
@@ -144,7 +172,7 @@ export default async function Part({
           Filter suppliers by region
         </Link>
       </section>
-      <section className="workspace-panel">
+      <section className="workspace-panel" id="technical-images">
         <h2>Technical images</h2>
         {!p.media.length && <p>No approved technical images yet.</p>}
         {p.media.map((m) => (
@@ -169,7 +197,7 @@ export default async function Part({
       {evidenceGroups.map(([kind, heading]) => {
         const claims = p.claims.filter((c) => c.kind === kind);
         return (
-          <section className="workspace-panel" key={kind}>
+          <section className="workspace-panel" id={kind} key={kind}>
             <h2>{heading}</h2>
             {!claims.length && <p>No reviewed evidence available.</p>}
             {claims.map((c, i) => (

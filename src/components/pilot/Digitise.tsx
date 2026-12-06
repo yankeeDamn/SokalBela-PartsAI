@@ -1,4 +1,5 @@
 "use client";
+import { ImportSteps } from "./ImportSteps";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -22,15 +23,18 @@ const fields = [
 
 export function Digitise({
   org,
+  guided = false,
   manufacturers,
   categories,
   initialFile,
 }: {
   initialFile?: File;
   org: string;
+  guided?: boolean;
   manufacturers: string[];
   categories: string[];
 }) {
+  const [queued, setQueued] = useState(false);
   const [text, setText] = useState("");
   const [pickerKey, setPickerKey] = useState(0);
   const [file, setFile] = useState<File | null>(initialFile ?? null);
@@ -45,6 +49,7 @@ export function Digitise({
 
   function selectSource(next: File | null) {
     setFile(next);
+    setQueued(false);
     if (!next) setPickerKey((n) => n + 1);
     setPage("1");
     setPages(undefined);
@@ -57,6 +62,7 @@ export function Digitise({
     if (!file || busy) return;
     setBusy(true);
     setPageRead(false);
+    setQueued(false);
     setMessage("");
     setText("");
     try {
@@ -89,6 +95,9 @@ export function Digitise({
   }
   return (
     <div className="task">
+      {guided && (
+        <ImportSteps org={org} step={queued ? 3 : file || text ? 2 : 1} />
+      )}
       <p>Choose an authorized source. The file is read on this device.</p>
       <p className="management-hint">
         Read a page and check its markings before queuing a draft.
@@ -170,6 +179,7 @@ export function Digitise({
       <form
         key={[file?.name, file?.lastModified, page].join("|")}
         className="task"
+        onChange={() => setQueued(false)}
         onSubmit={async (e) => {
           e.preventDefault();
           const form = e.currentTarget;
@@ -185,6 +195,7 @@ export function Digitise({
             if (pdf) row.page = page;
             await send("/api/v1/catalogue/import", { rows: [row] }, org);
             setMessage("Queued draft row. Process and review in operations.");
+            setQueued(true);
             form.reset();
             router.refresh();
           } catch (error) {

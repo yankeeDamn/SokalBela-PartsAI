@@ -72,6 +72,15 @@ test("administrator manages categories without removing referenced data", async 
       ).toBeVisible();
       await page.getByLabel("Search categories").fill(renamed);
       await expect(page.getByText(renamed + " · Active")).toBeVisible();
+      await page.getByText(renamed + " · Active").click();
+      await page
+        .getByRole("button", { name: "Archive unused category" })
+        .click();
+      const dialog = page.getByRole("dialog");
+      await expect(dialog).toContainText(renamed);
+      await dialog.getByRole("button", { name: "Cancel" }).click();
+      await expect(dialog).toBeHidden();
+      await expect(page.getByText(renamed + " · Active")).toBeVisible();
       expect(
         await page.evaluate(
           () =>

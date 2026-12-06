@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { Task, type Field } from "./Forms";
 import type {
@@ -20,18 +21,20 @@ const titles: Record<Entity, string> = {
 
 export function ManufacturerCentre({
   org,
+  create,
   manufacturers,
   brands,
   models,
   variants,
 }: {
   org: string;
+  create?: "brand" | "manufacturer";
   manufacturers: Manufacturer[];
   brands: Brand[];
   models: VehicleModel[];
   variants: VehicleVariant[];
 }) {
-  const [entity, setEntity] = useState<Entity>("manufacturer");
+  const [entity, setEntity] = useState<Entity>(create ?? "manufacturer");
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("active");
   const [parent, setParent] = useState("");
@@ -122,10 +125,27 @@ export function ManufacturerCentre({
           </button>
         ))}
       </nav>
-      <details className="workspace-panel" key={entity}>
+      <details
+        className="workspace-panel"
+        key={entity}
+        id="add-record"
+        open={create === entity || undefined}
+      >
         <summary>Add {entity === "vehicle" ? "vehicle model" : entity}</summary>
         {entity !== "manufacturer" && !choices.length ? (
-          <p>Create an active manufacturer first.</p>
+          <p>
+            Create an active manufacturer first.{" "}
+            <Link
+              className="text-link"
+              href={
+                "/admin/manufacturers/?org=" +
+                org +
+                "&add=manufacturer#add-record"
+              }
+            >
+              Add manufacturer
+            </Link>
+          </p>
         ) : (
           <Task
             title="Create record"
@@ -202,7 +222,10 @@ export function ManufacturerCentre({
             return (
               <details className="workspace-panel" key={record.id}>
                 <summary>
-                  {record.name} · {record.archived ? "Archived" : "Active"}
+                  {record.name} ·{" "}
+                  <span className="status-pill" data-muted={record.archived}>
+                    {record.archived ? "Archived" : "Active"}
+                  </span>
                 </summary>
                 {"manufacturer_id" in record && (
                   <p>Manufacturer: {parentName(record.manufacturer_id)}</p>
@@ -285,6 +308,10 @@ export function ManufacturerCentre({
                       title="Archive record"
                       op="manage-manufacturer"
                       org={org}
+                      confirmation={
+                        record.name +
+                        " will be hidden from active selections. Historical references are retained."
+                      }
                       fixed={{ entity, operation: "archive", id: record.id }}
                     />
                   </>

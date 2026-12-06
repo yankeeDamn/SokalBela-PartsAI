@@ -221,7 +221,8 @@ test("private EPC links existing parts and rejects other workspaces", async ({
 
     // A separate public release must not reveal private or placeholder-rights records.
     const publicPath = "/assemblies/" + id + "/";
-    const permission = "Original schematic created for disposable EPC regression";
+    const permission =
+      "Original schematic created for disposable EPC regression";
     const release = {
       operation: "publish",
       id,

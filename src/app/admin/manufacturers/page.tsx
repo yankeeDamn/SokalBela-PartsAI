@@ -1,3 +1,4 @@
+import { AdminShell } from "@/components/admin/AdminShell";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ManufacturerCentre } from "@/components/pilot/ManufacturerCentre";
@@ -9,9 +10,10 @@ export const dynamic = "force-dynamic";
 export default async function Manufacturers({
   searchParams,
 }: {
-  searchParams: Promise<{ org?: string }>;
+  searchParams: Promise<{ org?: string; add?: string }>;
 }) {
-  const session = await portalSession("admin", (await searchParams).org);
+  const { org: requested, add } = await searchParams;
+  const session = await portalSession("admin", requested);
   if (!session?.org) redirect("/admin/");
   const { org, user } = session;
   const data = await portalData(
@@ -21,7 +23,7 @@ export default async function Manufacturers({
     manufacturerInventory,
   );
   return (
-    <main id="main" className="content management-page portal-page">
+    <AdminShell org={org.id} current="Automotive Master Data">
       <header className="portal-hero">
         <p className="kicker">Automotive master database</p>
         <h1>Manufacturer &amp; Brand Management</h1>
@@ -41,7 +43,12 @@ export default async function Manufacturers({
           </Link>
         </div>
       </header>
-      <ManufacturerCentre org={org.id} {...data} />
-    </main>
+      <ManufacturerCentre
+        key={org.id + (add ?? "")}
+        create={add === "brand" || add === "manufacturer" ? add : undefined}
+        org={org.id}
+        {...data}
+      />
+    </AdminShell>
   );
 }

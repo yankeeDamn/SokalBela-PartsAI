@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Logout } from "./pilot/Forms";
 
 export function Brand() {
@@ -21,6 +21,7 @@ export function Brand() {
 export function Header() {
   const pilotOnly = process.env.NEXT_PUBLIC_PILOT_ONLY === "1";
   const [menuOpen, setMenuOpen] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
   const pathname = usePathname();
   const [user, setUser] = useState<{ name: string } | null>(null);
 
@@ -56,10 +57,19 @@ export function Header() {
 
   return (
     <header className="masthead">
-      <div className="nav-wrap account-header">
+      <div
+        className="nav-wrap account-header"
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && menuOpen) {
+            setMenuOpen(false);
+            toggle.current?.focus();
+          }
+        }}
+      >
         <Brand />
         <button
           type="button"
+          ref={toggle}
           className="button secondary menu-toggle"
           aria-expanded={menuOpen}
           aria-controls="main-navigation"
@@ -74,9 +84,12 @@ export function Header() {
           data-expanded={menuOpen}
           onClick={() => setMenuOpen(false)}
         >
-          <Link href={pilotOnly ? "/#search" : "/discover/"}>Catalogue</Link>
+          <Link href={pilotOnly ? "/#search" : "/discover/"}>
+            {pilotOnly ? "Catalogue" : "Find parts"}
+          </Link>
+          {!pilotOnly && <Link href="/suppliers/">Find suppliers</Link>}
           <Link href="/#workflow">How it works</Link>
-          {!pilotOnly && <Link href="/supplier/">Supplier portal</Link>}
+
           {pilotOnly && <Link href="/pilot/supplier/">Join as a Supplier</Link>}
         </nav>
         {!pilotOnly && (
@@ -121,7 +134,10 @@ export function Footer() {
         <Brand />
         <nav aria-label="Footer">
           {process.env.NEXT_PUBLIC_PILOT_ONLY !== "1" && (
-            <Link href="/services/">Business services</Link>
+            <>
+              <Link href="/services/">Business services</Link>
+              <Link href="/supplier/">Supplier portal</Link>
+            </>
           )}
           <Link href="/pilot/demo/">Contact</Link>
           <Link href="/privacy/">Privacy</Link>

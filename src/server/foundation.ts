@@ -98,7 +98,10 @@ export async function foundation(
   return result.rows[0];
 }
 
-export async function foundationSnapshot(ctx: Context) {
+export async function foundationSnapshot(
+  ctx: Context,
+  directory = { business: "", q: "", page: 1 },
+) {
   const { db, user, org } = ctx;
   const catalogue = ctx.grants.some((g) => ["admin", "catalogue"].includes(g));
   const admin = ctx.grants.includes("admin");
@@ -141,7 +144,11 @@ export async function foundationSnapshot(ctx: Context) {
       : [],
     organizations: admin
       ? await rows(
-          "SELECT id,name,kind,region,verified FROM organizations ORDER BY created_at DESC LIMIT 100",
+          `SELECT id,name,kind,region,verified FROM organizations WHERE
+           ($1='' OR kind=$1 OR ($1='customer' AND kind IN ('workshop','fleet'))) AND
+           ($2='' OR strpos(lower(name),lower($2))>0 OR strpos(lower(region),lower($2))>0)
+           ORDER BY created_at DESC,id LIMIT 26 OFFSET $3`,
+          [directory.business, directory.q, (directory.page - 1) * 25],
         )
       : [],
   };

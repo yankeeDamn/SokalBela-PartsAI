@@ -16,7 +16,11 @@ export function Catalogue() {
       <div className="section-title">
         <div>
           <p className="kicker">Parts discovery</p>
-          <h2 id="catalogue-heading">Explore the catalogue</h2>
+          <h2 id="catalogue-heading">
+            {process.env.NEXT_PUBLIC_PILOT_ONLY === "1"
+              ? "Explore the catalogue"
+              : "Try the sample catalogue"}
+          </h2>
         </div>
         <span className="demo-label">Demonstration data</span>
       </div>

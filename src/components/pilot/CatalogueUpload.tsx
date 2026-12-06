@@ -11,7 +11,8 @@ export function CatalogueUpload(props: {
   categories: string[];
 }) {
   const [source, setSource] = useState<File | null>(null);
-  if (!source) return <Importer org={props.org} onDocument={setSource} />;
+  if (!source)
+    return <Importer guided org={props.org} onDocument={setSource} />;
   return (
     <>
       <div className="actions">
@@ -25,9 +26,9 @@ export function CatalogueUpload(props: {
         </button>
       </div>
       {isPdf(source) ? (
-        <BulkDigitise {...props} initialFile={source} />
+        <BulkDigitise guided {...props} initialFile={source} />
       ) : (
-        <Digitise {...props} initialFile={source} />
+        <Digitise guided {...props} initialFile={source} />
       )}
     </>
   );

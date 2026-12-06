@@ -48,6 +48,7 @@ function SupplierMatches({ part }: { part: string }) {
   }
   return (
     <div aria-live="polite">
+      {busy && <div aria-hidden="true" className="skeleton result-skeleton" />}
       {rows === null ? (
         <button
           type="button"
@@ -96,9 +97,11 @@ function SupplierMatches({ part }: { part: string }) {
 export function Capture({
   org,
   initialMarking = "",
+  mode,
 }: {
   org?: string;
   initialMarking?: string;
+  mode?: string;
 }) {
   const router = useRouter();
   const [file, setFile] = useState<File | null>(null);
@@ -297,7 +300,20 @@ export function Capture({
   }
 
   return (
-    <form className="task" onSubmit={submit}>
+    <form
+      className="task capture-form"
+      onSubmit={submit}
+      data-method={mode === "barcode" || mode === "upload" ? mode : "camera"}
+    >
+      {mode && (
+        <p className="method-guide">
+          {mode === "barcode"
+            ? "Photograph or upload the barcode, then select Read barcode. You can also enter its number."
+            : mode === "upload"
+              ? "Choose a clear photo from your device, then select Read markings (OCR)."
+              : "Open your camera and frame the marking on the part."}
+        </p>
+      )}
       <p>
         Take a clear photo of the part number or barcode, then check the
         extracted text and find matching published parts. Photos stay on your
@@ -336,7 +352,7 @@ export function Capture({
           Take photo
         </button>
       )}
-      <label id="capture-upload">
+      <label className="capture-upload" id="capture-upload">
         Upload an image (up to 3 MB)
         <input
           type="file"
@@ -374,6 +390,7 @@ export function Capture({
           type="button"
           className="button secondary"
           disabled={!file || busy || camera || opening}
+          data-read="barcode"
           id="capture-barcode"
           onClick={() => void extract("barcode")}
         >

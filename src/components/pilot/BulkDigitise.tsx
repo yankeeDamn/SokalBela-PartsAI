@@ -1,4 +1,5 @@
 "use client";
+import { ImportSteps } from "./ImportSteps";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -33,12 +34,14 @@ type SourcePage = {
 
 export function BulkDigitise({
   org,
+  guided = false,
   manufacturers,
   categories,
   initialFile,
 }: {
   initialFile?: File;
   org: string;
+  guided?: boolean;
   manufacturers: string[];
   categories: string[];
 }) {
@@ -131,6 +134,9 @@ export function BulkDigitise({
 
   return (
     <div className="bulk-catalogue">
+      {guided && (
+        <ImportSteps org={org} step={queued.length ? 3 : file ? 2 : 1} />
+      )}
       <p className="management-hint">
         Review local PDF rows before queuing drafts. No PDF or prices are sent.
       </p>
