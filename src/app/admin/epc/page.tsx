@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { portalSession, portalData } from "@/server/portals";
 import { epcData } from "@/server/epc";
+import { OriginalDiagram } from "@/components/pilot/OriginalDiagram";
 import { CustomerEpc } from "@/components/pilot/CustomerEpc";
 import { Task } from "@/components/pilot/Forms";
 import { EpcUpload, EpcViewer } from "@/components/pilot/EpcStudio";
@@ -43,6 +44,10 @@ export default async function EpcPage({
           remain private until explicitly authorized.
         </p>
         <EpcUpload org={org.id} manufacturers={data.manufacturers} />
+      </details>
+      <details className="workspace-panel">
+        <summary>Build original interactive diagram</summary>
+        <OriginalDiagram org={org.id} manufacturers={data.manufacturers} />
       </details>
       <section className="workspace-panel">
         <h2>Assembly library</h2>
