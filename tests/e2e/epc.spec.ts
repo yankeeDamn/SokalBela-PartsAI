@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import pg from "pg";
 import { randomUUID } from "node:crypto";
-import { account, post, success } from "../support/pilot";
+import { account, origin, post, success } from "../support/pilot";
 
 test("private EPC links existing parts and rejects other workspaces", async ({
   playwright,
@@ -129,12 +129,40 @@ test("private EPC links existing parts and rejects other workspaces", async ({
       ).status(),
     ).toBe(404);
     expect((await outsider.c.get("/api/v1/parts/" + part)).status()).toBe(404);
+    const media = await admin.c.post("/api/media", {
+      headers: {
+        origin,
+        "content-type": "image/png",
+        "x-organization": org,
+        "x-part": part,
+        "x-view": "illustration",
+        "x-source": "Original fixture artwork",
+        "x-rights": "Internal testing",
+      },
+      data: Buffer.from(payload.image, "base64"),
+    });
+    expect(media.status()).toBe(201);
+    const mediaId = (await media.json()).id;
+    expect(
+      (await outsider.c.get("/api/media/" + mediaId)).status(),
+    ).toBe(404);
     const context = await browser.newContext({
       storageState: await admin.c.storageState(),
       viewport: { width: 390, height: 844 },
     });
     try {
       const page = await context.newPage();
+      await page.goto("/admin/images/?org=" + org + "&status=pending");
+      await expect(
+        page.getByRole("heading", { name: "Technical Image Library" }),
+      ).toBeVisible();
+      await expect(page.getByText("Source: Original fixture artwork")).toBeVisible();
+      await expect(page.getByRole("img", { name: "Fixture axle part — illustration" })).toBeVisible();
+      const otherLibrary = await outsider.c.get(
+        "/admin/images/?org=" + otherOrg + "&q=" + encodeURIComponent(number),
+      );
+      expect(otherLibrary.status()).toBe(200);
+      expect(await otherLibrary.text()).not.toContain("Original fixture artwork");
       await page.goto("/admin/epc/?org=" + org + "&assembly=" + id);
       await expect(
         page.getByRole("heading", {
