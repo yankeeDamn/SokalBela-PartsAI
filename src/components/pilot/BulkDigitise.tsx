@@ -80,7 +80,9 @@ export function BulkDigitise({
   async function read() {
     if (!file || busy) return;
     if (queued.length)
-      return setMessage("Choose the next page range using the next batch button.");
+      return setMessage(
+        "Choose the next page range using the next batch button.",
+      );
     setRows([]);
     setPages([]);
     setConfirmed(false);
@@ -505,34 +507,33 @@ export function BulkDigitise({
           </button>
         </form>
       )}
-      {pages.length > 0 &&
-        pages[pages.length - 1].page < pageCount && (
-          <button
-            type="button"
-            className="button secondary"
-            disabled={busy || rows.some((row) => row.selected)}
-            onClick={() => {
-              const next = pages[pages.length - 1].page + 1;
-              if (
-                !window.confirm(
-                  "Finish reviewing this batch? Unqueued rows will be discarded.",
-                )
+      {pages.length > 0 && pages[pages.length - 1].page < pageCount && (
+        <button
+          type="button"
+          className="button secondary"
+          disabled={busy || rows.some((row) => row.selected)}
+          onClick={() => {
+            const next = pages[pages.length - 1].page + 1;
+            if (
+              !window.confirm(
+                "Finish reviewing this batch? Unqueued rows will be discarded.",
               )
-                return;
-              setRows([]);
-              setPages([]);
-              setQueued([]);
-              setConfirmed(false);
-              setVisiblePage("");
-              setPriceLabels(["", "", "", ""]);
-              setMessage("");
-              setFirst(String(next));
-              setLast(String(Math.min(pageCount, next + 19)));
-            }}
-          >
-            Prepare next page batch
-          </button>
-        )}
+            )
+              return;
+            setRows([]);
+            setPages([]);
+            setQueued([]);
+            setConfirmed(false);
+            setVisiblePage("");
+            setPriceLabels(["", "", "", ""]);
+            setMessage("");
+            setFirst(String(next));
+            setLast(String(Math.min(pageCount, next + 19)));
+          }}
+        >
+          Prepare next page batch
+        </button>
+      )}
       <output aria-live="polite">{message}</output>
     </div>
   );
