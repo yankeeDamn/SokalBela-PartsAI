@@ -121,7 +121,7 @@ export default async function AdminPortal({
           },
           {
             name: "Technical Image Library",
-            href: "/foundation/" + scope + "#technical-images",
+            href: "/admin/images/" + scope,
             detail: "Manage authorized product photos and technical images.",
           },
           {
