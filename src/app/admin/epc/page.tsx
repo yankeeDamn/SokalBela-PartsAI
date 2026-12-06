@@ -70,13 +70,21 @@ export default async function EpcPage({
             fitment approval.
           </p>
           <p>
-            {selected.readiness.filter((r) => r.reason === "Eligible").length}{" "}
+            {
+              selected.readiness.filter((r) => r.reason === "Eligible").length
+            }{" "}
             eligible component entries out of {selected.items.length}.
             Display rights and mappings still require manual confirmation.
           </p>
           <Link
             className="button secondary"
-            href={"/admin/epc/" + scope + "&assembly=" + selected.id + "&preview=1#customer-preview"}
+            href={
+              "/admin/epc/" +
+              scope +
+              "&assembly=" +
+              selected.id +
+              "&preview=1#customer-preview"
+            }
           >
             Customer Preview
           </Link>
@@ -84,10 +92,14 @@ export default async function EpcPage({
             <summary>Publication readiness by component</summary>
             {selected.readiness.map((r) => {
               const item = selected.items.find((i) => i.item === r.item);
-              const part = selected.links.find((l) => l.item === r.item)?.part;
+              const part = selected.links.find(
+                (l) => l.item === r.item,
+              )?.part;
               return (
                 <article key={r.item}>
-                  <strong>{r.item} · {item?.number} · {item?.name}</strong>
+                  <strong>
+                    {r.item} · {item?.number} · {item?.name}
+                  </strong>
                   <p>{r.reason}</p>
                   {part && (
                     <Link href={"/admin/parts/" + scope + "&part=" + part.id}>
@@ -138,7 +150,10 @@ export default async function EpcPage({
       {preview === "1" && selected && !selected.archived && (
         <section id="customer-preview">
           <h2>Private customer preview</h2>
-          <p>Administrator only. Includes draft components for visual evaluation. Nothing is published.</p>
+          <p>
+            Administrator only. Includes draft components for visual evaluation.
+            Nothing is published.
+          </p>
           <CustomerEpc
             key={selected.id}
             image={selected.image}
@@ -150,7 +165,8 @@ export default async function EpcPage({
               quantity: i.quantity,
               wear: i.wear,
               points: i.points,
-              part_id: selected.links.find((l) => l.item === i.item)?.part?.id ?? "",
+              part_id:
+                selected.links.find((l) => l.item === i.item)?.part?.id ?? "",
             }))}
           />
         </section>
