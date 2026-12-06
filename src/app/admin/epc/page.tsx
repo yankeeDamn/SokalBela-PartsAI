@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { portalSession, portalData } from "@/server/portals";
 import { epcData } from "@/server/epc";
+import { CustomerEpc } from "@/components/pilot/CustomerEpc";
 import { Task } from "@/components/pilot/Forms";
 import { EpcUpload, EpcViewer } from "@/components/pilot/EpcStudio";
 
@@ -10,9 +11,9 @@ export const dynamic = "force-dynamic";
 export default async function EpcPage({
   searchParams,
 }: {
-  searchParams: Promise<{ org?: string; assembly?: string }>;
+  searchParams: Promise<{ org?: string; assembly?: string; preview?: string }>;
 }) {
-  const { org: requested, assembly } = await searchParams;
+  const { org: requested, assembly, preview } = await searchParams;
   const session = await portalSession("admin", requested);
   if (!session?.org) redirect("/admin/");
   const { org, user } = session;
@@ -20,6 +21,7 @@ export default async function EpcPage({
     epcData(ctx, assembly),
   );
   const scope = "?org=" + org.id;
+  const selected = data.selected;
   return (
     <main id="main" className="content management-page portal-page">
       <header className="portal-hero">
@@ -58,7 +60,7 @@ export default async function EpcPage({
           </article>
         ))}
       </section>
-      {data.selected && !data.selected.archived && (
+      {selected && !selected.archived && (
         <section className="workspace-panel">
           <h2>Customer catalogue release</h2>
           <p>
@@ -67,16 +69,53 @@ export default async function EpcPage({
             image and component data before release. This is not an independent
             fitment approval.
           </p>
-          {data.selected.published ? (
+          <p>
+            {selected.readiness.filter((r) => r.reason === "Eligible").length}{" "}
+            eligible component entries out of {selected.items.length}. Display
+            rights and mappings still require manual confirmation.
+          </p>
+          <Link
+            className="button secondary"
+            href={
+              "/admin/epc/" +
+              scope +
+              "&assembly=" +
+              selected.id +
+              "&preview=1#customer-preview"
+            }
+          >
+            Customer Preview
+          </Link>
+          <details>
+            <summary>Publication readiness by component</summary>
+            {selected.readiness.map((r) => {
+              const item = selected.items.find((i) => i.item === r.item);
+              const part = selected.links.find((l) => l.item === r.item)?.part;
+              return (
+                <article key={r.item}>
+                  <strong>
+                    {r.item} · {item?.number} · {item?.name}
+                  </strong>
+                  <p>{r.reason}</p>
+                  {part && (
+                    <Link href={"/admin/parts/" + scope + "&part=" + part.id}>
+                      Review master part and permission
+                    </Link>
+                  )}
+                </article>
+              );
+            })}
+          </details>
+          {selected.published ? (
             <>
-              <Link href={"/assemblies/" + data.selected.id + "/"}>
+              <Link href={"/assemblies/" + selected.id + "/"}>
                 Open customer assembly
               </Link>
               <Task
                 title="Withdraw customer assembly"
                 op="epc"
                 org={org.id}
-                fixed={{ operation: "unpublish", id: data.selected.id }}
+                fixed={{ operation: "unpublish", id: selected.id }}
               />
             </>
           ) : (
@@ -84,7 +123,7 @@ export default async function EpcPage({
               title="Release customer assembly"
               op="epc"
               org={org.id}
-              fixed={{ operation: "publish", id: data.selected.id }}
+              fixed={{ operation: "publish", id: selected.id }}
               fields={[
                 { key: "attribution", label: "Public source attribution" },
                 {
@@ -104,12 +143,32 @@ export default async function EpcPage({
           </p>
         </section>
       )}
-      {data.selected && (
-        <EpcViewer
-          key={data.selected.id}
-          org={org.id}
-          assembly={data.selected}
-        />
+      {preview === "1" && selected && !selected.archived && (
+        <section id="customer-preview">
+          <h2>Private customer preview</h2>
+          <p>
+            Administrator only. Includes draft components for visual evaluation.
+            Nothing is published.
+          </p>
+          <CustomerEpc
+            key={selected.id}
+            image={selected.image}
+            preview
+            items={selected.items.map((i) => ({
+              item: i.item,
+              number: i.number,
+              name: i.name,
+              quantity: i.quantity,
+              wear: i.wear,
+              points: i.points,
+              part_id:
+                selected.links.find((l) => l.item === i.item)?.part?.id ?? "",
+            }))}
+          />
+        </section>
+      )}
+      {selected && (
+        <EpcViewer key={selected.id} org={org.id} assembly={selected} />
       )}
     </main>
   );

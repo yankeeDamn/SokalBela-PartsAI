@@ -149,8 +149,8 @@ export async function epcData(ctx: Context, requested?: string) {
   const items = epcItems.parse(selected.items);
   const numbers = items.map((i) => i.number.toLowerCase()).filter(Boolean);
   const matches = (
-    await ctx.db.query<EpcLink>(
-      "SELECT p.id,p.name,p.original_number,p.state,p.specifications,p.source,c.name AS category FROM parts p JOIN categories c ON c.id=p.category_id WHERE p.owner_org=$1 AND p.manufacturer_id=$2 AND lower(p.original_number)=ANY($3::text[])",
+    await ctx.db.query<EpcLink & { permission: string | null }>(
+      "SELECT p.id,p.name,p.original_number,p.state,p.specifications,p.source,p.permission,c.name AS category FROM parts p JOIN categories c ON c.id=p.category_id WHERE p.owner_org=$1 AND p.manufacturer_id=$2 AND lower(p.original_number)=ANY($3::text[])",
       [ctx.org, selected.manufacturer_id, numbers],
     )
   ).rows;
@@ -164,10 +164,25 @@ export async function epcData(ctx: Context, requested?: string) {
       ambiguous: candidates.length > 1,
     };
   });
+  const readiness = links.map((link) => {
+    let reason = "Eligible";
+    if (link.ambiguous) reason = "Ambiguous part mapping";
+    else if (!link.part) reason = "No exact master part";
+    else if (link.part.state !== "published") reason = "Part not published";
+    else {
+      try {
+        requirePublicPermission(link.part.permission ?? "");
+      } catch {
+        reason = "Public permission reference required";
+      }
+    }
+    return { item: link.item, reason };
+  });
   return {
     manufacturers,
     assemblies,
     selected: {
+      readiness,
       id: String(selected.id),
       title: String(selected.title),
       source: String(selected.source),
@@ -178,7 +193,20 @@ export async function epcData(ctx: Context, requested?: string) {
         "data:image/webp;base64," +
         Buffer.from(selected.image).toString("base64"),
       items,
-      links,
+      links: links.map(({ part, ...link }) => ({
+        ...link,
+        part: part
+          ? {
+              id: part.id,
+              name: part.name,
+              original_number: part.original_number,
+              state: part.state,
+              specifications: part.specifications,
+              source: part.source,
+              category: part.category,
+            }
+          : null,
+      })),
     },
   };
 }
