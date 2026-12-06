@@ -111,6 +111,7 @@ export function EpcViewer({
   const [point, setPoint] = useState(0);
   const [q, setQ] = useState("");
   const [wearOnly, setWearOnly] = useState(false);
+  const [mapping, setMapping] = useState("all");
   const [markers, setMarkers] = useState(true);
   const [zoom, setZoom] = useState(100);
   const [editing, setEditing] = useState(false);
@@ -123,6 +124,10 @@ export function EpcViewer({
   const visible = items.filter(
     (i) =>
       (!wearOnly || i.wear) &&
+      (mapping === "all" ||
+        (mapping === "matched"
+          ? assembly.links.some((l) => l.item === i.item && l.part)
+          : assembly.links.some((l) => l.item === i.item && !l.part))) &&
       [i.item, i.number, i.name].some((s) =>
         s.toLowerCase().includes(q.trim().toLowerCase()),
       ),
@@ -345,6 +350,14 @@ export function EpcViewer({
       </div>
       <div className="task">
         <label>
+          Mapping status
+          <select value={mapping} onChange={(e) => setMapping(e.target.value)}>
+            <option value="all">All components</option>
+            <option value="matched">Exact master matches</option>
+            <option value="unresolved">Unmatched or ambiguous</option>
+          </select>
+        </label>
+        <label>
           Search components
           <input
             type="search"
@@ -363,6 +376,14 @@ export function EpcViewer({
         </label>
       </div>
       <p>
+        <button
+          type="button"
+          className="button secondary"
+          disabled={editing || busy}
+          onClick={() => router.refresh()}
+        >
+          Refresh master matches
+        </button>{" "}
         {visible.length} component entries ·{" "}
         {assembly.links.filter((l) => l.part).length} exact matches · Pick list:{" "}
         {pick.length}
