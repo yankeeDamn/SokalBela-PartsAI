@@ -119,8 +119,11 @@ export async function partsInventory(
     manufacturer: string;
     category: string;
     state: string;
+    owner_org: string;
+    reviewer: string | null;
+    source: string;
   }>(
-    `SELECT p.id,p.name,p.original_number,p.state,m.name AS manufacturer,c.name AS category
+    `SELECT p.id,p.name,p.original_number,p.state,p.owner_org,p.reviewer,p.source,m.name AS manufacturer,c.name AS category
       FROM parts p JOIN manufacturers m ON m.id=p.manufacturer_id
       JOIN categories c ON c.id=p.category_id ${where}
       ORDER BY p.created_at DESC,p.id LIMIT 30 OFFSET $5`,

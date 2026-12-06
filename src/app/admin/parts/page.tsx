@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { PartEditor } from "@/components/pilot/PartEditor";
 import { Media } from "@/components/pilot/Media";
 import { Task } from "@/components/pilot/Forms";
+import { BulkPublication } from "@/components/pilot/BulkPublication";
 import { DirectPublication } from "@/components/pilot/DirectPublication";
 import { partsInventory, partStates } from "@/server/parts-management";
 import { portalData, portalSession } from "@/server/portals";
@@ -247,6 +248,23 @@ export default async function PartsCentre({
           <Link href={"/admin/parts/" + scope}>Clear filters</Link>
         </form>
         <p>{data.total} matching records</p>
+        <BulkPublication
+          key={JSON.stringify(filters)}
+          org={org.id}
+          candidates={data.records
+            .filter(
+              (part) =>
+                part.owner_org === org.id &&
+                part.reviewer === null &&
+                ["draft", "submitted"].includes(part.state),
+            )
+            .map(({ id, name, original_number, source }) => ({
+              id,
+              name,
+              original_number,
+              source,
+            }))}
+        />
         {!data.records.length && <p>No parts match these filters.</p>}
         {data.records.map((part) => (
           <article key={part.id}>
