@@ -164,7 +164,9 @@ test("private EPC links existing parts and rejects other workspaces", async ({
         "/admin/images/?org=" + otherOrg + "&q=" + encodeURIComponent(number),
       );
       expect(otherLibrary.status()).toBe(200);
-      expect(await otherLibrary.text()).not.toContain("Original fixture artwork");
+      expect(await otherLibrary.text()).not.toContain(
+        "Original fixture artwork",
+      );
       await page.goto("/admin/epc/?org=" + org + "&assembly=" + id);
       await expect(
         page.getByRole("heading", {
@@ -196,8 +198,12 @@ test("private EPC links existing parts and rejects other workspaces", async ({
         page.getByText("Current position: 75.0%, 75.0%"),
       ).toBeVisible();
       await page.getByRole("button", { name: "Nudge Down" }).click();
-      await page.getByRole("button", { name: "Save hotspot positions" }).click();
-      await expect(page.getByRole("status")).toHaveText("Saved.");
+      await page
+        .getByRole("button", { name: "Save hotspot positions" })
+        .click();
+      await expect(page.locator(".epc-panel").getByRole("status")).toHaveText(
+        "Saved.",
+      );
       const stored = (
         await db.query("SELECT items FROM epc_assemblies WHERE id=$1", [id])
       ).rows[0].items;
