@@ -70,11 +70,9 @@ export default async function EpcPage({
             fitment approval.
           </p>
           <p>
-            {
-              selected.readiness.filter((r) => r.reason === "Eligible").length
-            }{" "}
-            eligible component entries out of {selected.items.length}.
-            Display rights and mappings still require manual confirmation.
+            {selected.readiness.filter((r) => r.reason === "Eligible").length}{" "}
+            eligible component entries out of {selected.items.length}. Display
+            rights and mappings still require manual confirmation.
           </p>
           <Link
             className="button secondary"
@@ -92,9 +90,7 @@ export default async function EpcPage({
             <summary>Publication readiness by component</summary>
             {selected.readiness.map((r) => {
               const item = selected.items.find((i) => i.item === r.item);
-              const part = selected.links.find(
-                (l) => l.item === r.item,
-              )?.part;
+              const part = selected.links.find((l) => l.item === r.item)?.part;
               return (
                 <article key={r.item}>
                   <strong>
@@ -172,11 +168,7 @@ export default async function EpcPage({
         </section>
       )}
       {selected && (
-        <EpcViewer
-          key={selected.id}
-          org={org.id}
-          assembly={selected}
-        />
+        <EpcViewer key={selected.id} org={org.id} assembly={selected} />
       )}
     </main>
   );
