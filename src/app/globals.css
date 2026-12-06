@@ -1740,3 +1740,82 @@ figcaption {
 .epc-panel .actions {
   flex-wrap: wrap;
 }
+
+/* EPC-3: customer discovery only; respect reduced motion. */
+.epc3-home .hero {
+  background: radial-gradient(ellipse at 85% 35%, #102c54, #080d16 70%);
+}
+.epc3-tools {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+  margin-block: 1rem;
+}
+.epc3-tools a {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0.8rem;
+  border: 1px solid #31547d;
+  border-radius: 12px;
+  background: #101e31;
+  color: #b9d8ff;
+  overflow-wrap: anywhere;
+  transition: border-color 180ms, background 180ms;
+}
+.epc3-tools a:hover,
+.epc3-tools a:focus-visible {
+  border-color: #60a5fa;
+  background: #183453;
+}
+.epc3-guide {
+  padding-block: 1.5rem;
+}
+.epc3-study {
+  position: relative;
+  overflow: hidden;
+}
+.epc3-study img {
+  animation: epc3-float 7s ease-in-out infinite;
+}
+.epc3-study::after {
+  content: "";
+  position: absolute;
+  inset: 15% 0 auto;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #60a5fa, transparent);
+  pointer-events: none;
+  animation: epc3-scan 7s ease-in-out infinite;
+}
+@keyframes epc3-float {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+@keyframes epc3-scan {
+  0%, 100% {
+    top: 15%;
+    opacity: 0;
+  }
+  50% {
+    top: 75%;
+    opacity: 0.7;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .epc3-study img,
+  .epc3-study::after {
+    animation: none;
+  }
+  .epc3-tools a {
+    transition: none;
+  }
+}
+@media (max-width: 360px) {
+  .epc3-tools {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

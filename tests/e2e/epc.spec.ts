@@ -1,7 +1,51 @@
 import { test, expect } from "@playwright/test";
 import pg from "pg";
+import { deflateSync } from "node:zlib";
 import { randomUUID } from "node:crypto";
 import { account, post, success } from "../support/pilot";
+
+// Original schematic: two separated rectangular components on a white field.
+// Generated only inside the disposable browser-test database.
+function demonstrationDiagram() {
+  const width = 120;
+  const height = 80;
+  const pixels = Buffer.alloc(height * (width * 3 + 1), 255);
+  for (let y = 0; y < height; y++) {
+    pixels[y * (width * 3 + 1)] = 0;
+    for (let x = 0; x < width; x++) {
+      if (y > 20 && y < 65 && ((x > 15 && x < 45) || (x > 65 && x < 100))) {
+        const i = y * (width * 3 + 1) + 1 + x * 3;
+        pixels.set([45, 100, 160], i);
+      }
+    }
+  }
+  function chunk(type: string, data: Buffer) {
+    const body = Buffer.concat([Buffer.from(type), data]);
+    let crc = 0xffffffff;
+    for (const byte of body) {
+      crc ^= byte;
+      for (let bit = 0; bit < 8; bit++) {
+        crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
+      }
+    }
+    const header = Buffer.alloc(4);
+    header.writeUInt32BE(data.length);
+    const tail = Buffer.alloc(4);
+    tail.writeUInt32BE((crc ^ 0xffffffff) >>> 0);
+    return Buffer.concat([header, body, tail]);
+  }
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width);
+  header.writeUInt32BE(height, 4);
+  header[8] = 8;
+  header[9] = 2;
+  return Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    chunk("IHDR", header),
+    chunk("IDAT", deflateSync(pixels)),
+    chunk("IEND", Buffer.alloc(0)),
+  ]).toString("base64");
+}
 
 test("private EPC links existing parts and rejects other workspaces", async ({
   playwright,
@@ -96,8 +140,7 @@ test("private EPC links existing parts and rejects other workspaces", async ({
       source: "Disposable fixture",
       rights: "Internal testing",
       confirmPrivate: true,
-      image:
-        "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAIAAAAt2Q6oAAAAR0lEQVR4nO3OQQ0AIRAAseP8e1488BhC0irompnvNf/twAnpinRFuiJdka5IV6Qr0hXpinRFuiJdka5IV6Qr0hXpinRFurIBCe0DTR7xkQEAAAAASUVORK5CYII=",
+      image: demonstrationDiagram(),
       items,
     };
     expect((await post(outsider.c, path, payload, otherOrg)).status()).toBe(
@@ -178,7 +221,7 @@ test("private EPC links existing parts and rejects other workspaces", async ({
 
     // A separate public release must not reveal private or placeholder-rights records.
     const publicPath = "/assemblies/" + id + "/";
-    const permission = "Fixture confirmed catalogue display licence";
+    const permission = "Original schematic created for disposable EPC regression";
     const release = {
       operation: "publish",
       id,
