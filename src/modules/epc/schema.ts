@@ -4,6 +4,17 @@ export const epcPoint = z.object({
   x: z.number().min(0).max(100),
   y: z.number().min(0).max(100),
 });
+export const epcRegion = z
+  .object({
+    x: z.number().min(0).max(100),
+    y: z.number().min(0).max(100),
+    width: z.number().min(0.5).max(100),
+    height: z.number().min(0.5).max(100),
+  })
+  .refine((r) => r.x + r.width <= 100 && r.y + r.height <= 100, {
+    message: "Region must fit inside the diagram",
+  });
+
 export const epcItem = z.object({
   item: z.string().trim().min(1).max(30),
   number: z.string().trim().max(160),
@@ -11,6 +22,7 @@ export const epcItem = z.object({
   quantity: z.number().int().min(1).max(100000).nullable(),
   wear: z.boolean(),
   points: z.array(epcPoint).min(1).max(10),
+  region: epcRegion.optional(),
   note: z.string().trim().max(1200).default(""),
 });
 export const epcItems = z

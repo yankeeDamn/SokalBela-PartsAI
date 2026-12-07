@@ -375,6 +375,109 @@ test("private EPC links existing parts and rejects other workspaces", async ({
     } finally {
       await customer.close();
     }
+    // Replacement preserves identities, withdraws release and is tenant scoped.
+    const revision = (
+      await db.query(
+        "SELECT updated_at::text AS revision FROM epc_assemblies WHERE id=$1",
+        [id],
+      )
+    ).rows[0].revision;
+    const replacement = {
+      operation: "replace-image",
+      id,
+      revision,
+      source: "Original replacement fixture",
+      rights: "Internal testing",
+      confirmPrivate: true,
+      confirmation: "REPLACE",
+      image: payload.image,
+      mappings: expanded.map((i) => ({
+        item: i.item,
+        points: i.points,
+        region: { x: 10, y: 10, width: 15, height: 20 },
+      })),
+    };
+    expect((await post(outsider.c, path, replacement, otherOrg)).status()).toBe(
+      404,
+    );
+    expect(
+      (
+        await post(
+          admin.c,
+          path,
+          { ...replacement, mappings: replacement.mappings.slice(1) },
+          org,
+        )
+      ).status(),
+    ).toBe(400);
+    expect(
+      (
+        await post(admin.c, path, { ...replacement, revision: "stale" }, org)
+      ).status(),
+    ).toBe(409);
+    expect(
+      (
+        await post(
+          admin.c,
+          path,
+          {
+            ...replacement,
+            mappings: replacement.mappings.map((m) => ({
+              ...m,
+              region: { x: 95, y: 10, width: 15, height: 20 },
+            })),
+          },
+          org,
+        )
+      ).status(),
+    ).toBe(400);
+    expect((await outsider.c.get(publicPath)).status()).toBe(200);
+    await success(admin.c, path, replacement, org);
+    expect((await outsider.c.get(publicPath)).status()).toBe(404);
+    const replaced = (
+      await db.query(
+        "SELECT items,source,published_at FROM epc_assemblies WHERE id=$1",
+        [id],
+      )
+    ).rows[0];
+    expect(replaced.source).toBe("Original replacement fixture");
+    expect(replaced.published_at).toBeNull();
+    expect(
+      replaced.items.map(
+        ({
+          region,
+          ...item
+        }: (typeof expanded)[number] & { region?: unknown }) => {
+          expect(region).toEqual({ x: 10, y: 10, width: 15, height: 20 });
+          return item;
+        },
+      ),
+    ).toEqual(expanded);
+    await success(admin.c, path, release, org);
+    const projected = (
+      await db.query("SELECT items FROM epc_customer_assembly($1)", [id])
+    ).rows[0].items;
+    expect(projected).toHaveLength(3);
+    expect(
+      projected.every((i: { region?: unknown }) => i.region != null),
+    ).toBeTruthy();
+    const mappedCustomer = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+    });
+    try {
+      const page = await mappedCustomer.newPage();
+      await page.goto(publicPath);
+      await expect(
+        page.getByRole("img", {
+          name: "Magnified diagram region for Fixture axle part",
+        }),
+      ).toHaveAttribute("viewBox", "10 10 15 20");
+      await expect(
+        page.getByText(/Administrator-mapped component region/),
+      ).toBeVisible();
+    } finally {
+      await mappedCustomer.close();
+    }
     await success(admin.c, path, { operation: "unpublish", id }, org);
     expect((await outsider.c.get(publicPath)).status()).toBe(404);
     await success(admin.c, path, release, org);

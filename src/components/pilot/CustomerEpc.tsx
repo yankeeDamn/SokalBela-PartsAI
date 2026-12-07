@@ -37,6 +37,13 @@ export function CustomerEpc({
   const focusSize = 30;
   const focusX = Math.max(0, Math.min(100 - focusSize, point.x - 15));
   const focusY = Math.max(0, Math.min(100 - focusSize, point.y - 15));
+  const region = part.region;
+  const focus = region ?? {
+    x: focusX,
+    y: focusY,
+    width: focusSize,
+    height: focusSize,
+  };
   const visible = items.filter(
     (i) =>
       (!wearOnly || i.wear) &&
@@ -117,6 +124,18 @@ export function CustomerEpc({
                   setAspect(img.naturalWidth / img.naturalHeight);
               }}
             />
+            {region && (
+              <span
+                className="epc-region"
+                aria-hidden="true"
+                style={{
+                  left: region.x + "%",
+                  top: region.y + "%",
+                  width: region.width + "%",
+                  height: region.height + "%",
+                }}
+              />
+            )}
             {markers.flatMap((i) =>
               i.points.map((p, index) => (
                 <button
@@ -152,9 +171,12 @@ export function CustomerEpc({
             <svg
               role="img"
               aria-label={"Magnified diagram region for " + part.name}
-              viewBox={`${focusX} ${focusY} ${focusSize} ${focusSize}`}
+              viewBox={`${focus.x} ${focus.y} ${focus.width} ${focus.height}`}
               preserveAspectRatio="none"
-              style={{ width: "100%", aspectRatio: aspect }}
+              style={{
+                width: "100%",
+                aspectRatio: (aspect * focus.width) / focus.height,
+              }}
             >
               <image
                 href={image}
@@ -162,19 +184,24 @@ export function CustomerEpc({
                 height={100}
                 preserveAspectRatio="none"
               />
-              <circle
-                cx={point.x}
-                cy={point.y}
-                r={1.8}
-                fill="none"
-                stroke="#2563eb"
-                strokeWidth={2}
-                vectorEffect="non-scaling-stroke"
-              />
+              {!region && (
+                <circle
+                  cx={point.x}
+                  cy={point.y}
+                  r={1.8}
+                  fill="none"
+                  stroke="#2563eb"
+                  strokeWidth={2}
+                  vectorEffect="non-scaling-stroke"
+                />
+              )}
             </svg>
             <figcaption>
-              Magnified source region near marker {part.item}. Not an isolated
-              component image; check the actual part against the source.
+              {region
+                ? "Administrator-mapped component region. Confirm identity against the source."
+                : "Magnified source region near marker " +
+                  part.item +
+                  ". Not an isolated component image; check the actual part against the source."}
             </figcaption>
           </figure>
           {part.points.length > 1 && (

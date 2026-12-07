@@ -1757,3 +1757,14 @@ figcaption {
   margin-top: 0.5rem;
   font-size: 0.8rem;
 }
+
+.epc-viewport {
+  align-self: start;
+}
+.epc-region {
+  position: absolute;
+  z-index: 2;
+  border: 2px solid #2563eb;
+  background: #3b82f61a;
+  pointer-events: none;
+}

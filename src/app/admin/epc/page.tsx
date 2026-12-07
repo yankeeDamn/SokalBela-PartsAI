@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { portalSession, portalData } from "@/server/portals";
 import { epcData } from "@/server/epc";
 import { OriginalDiagram } from "@/components/pilot/OriginalDiagram";
+import { EpcImageMapping } from "@/components/pilot/EpcImageMapping";
 import { CustomerEpc } from "@/components/pilot/CustomerEpc";
 import { Task } from "@/components/pilot/Forms";
 import { EpcUpload, EpcViewer } from "@/components/pilot/EpcStudio";
@@ -65,6 +66,22 @@ export default async function EpcPage({
           </article>
         ))}
       </section>
+      {selected && !selected.archived && (
+        <details className="workspace-panel">
+          <summary>Replace diagram and map components</summary>
+          {selected.replacementReady ? (
+            <EpcImageMapping
+              key={selected.id + ":" + selected.revision}
+              org={org.id}
+              id={selected.id}
+              revision={selected.revision}
+              items={selected.items}
+            />
+          ) : (
+            <p>Image replacement requires the staging database migration.</p>
+          )}
+        </details>
+      )}
       {selected && !selected.archived && (
         <section className="workspace-panel">
           <h2>Customer catalogue release</h2>
@@ -143,8 +160,8 @@ export default async function EpcPage({
             />
           )}
           <p>
-            Editing hotspot positions or archiving the assembly withdraws the
-            release automatically.
+            Editing hotspot positions, replacing the diagram or archiving the
+            assembly withdraws the release automatically.
           </p>
         </section>
       )}
@@ -166,6 +183,7 @@ export default async function EpcPage({
               quantity: i.quantity,
               wear: i.wear,
               points: i.points,
+              region: i.region,
               part_id:
                 selected.links.find((l) => l.item === i.item)?.part?.id ?? "",
             }))}

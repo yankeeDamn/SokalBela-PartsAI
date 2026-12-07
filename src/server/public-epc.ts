@@ -1,10 +1,10 @@
 import { pool } from "./db";
 import { uuid } from "./catalogue";
-import type { EpcItem } from "@/modules/epc/schema";
+import { epcRegion, type EpcItem } from "@/modules/epc/schema";
 
 export type PublicComponent = Pick<
   EpcItem,
-  "item" | "number" | "name" | "quantity" | "wear" | "points"
+  "item" | "number" | "name" | "quantity" | "wear" | "points" | "region"
 > & {
   part_id: string;
   media?: { id: string; illustrative: boolean; view_type: string };
@@ -59,6 +59,10 @@ export async function customerAssembly(id: string) {
     manufacturer: a.manufacturer,
     source: a.source,
     image: "data:image/webp;base64," + a.image.toString("base64"),
-    items: a.items.map((i) => ({ ...i, media: byPart.get(i.part_id) })),
+    items: a.items.map((i) => ({
+      ...i,
+      region: epcRegion.safeParse(i.region).data,
+      media: byPart.get(i.part_id),
+    })),
   };
 }

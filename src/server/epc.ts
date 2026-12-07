@@ -1,13 +1,63 @@
 import sharp from "sharp";
 import { z } from "zod";
-import { epcImport, epcItems, type EpcLink } from "@/modules/epc/schema";
+import {
+  epcImport,
+  epcItems,
+  epcPoint,
+  epcRegion,
+  type EpcLink,
+} from "@/modules/epc/schema";
 import { note, requirePublicPermission, uuid } from "./catalogue";
 import { audit, platform, Problem, type Context } from "./db";
+
+async function diagramImage(encoded: string) {
+  let image: Buffer;
+  try {
+    const source = sharp(Buffer.from(encoded, "base64"), {
+      limitInputPixels: 16000000,
+    });
+    const meta = await source.metadata();
+    if (!["png", "jpeg", "webp"].includes(meta.format ?? ""))
+      throw new Error("Unsupported format");
+    if (meta.orientation && meta.orientation !== 1)
+      throw new Error("Normalize image orientation before importing");
+    image = await source.webp({ quality: 90 }).toBuffer();
+  } catch {
+    throw new Problem(400, "Use an upright PNG, JPEG or WebP diagram");
+  }
+  if (image.length > 3000000)
+    throw new Problem(413, "Processed image exceeds 3 MB");
+  return image;
+}
+
+const replacement = epcImport
+  .pick({ source: true, rights: true, image: true })
+  .extend({
+    revision: z.string().min(1).max(100),
+    mappings: z
+      .array(
+        z.object({
+          item: z.string().min(1).max(30),
+          points: z.array(epcPoint).min(1).max(10),
+          region: epcRegion.optional(),
+        }),
+      )
+      .min(1)
+      .max(250),
+  });
 
 export async function epcAction(ctx: Context, fields: Record<string, unknown>) {
   platform(ctx, "admin");
   const op = z
-    .enum(["import", "edit", "archive", "restore", "publish", "unpublish"])
+    .enum([
+      "import",
+      "edit",
+      "archive",
+      "restore",
+      "publish",
+      "unpublish",
+      "replace-image",
+    ])
     .parse(fields.operation);
   if (op === "import") {
     const manufacturer = uuid.parse(fields.manufacturer);
@@ -33,23 +83,7 @@ export async function epcAction(ctx: Context, fields: Record<string, unknown>) {
         409,
         "Pilot limit is 20 assembly diagrams per workspace",
       );
-    let image: Buffer;
-    try {
-      const source = sharp(Buffer.from(input.image, "base64"), {
-        limitInputPixels: 16000000,
-      });
-      const meta = await source.metadata();
-      if (!["png", "jpeg", "webp"].includes(meta.format ?? ""))
-        throw new Error("Unsupported format");
-      // Do not change the coordinate system or crop the image.
-      if (meta.orientation && meta.orientation !== 1)
-        throw new Error("Normalize image orientation before importing");
-      image = await source.webp({ quality: 90 }).toBuffer();
-    } catch {
-      throw new Problem(400, "Use an upright PNG, JPEG or WebP diagram");
-    }
-    if (image.length > 3000000)
-      throw new Problem(413, "Processed image exceeds 3 MB");
+    const image = await diagramImage(input.image);
     const r = await ctx.db.query(
       "INSERT INTO epc_assemblies(org_id,manufacturer_id,contributor,title,source,rights,image,items) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id",
       [
@@ -67,6 +101,43 @@ export async function epcAction(ctx: Context, fields: Record<string, unknown>) {
     return r.rows[0];
   }
   const id = uuid.parse(fields.id);
+  if (op === "replace-image") {
+    const capability = await ctx.db.query(
+      "SELECT has_column_privilege(current_user,'public.epc_assemblies','image','UPDATE') AND has_column_privilege(current_user,'public.epc_assemblies','source','UPDATE') AND has_column_privilege(current_user,'public.epc_assemblies','rights','UPDATE') AS ready",
+    );
+    if (!capability.rows[0].ready)
+      throw new Problem(503, "Image replacement migration is not installed");
+    const input = replacement.parse(fields);
+    if (fields.confirmPrivate !== true || fields.confirmation !== "REPLACE")
+      throw new Problem(400, "Confirm rights and reviewed marker positions");
+    const current = await ctx.db.query(
+      "SELECT items,updated_at::text AS revision FROM epc_assemblies WHERE id=$1 AND org_id=$2 AND archived_at IS NULL FOR UPDATE",
+      [id, ctx.org],
+    );
+    if (!current.rowCount) throw new Problem(404, "Assembly unavailable");
+    if (current.rows[0].revision !== input.revision)
+      throw new Problem(409, "Assembly changed. Refresh and review again");
+    const original = epcItems.parse(current.rows[0].items);
+    const mappings = new Map(input.mappings.map((m) => [m.item, m]));
+    if (
+      mappings.size !== original.length ||
+      input.mappings.length !== original.length
+    )
+      throw new Problem(400, "Remap every existing component exactly once");
+    const items = original.map((item) => {
+      const mapping = mappings.get(item.item);
+      if (!mapping || mapping.points.length !== item.points.length)
+        throw new Problem(400, "Remap every existing marker");
+      return { ...item, points: mapping.points, region: mapping.region };
+    });
+    const image = await diagramImage(input.image);
+    await ctx.db.query(
+      "UPDATE epc_assemblies SET image=$3,source=$4,rights=$5,items=$6,public_permission=NULL,public_attribution=NULL,published_at=NULL,published_by=NULL,updated_at=now() WHERE id=$1 AND org_id=$2",
+      [id, ctx.org, image, input.source, input.rights, JSON.stringify(items)],
+    );
+    await audit(ctx, "epc-replace-image-private", id);
+    return { id };
+  }
   if (op === "publish" || op === "unpublish") {
     const current = await ctx.db.query(
       "SELECT id FROM epc_assemblies WHERE id=$1 AND org_id=$2 AND archived_at IS NULL FOR UPDATE",
@@ -140,12 +211,18 @@ export async function epcData(ctx: Context, requested?: string) {
   const selected = id.success
     ? (
         await ctx.db.query(
-          "SELECT id,title,manufacturer_id,source,rights,image,items,archived_at IS NOT NULL AS archived,published_at IS NOT NULL AS published FROM epc_assemblies WHERE id=$1 AND org_id=$2",
+          "SELECT id,title,manufacturer_id,source,rights,image,items,updated_at::text AS revision,archived_at IS NOT NULL AS archived,published_at IS NOT NULL AS published FROM epc_assemblies WHERE id=$1 AND org_id=$2",
           [id.data, ctx.org],
         )
       ).rows[0]
     : undefined;
   if (!selected) return { manufacturers, assemblies, selected: null };
+  const replacementReady =
+    (
+      await ctx.db.query(
+        "SELECT has_column_privilege(current_user,'public.epc_assemblies','image','UPDATE') AND has_column_privilege(current_user,'public.epc_assemblies','source','UPDATE') AND has_column_privilege(current_user,'public.epc_assemblies','rights','UPDATE') AS ready",
+      )
+    ).rows[0].ready === true;
   const items = epcItems.parse(selected.items);
   const numbers = items.map((i) => i.number.toLowerCase()).filter(Boolean);
   const matches = (
@@ -185,6 +262,8 @@ export async function epcData(ctx: Context, requested?: string) {
       readiness,
       id: String(selected.id),
       title: String(selected.title),
+      revision: String(selected.revision),
+      replacementReady,
       source: String(selected.source),
       rights: String(selected.rights),
       archived: Boolean(selected.archived),
