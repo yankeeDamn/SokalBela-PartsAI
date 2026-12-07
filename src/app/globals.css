@@ -1740,3 +1740,20 @@ figcaption {
 .epc-panel .actions {
   flex-wrap: wrap;
 }
+
+.epc-component-focus {
+  min-width: 0;
+  margin: 0;
+}
+.epc-component-focus svg,
+.epc-component-focus img {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: white;
+  border-radius: 8px;
+}
+.epc-component-focus figcaption {
+  margin-top: 0.5rem;
+  font-size: 0.8rem;
+}
