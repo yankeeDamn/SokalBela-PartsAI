@@ -30,14 +30,21 @@ async function diagramImage(encoded: string) {
   return image;
 }
 
-const replacement = epcImport.pick({ source: true, rights: true, image: true }).extend({
-  revision: z.string().min(1).max(100),
-  mappings: z.array(z.object({
-    item: z.string().min(1).max(30),
-    points: z.array(epcPoint).min(1).max(10),
-    region: epcRegion.optional(),
-  })).min(1).max(250),
-});
+const replacement = epcImport
+  .pick({ source: true, rights: true, image: true })
+  .extend({
+    revision: z.string().min(1).max(100),
+    mappings: z
+      .array(
+        z.object({
+          item: z.string().min(1).max(30),
+          points: z.array(epcPoint).min(1).max(10),
+          region: epcRegion.optional(),
+        }),
+      )
+      .min(1)
+      .max(250),
+  });
 
 export async function epcAction(ctx: Context, fields: Record<string, unknown>) {
   platform(ctx, "admin");
@@ -112,7 +119,10 @@ export async function epcAction(ctx: Context, fields: Record<string, unknown>) {
       throw new Problem(409, "Assembly changed. Refresh and review again");
     const original = epcItems.parse(current.rows[0].items);
     const mappings = new Map(input.mappings.map((m) => [m.item, m]));
-    if (mappings.size !== original.length || input.mappings.length !== original.length)
+    if (
+      mappings.size !== original.length ||
+      input.mappings.length !== original.length
+    )
       throw new Problem(400, "Remap every existing component exactly once");
     const items = original.map((item) => {
       const mapping = mappings.get(item.item);
@@ -207,11 +217,12 @@ export async function epcData(ctx: Context, requested?: string) {
       ).rows[0]
     : undefined;
   if (!selected) return { manufacturers, assemblies, selected: null };
-  const replacementReady = (
-    await ctx.db.query(
-      "SELECT has_column_privilege(current_user,'public.epc_assemblies','image','UPDATE') AND has_column_privilege(current_user,'public.epc_assemblies','source','UPDATE') AND has_column_privilege(current_user,'public.epc_assemblies','rights','UPDATE') AS ready",
-    )
-  ).rows[0].ready === true;
+  const replacementReady =
+    (
+      await ctx.db.query(
+        "SELECT has_column_privilege(current_user,'public.epc_assemblies','image','UPDATE') AND has_column_privilege(current_user,'public.epc_assemblies','source','UPDATE') AND has_column_privilege(current_user,'public.epc_assemblies','rights','UPDATE') AS ready",
+      )
+    ).rows[0].ready === true;
   const items = epcItems.parse(selected.items);
   const numbers = items.map((i) => i.number.toLowerCase()).filter(Boolean);
   const matches = (
