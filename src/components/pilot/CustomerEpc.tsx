@@ -44,6 +44,7 @@ export function CustomerEpc({
         v.toLowerCase().includes(q.trim().toLowerCase()),
       ),
   );
+  const markers = visible.filter((i) => !onlySelected || i.item === selected);
   function download() {
     const lines = [
       ["Item", "Part number", "Description", "Quantity per set"],
@@ -116,7 +117,7 @@ export function CustomerEpc({
                   setAspect(img.naturalWidth / img.naturalHeight);
               }}
             />
-            {visible.filter((i) => !onlySelected || i.item === selected).flatMap((i) =>
+            {markers.flatMap((i) =>
               i.points.map((p, index) => (
                 <button
                   type="button"
@@ -203,7 +204,8 @@ export function CustomerEpc({
                     />
                   </a>
                   <figcaption>
-                    Approved {part.media.illustrative ? "illustrative" : "technical"}{" "}
+                    Approved{" "}
+                    {part.media.illustrative ? "illustrative" : "technical"}{" "}
                     image · {part.media.view_type}
                   </figcaption>
                 </figure>
@@ -278,7 +280,10 @@ export function CustomerEpc({
             key={i.item}
             type="button"
             aria-pressed={selected === i.item}
-            onClick={() => setSelected(i.item)}
+            onClick={() => {
+              setSelected(i.item);
+              setPointIndex(0);
+            }}
           >
             <strong>
               {i.item} · {i.name}
