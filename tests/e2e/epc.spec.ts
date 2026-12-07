@@ -332,6 +332,20 @@ test("private EPC links existing parts and rejects other workspaces", async ({
         .getByRole("button", { name: "Item 2: " + second.name, exact: true })
         .click();
       await expect(
+        page.getByRole("img", {
+          name: "Magnified diagram region for " + second.name,
+        }),
+      ).toHaveAttribute("viewBox", "5 5 30 30");
+      await expect(
+        page.getByText("No approved individual component image yet."),
+      ).toBeVisible();
+      await page
+        .getByRole("button", { name: "Show selected marker only" })
+        .click();
+      await expect(
+        page.getByRole("button", { name: "Item 1: Fixture axle part" }),
+      ).toHaveCount(0);
+      await expect(
         page.getByRole("link", { name: "View part details" }),
       ).toHaveAttribute("href", "/discover/" + second.id + "/");
       await expect(

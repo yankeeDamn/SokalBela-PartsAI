@@ -24,12 +24,19 @@ export function CustomerEpc({
   const [selected, setSelected] = useState(
     items.find((i) => i.part_id === anchor)?.item ?? items[0].item,
   );
+  const [pointIndex, setPointIndex] = useState(0);
+  const [aspect, setAspect] = useState(1);
+  const [onlySelected, setOnlySelected] = useState(false);
   const [zoom, setZoom] = useState(100);
   const [wide, setWide] = useState(false);
   const [q, setQ] = useState("");
   const [wearOnly, setWearOnly] = useState(false);
   const [pick, setPick] = useState<string[]>([]);
   const part = items.find((i) => i.item === selected) ?? items[0];
+  const point = part.points[pointIndex] ?? part.points[0];
+  const focusSize = 30;
+  const focusX = Math.max(0, Math.min(100 - focusSize, point.x - 15));
+  const focusY = Math.max(0, Math.min(100 - focusSize, point.y - 15));
   const visible = items.filter(
     (i) =>
       (!wearOnly || i.wear) &&
@@ -37,6 +44,7 @@ export function CustomerEpc({
         v.toLowerCase().includes(q.trim().toLowerCase()),
       ),
   );
+  const markers = visible.filter((i) => !onlySelected || i.item === selected);
   function download() {
     const lines = [
       ["Item", "Part number", "Description", "Quantity per set"],
@@ -83,6 +91,13 @@ export function CustomerEpc({
         >
           {wide ? "Show side panel" : "Expand diagram"}
         </button>
+        <button
+          className="button secondary"
+          aria-pressed={onlySelected}
+          onClick={() => setOnlySelected(!onlySelected)}
+        >
+          {onlySelected ? "Show all markers" : "Show selected marker only"}
+        </button>
       </div>
       <p>
         {preview
@@ -93,8 +108,16 @@ export function CustomerEpc({
         <div className="epc-viewport">
           <div className="epc-stage" style={{ width: zoom + "%" }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={image} alt="Authorized exploded assembly diagram" />
-            {visible.flatMap((i) =>
+            <img
+              src={image}
+              alt="Authorized exploded assembly diagram"
+              onLoad={(event) => {
+                const img = event.currentTarget;
+                if (img.naturalHeight)
+                  setAspect(img.naturalWidth / img.naturalHeight);
+              }}
+            />
+            {markers.flatMap((i) =>
               i.points.map((p, index) => (
                 <button
                   type="button"
@@ -107,7 +130,10 @@ export function CustomerEpc({
                   style={{ left: p.x + "%", top: p.y + "%" }}
                   aria-label={"Item " + i.item + ": " + i.name}
                   aria-pressed={selected === i.item}
-                  onClick={() => setSelected(i.item)}
+                  onClick={() => {
+                    setSelected(i.item);
+                    setPointIndex(index);
+                  }}
                 >
                   {i.item}
                 </button>
@@ -122,6 +148,72 @@ export function CustomerEpc({
           <p className="part-number">{part.number}</p>
           <p>Quantity per set: {part.quantity ?? "Unknown"}</p>
           {part.wear && <p>Wear and tear part (catalogue classification)</p>}
+          <figure className="epc-component-focus">
+            <svg
+              role="img"
+              aria-label={"Magnified diagram region for " + part.name}
+              viewBox={`${focusX} ${focusY} ${focusSize} ${focusSize}`}
+              preserveAspectRatio="none"
+              style={{ width: "100%", aspectRatio: aspect }}
+            >
+              <image
+                href={image}
+                width={100}
+                height={100}
+                preserveAspectRatio="none"
+              />
+              <circle
+                cx={point.x}
+                cy={point.y}
+                r={1.8}
+                fill="none"
+                stroke="#2563eb"
+                strokeWidth={2}
+                vectorEffect="non-scaling-stroke"
+              />
+            </svg>
+            <figcaption>
+              Magnified source region near marker {part.item}. Not an isolated
+              component image; check the actual part against the source.
+            </figcaption>
+          </figure>
+          {part.points.length > 1 && (
+            <label>
+              Component marker position
+              <select
+                value={pointIndex}
+                onChange={(event) => setPointIndex(Number(event.target.value))}
+              >
+                {part.points.map((_, index) => (
+                  <option key={index} value={index}>
+                    Position {index + 1}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {!preview && (
+            <>
+              {part.media ? (
+                <figure className="epc-component-focus">
+                  <a href={"/api/media/" + part.media.id}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={"/api/media/" + part.media.id + "?thumb=1"}
+                      alt={"Approved component image: " + part.name}
+                    />
+                  </a>
+                  <figcaption>
+                    Approved{" "}
+                    {part.media.illustrative ? "illustrative" : "technical"}{" "}
+                    image · {part.media.view_type}
+                  </figcaption>
+                </figure>
+              ) : (
+                <p>No approved individual component image yet.</p>
+              )}
+            </>
+          )}
           {!preview && (
             <>
               <Link
@@ -188,7 +280,10 @@ export function CustomerEpc({
             key={i.item}
             type="button"
             aria-pressed={selected === i.item}
-            onClick={() => setSelected(i.item)}
+            onClick={() => {
+              setSelected(i.item);
+              setPointIndex(0);
+            }}
           >
             <strong>
               {i.item} · {i.name}
