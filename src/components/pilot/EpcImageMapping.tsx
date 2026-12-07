@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, type FormEvent, type MouseEvent } from "react";
-import { useRouter } from "next/navigation";
 import { epcRegion, type EpcItem } from "@/modules/epc/schema";
 
 type Point = EpcItem["points"][number];
@@ -22,7 +21,6 @@ export function EpcImageMapping({
   revision: string;
   items: EpcItem[];
 }) {
-  const router = useRouter();
   const [image, setImage] = useState("");
   const [mappings, setMappings] = useState<Mapping[]>([]);
   const [selected, setSelected] = useState(0);
@@ -122,7 +120,7 @@ export function EpcImageMapping({
       setMessage("Diagram replaced privately. Review before releasing.");
       setImage("");
       setMappings([]);
-      router.refresh();
+      window.location.reload();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Replacement failed");
     } finally {
