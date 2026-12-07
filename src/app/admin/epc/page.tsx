@@ -69,13 +69,17 @@ export default async function EpcPage({
       {selected && !selected.archived && (
         <details className="workspace-panel">
           <summary>Replace diagram and map components</summary>
-          <EpcImageMapping
-            key={selected.id + ":" + selected.revision}
-            org={org.id}
-            id={selected.id}
-            revision={selected.revision}
-            items={selected.items}
-          />
+          {selected.replacementReady ? (
+            <EpcImageMapping
+              key={selected.id + ":" + selected.revision}
+              org={org.id}
+              id={selected.id}
+              revision={selected.revision}
+              items={selected.items}
+            />
+          ) : (
+            <p>Image replacement requires the staging database migration.</p>
+          )}
         </details>
       )}
       {selected && !selected.archived && (
