@@ -30,6 +30,7 @@ export function EpcImageMapping({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [zoom, setZoom] = useState(100);
+  const [trim, setTrim] = useState({ left: 0, top: 0, right: 0, bottom: 0 });
   const total = items.reduce((n, i) => n + i.points.length, 0);
   const done = mappings.reduce(
     (n, i) => n + i.points.filter(Boolean).length,
@@ -48,6 +49,50 @@ export function EpcImageMapping({
     setMarker(0);
     setCorner(null);
     setMode("marker");
+  }
+
+  async function trimImage() {
+    if (!image || busy) return;
+    if (done || mappings.some((m) => m.region)) {
+      if (!window.confirm("Trimming resets all marker and region mappings. Continue?")) return;
+    }
+    if (
+      Object.values(trim).some((n) => !Number.isFinite(n) || n < 0 || n > 90) ||
+      trim.left + trim.right >= 95 ||
+      trim.top + trim.bottom >= 95
+    ) {
+      setMessage("Choose valid margins leaving at least 5% of the image.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const img = new Image();
+      img.src = image;
+      await img.decode();
+      if (img.naturalWidth * img.naturalHeight > 16000000)
+        throw Error("Image exceeds 16 megapixels.");
+      const x = Math.floor((img.naturalWidth * trim.left) / 100);
+      const y = Math.floor((img.naturalHeight * trim.top) / 100);
+      const width = Math.floor((img.naturalWidth * (100 - trim.left - trim.right)) / 100);
+      const height = Math.floor((img.naturalHeight * (100 - trim.top - trim.bottom)) / 100);
+      if (!width || !height) throw Error("Crop is too small.");
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw Error("Image processing unavailable.");
+      ctx.drawImage(img, x, y, width, height, 0, 0, width, height);
+      const cropped = canvas.toDataURL("image/webp", 0.9);
+      if (cropped.length > 466690) throw Error("Trimmed image exceeds 350 KB. Compress the source before uploading.");
+      setImage(cropped);
+      resetMapping();
+      setTrim({ left: 0, top: 0, right: 0, bottom: 0 });
+      setMessage("Margins trimmed. Place all markers on the new image.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Unable to trim image.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   function place(event: MouseEvent<HTMLButtonElement>) {
@@ -97,23 +142,26 @@ export function EpcImageMapping({
     if (!window.confirm("Replace the diagram and withdraw its customer release?")) return;
     setBusy(true);
     try {
+      const body = JSON.stringify({
+        operation: "replace-image",
+        id,
+        revision,
+        image: image.split(",")[1],
+        source: fields.get("source"),
+        rights: fields.get("rights"),
+        confirmPrivate: fields.get("confirm") === "on",
+        confirmation: fields.get("confirmation"),
+        mappings,
+      });
+      if (new TextEncoder().encode(body).length > 512000)
+        throw Error("Image and mapping package exceeds the request limit. Compress your image and remap.");
       const response = await fetch("/api/v1/workspace/epc", {
         method: "POST",
         headers: {
           "content-type": "application/json",
           "x-organization": org,
         },
-        body: JSON.stringify({
-          operation: "replace-image",
-          id,
-          revision,
-          image: image.split(",")[1],
-          source: fields.get("source"),
-          rights: fields.get("rights"),
-          confirmPrivate: fields.get("confirm") === "on",
-          confirmation: fields.get("confirmation"),
-          mappings,
-        }),
+        body,
       });
       const result = await response.json();
       if (!response.ok) throw Error(result.error ?? "Replacement failed");
@@ -135,7 +183,7 @@ export function EpcImageMapping({
         identities and quantities are preserved. Every marker must be placed on
         the new image. Optional component regions are separate from markers.
       </p>
-      <fieldset disabled={busy}>
+      <fieldset disabled={busy} className="min-w-0">
         <label>
           Replacement PNG, JPEG or WebP (up to 350 KB)
           <input
@@ -154,6 +202,7 @@ export function EpcImageMapping({
               reader.onload = () => {
                 setImage(String(reader.result));
                 resetMapping();
+                setTrim({ left: 0, top: 0, right: 0, bottom: 0 });
                 setMessage("");
               };
               reader.readAsDataURL(file);
@@ -162,6 +211,17 @@ export function EpcImageMapping({
         </label>
         {image && mapped && (
           <>
+            <details>
+              <summary>Trim image margins (optional)</summary>
+              <p>Enter percentages to remove before mapping the components.</p>
+              {(["left", "top", "right", "bottom"] as const).map((side) => (
+                <label key={side}>
+                  {side} margin (%)
+                  <input type="number" min={0} max={90} step={0.5} value={trim[side]} onChange={(event) => setTrim((old) => ({ ...old, [side]: Number(event.target.value) }))} />
+                </label>
+              ))}
+              <button type="button" className="button secondary" onClick={() => void trimImage()}>Trim margins</button>
+            </details>
             <p>{done} of {total} markers placed · {mappings.filter((m) => m.region).length} regions mapped</p>
             <label>
               Component to map
