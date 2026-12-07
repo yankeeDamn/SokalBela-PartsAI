@@ -95,6 +95,11 @@ export async function epcAction(ctx: Context, fields: Record<string, unknown>) {
   }
   const id = uuid.parse(fields.id);
   if (op === "replace-image") {
+    const capability = await ctx.db.query(
+      "SELECT has_column_privilege(current_user,'public.epc_assemblies','image','UPDATE') AND has_column_privilege(current_user,'public.epc_assemblies','source','UPDATE') AND has_column_privilege(current_user,'public.epc_assemblies','rights','UPDATE') AS ready",
+    );
+    if (!capability.rows[0].ready)
+      throw new Problem(503, "Image replacement migration is not installed");
     const input = replacement.parse(fields);
     if (fields.confirmPrivate !== true || fields.confirmation !== "REPLACE")
       throw new Problem(400, "Confirm rights and reviewed marker positions");
@@ -202,6 +207,11 @@ export async function epcData(ctx: Context, requested?: string) {
       ).rows[0]
     : undefined;
   if (!selected) return { manufacturers, assemblies, selected: null };
+  const replacementReady = (
+    await ctx.db.query(
+      "SELECT has_column_privilege(current_user,'public.epc_assemblies','image','UPDATE') AND has_column_privilege(current_user,'public.epc_assemblies','source','UPDATE') AND has_column_privilege(current_user,'public.epc_assemblies','rights','UPDATE') AS ready",
+    )
+  ).rows[0].ready === true;
   const items = epcItems.parse(selected.items);
   const numbers = items.map((i) => i.number.toLowerCase()).filter(Boolean);
   const matches = (
@@ -242,6 +252,7 @@ export async function epcData(ctx: Context, requested?: string) {
       id: String(selected.id),
       title: String(selected.title),
       revision: String(selected.revision),
+      replacementReady,
       source: String(selected.source),
       rights: String(selected.rights),
       archived: Boolean(selected.archived),
