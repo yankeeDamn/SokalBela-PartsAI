@@ -56,6 +56,7 @@ export function EpcImageMapping({
     Record<string, NonNullable<EpcItem["region"]>>
   >({});
   const [regionExcluded, setRegionExcluded] = useState<string[]>([]);
+  const [regionMode, setRegionMode] = useState<"dark" | "color">("dark");
   const [formChange, setFormChange] = useState(0);
   const formRef = useRef<HTMLFormElement>(null);
   const autoSubmitRef = useRef<HTMLButtonElement>(null);
@@ -268,7 +269,7 @@ export function EpcImageMapping({
         m.points[0] ?? (Object.hasOwn(labels, m.item) ? labels[m.item] : null);
       return point ? [{ item: m.item, point }] : [];
     });
-    const result = await readRegionSuggestions(image, anchors);
+    const result = await readRegionSuggestions(image, anchors, regionMode);
     const valid = Object.fromEntries(
       Object.entries(result).filter(
         ([, region]) => epcRegion.safeParse(region).success,
@@ -664,10 +665,30 @@ export function EpcImageMapping({
               OCR suggestions locate printed labels. Component-center
               suggestions use reviewed regions instead. Check all positions.
             </p>
+            <label>
+              Component artwork detection
+              <select
+                value={regionMode}
+                disabled={busy}
+                onChange={(event) => {
+                  setRegionMode(
+                    event.target.value === "color" ? "color" : "dark",
+                  );
+                  setRegionSuggestions({});
+                  setRegionExcluded([]);
+                }}
+              >
+                <option value="dark">Dark or monochrome artwork</option>
+                <option value="color">
+                  Color artwork (ignore neutral lines)
+                </option>
+              </select>
+            </label>
             <div className="actions">
               <button
                 type="button"
                 className="button secondary"
+                disabled={busy}
                 onClick={() => void detectRegions()}
               >
                 Suggest component regions
@@ -714,6 +735,19 @@ export function EpcImageMapping({
                         }
                       />{" "}
                       Component {item}
+                      <svg
+                        role="img"
+                        aria-label={"Suggested crop for " + item}
+                        viewBox={`${regionSuggestions[item].x} ${regionSuggestions[item].y} ${regionSuggestions[item].width} ${regionSuggestions[item].height}`}
+                        style={{ width: 100, height: 72 }}
+                      >
+                        <image
+                          href={image}
+                          width={100}
+                          height={100}
+                          preserveAspectRatio="none"
+                        />
+                      </svg>
                     </label>
                   ))}
                 </div>
