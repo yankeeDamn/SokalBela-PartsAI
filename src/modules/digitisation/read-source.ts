@@ -112,7 +112,7 @@ export async function readSourcePage(file: File, requestedPage: number) {
         viewport,
         annotationMode: pdf.AnnotationMode.DISABLE,
       }).promise;
-      return { ...(await readMarkings(canvas)), pages: doc.numPages };
+      return { ...(await readMarkings(canvas)), pages };
     } finally {
       canvas.width = canvas.height = 0;
     }
