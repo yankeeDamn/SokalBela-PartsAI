@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent, type MouseEvent } from "react";
-import { epcRegion, type EpcItem } from "@/modules/epc/schema";
+import { epcRegion, type EpcDraftData, type EpcItem } from "@/modules/epc/schema";
 
 type Point = EpcItem["points"][number];
 type Mapping = {
@@ -15,14 +15,18 @@ export function EpcImageMapping({
   id,
   revision,
   items,
+  draft,
 }: {
   org: string;
   id: string;
   revision: string;
   items: EpcItem[];
+  draft: (EpcDraftData & { image: string }) | null;
 }) {
-  const [image, setImage] = useState("");
-  const [mappings, setMappings] = useState<Mapping[]>([]);
+  const [image, setImage] = useState(draft?.image ?? "");
+  const [imageChanged, setImageChanged] = useState(false);
+  const [mappings, setMappings] = useState<Mapping[]>(draft?.mappings ?? []);
+  const [advance, setAdvance] = useState(true);
   const [selected, setSelected] = useState(0);
   const [marker, setMarker] = useState(0);
   const [mode, setMode] = useState<"marker" | "region">("marker");
@@ -95,6 +99,7 @@ export function EpcImageMapping({
       if (cropped.length > 6666691)
         throw Error("Trimmed image exceeds 5 MB. Export a smaller source.");
       setImage(cropped);
+      setImageChanged(true);
       resetMapping();
       setTrim({ left: 0, top: 0, right: 0, bottom: 0 });
       setMessage("Margins trimmed. Place all markers on the new image.");
@@ -146,27 +151,38 @@ export function EpcImageMapping({
       ),
     );
     if (marker + 1 < mapped.points.length) setMarker(marker + 1);
+    else if (advance && selected + 1 < items.length) {
+      setSelected(selected + 1);
+      setMarker(0);
+      setCorner(null);
+    }
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || !image || done !== total) return;
+    if (busy || !image) return;
+    const finish = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "finish";
+    if (finish && done !== total) {
+      setMessage("Place every marker before completing the replacement.");
+      return;
+    }
     const fields = new FormData(event.currentTarget);
     if (
-      !window.confirm("Replace the diagram and withdraw its customer release?")
+      !window.confirm(finish ? "Complete the reviewed replacement privately?" : "Save your private draft and withdraw any customer release?")
     )
       return;
     setBusy(true);
     try {
       const body = JSON.stringify({
-        operation: "replace-image",
+        operation: finish ? "finish-replacement-draft" : "save-replacement-draft",
         id,
         revision,
-        image: image.split(",")[1],
+        ...(imageChanged ? { image: image.split(",")[1] } : {}),
         source: fields.get("source"),
         rights: fields.get("rights"),
         confirmPrivate: fields.get("confirm") === "on",
         confirmation: fields.get("confirmation"),
+        reviewed: fields.get("reviewed") === "on",
         mappings,
       });
       if (new TextEncoder().encode(body).length > 7600000)
@@ -183,7 +199,7 @@ export function EpcImageMapping({
       });
       const result = await response.json();
       if (!response.ok) throw Error(result.error ?? "Replacement failed");
-      setMessage("Diagram replaced privately. Review before releasing.");
+      setMessage(finish ? "Diagram replaced privately. Review before releasing." : "Private draft saved. Resume mapping from this assembly.");
       setImage("");
       setMappings([]);
       window.location.reload();
@@ -198,9 +214,8 @@ export function EpcImageMapping({
     <form className="task" onSubmit={save}>
       <p>
         Upload an independently created or authorized illustration. Existing
-        part identities and quantities are preserved. Every marker must be
-        placed on the new image. Optional component regions are separate from
-        markers.
+        part identities and quantities are preserved. Save your private draft
+        at any stage. Complete and review every marker before customer release.
       </p>
       <fieldset disabled={busy} className="min-w-0">
         <label>
@@ -208,18 +223,19 @@ export function EpcImageMapping({
           <input
             type="file"
             accept="image/png,image/jpeg,image/webp"
-            required
+            required={!image}
             onChange={(event) => {
-              setImage("");
-              setMappings([]);
               const file = event.target.files?.[0];
-              if (!file || file.size > 5000000) {
+              if (!file) return;
+              if (file.size > 5000000) {
                 setMessage("Choose an upright PNG, JPEG or WebP up to 5 MB.");
                 return;
               }
+              if (image && !window.confirm("Choose a new image and reset the current marker mapping?")) return;
               const reader = new FileReader();
               reader.onload = () => {
                 setImage(String(reader.result));
+                setImageChanged(true);
                 resetMapping();
                 setTrim({ left: 0, top: 0, right: 0, bottom: 0 });
                 setMessage("");
@@ -230,6 +246,7 @@ export function EpcImageMapping({
             }}
           />
         </label>
+        {draft && <p>Saved private draft loaded. Continue from your previous mapping.</p>}
         {image && mapped && (
           <>
             <details>
@@ -266,6 +283,9 @@ export function EpcImageMapping({
               {mappings.filter((m) => m.region).length} regions mapped
             </p>
             <label>
+              <input type="checkbox" checked={advance} onChange={(event) => setAdvance(event.target.checked)} /> Automatically advance to the next component
+            </label>
+            <label>
               Component to map
               <select
                 value={selected}
@@ -277,7 +297,7 @@ export function EpcImageMapping({
               >
                 {items.map((i, index) => (
                   <option key={i.item} value={index}>
-                    {i.item} · {i.name} · {i.number}
+                    {i.item} · {i.name} · {i.number} · {mappings[index]?.points.every(Boolean) ? "Mapped" : "Pending"}
                   </option>
                 ))}
               </select>
@@ -415,15 +435,14 @@ export function EpcImageMapping({
         )}
         <label>
           Replacement source attribution
-          <input name="source" maxLength={1200} required />
+          <input name="source" defaultValue={draft?.source} maxLength={1200} required />
         </label>
         <label>
           Replacement usage rights
-          <input name="rights" maxLength={1200} required />
+          <input name="rights" defaultValue={draft?.rights} maxLength={1200} required />
         </label>
         <label>
-          <input type="checkbox" name="confirm" required /> I have reviewed all
-          positions and confirmed authorized private use.
+          <input type="checkbox" name="confirm" required /> I confirm authorized private use.
         </label>
         <label>
           Type REPLACE to confirm withdrawal and replacement
@@ -431,10 +450,24 @@ export function EpcImageMapping({
         </label>
         <button
           className="button primary"
+          type="submit"
+          value="draft"
+          disabled={busy || !image}
+        >
+          {busy ? "Saving…" : "Save private draft"}
+        </button>
+        <label>
+          <input type="checkbox" name="reviewed" /> I reviewed all marker positions for the completed replacement.
+        </label>
+        <button
+          className="button secondary"
+          type="submit"
+          value="finish"
           disabled={busy || !image || done !== total}
         >
-          {busy ? "Processing image…" : "Save replacement privately"}
+          Complete replacement privately
         </button>
+        {done !== total && <p>{total - done} marker positions remain before completion.</p>}
       </fieldset>
       <output role="status">{message}</output>
     </form>
