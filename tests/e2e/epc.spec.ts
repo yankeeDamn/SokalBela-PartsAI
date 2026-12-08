@@ -138,9 +138,10 @@ test("private EPC links existing parts and rejects other workspaces", async ({
     ).toBe(413);
     const hdId = (await success(admin.c, hdPath, hdPayload, org)).id;
     const hdStored = (
-      await db.query("SELECT image,published_at FROM epc_assemblies WHERE id=$1", [
-        hdId,
-      ])
+      await db.query(
+        "SELECT image,published_at FROM epc_assemblies WHERE id=$1",
+        [hdId],
+      )
     ).rows[0];
     expect(hdStored.image.length).toBeLessThanOrEqual(3000000);
     expect(hdStored.published_at).toBeNull();
@@ -178,7 +179,7 @@ test("private EPC links existing parts and rejects other workspaces", async ({
         "x-source": "Original fixture artwork",
         "x-rights": "Internal testing",
       },
-      data: Buffer.from(payload.image, "base64"),
+      data: hdPng,
     });
     expect(media.status()).toBe(201);
     const mediaId = (await media.json()).id;
