@@ -161,6 +161,13 @@ async function replacementDraft(
   return { id, draft: !finish, revision: saved.rows[0].revision as string };
 }
 
+async function deletionCapability(ctx: Context) {
+  const result = await ctx.db.query(
+    "SELECT has_table_privilege(current_user,'public.epc_assemblies','DELETE') AND EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='epc_assemblies' AND policyname='epc_delete_archived') AS ready",
+  );
+  return result.rows[0].ready === true;
+}
+
 export async function epcAction(
   ctx: Context,
   fields: Record<string, unknown>,
@@ -179,6 +186,7 @@ export async function epcAction(
       "save-replacement-draft",
       "finish-replacement-draft",
       "discard-replacement-draft",
+      "delete-archived",
     ])
     .parse(fields.operation);
   if (op === "save-replacement-draft" || op === "finish-replacement-draft") {
@@ -230,6 +238,28 @@ export async function epcAction(
     return r.rows[0];
   }
   const id = uuid.parse(fields.id);
+  if (op === "delete-archived") {
+    if (!(await deletionCapability(ctx)))
+      throw new Problem(503, "Catalogue deletion requires migration 016");
+    if (fields.confirmation !== "DELETE")
+      throw new Problem(400, "Type DELETE to confirm permanent deletion");
+    const revision = z.string().min(1).max(100).parse(fields.revision);
+    const current = await ctx.db.query(
+      "SELECT archived_at,published_at,updated_at::text AS revision FROM epc_assemblies WHERE id=$1 AND org_id=$2 FOR UPDATE",
+      [id, ctx.org],
+    );
+    if (!current.rowCount) throw new Problem(404, "Assembly unavailable");
+    const row = current.rows[0];
+    if (!row.archived_at || row.published_at || row.revision !== revision)
+      throw new Problem(409, "Archive the assembly and refresh before deletion");
+    const deleted = await ctx.db.query(
+      "DELETE FROM epc_assemblies WHERE id=$1 AND org_id=$2 AND archived_at IS NOT NULL AND published_at IS NULL RETURNING id",
+      [id, ctx.org],
+    );
+    if (!deleted.rowCount) throw new Problem(409, "Assembly not deleted");
+    await audit(ctx, "epc-delete-archived", id);
+    return { id };
+  }
   if (op === "discard-replacement-draft") {
     if (!(await draftCapability(ctx)))
       throw new Problem(503, "Replacement drafts require migration 015");
@@ -401,6 +431,7 @@ export async function epcData(ctx: Context, requested?: string) {
       )
     ).rows[0].ready === true;
   const draftReady = await draftCapability(ctx);
+  const deletionReady = await deletionCapability(ctx);
   const draftRow = draftReady
     ? (
         await ctx.db.query(
@@ -459,6 +490,7 @@ export async function epcData(ctx: Context, requested?: string) {
       revision: String(selected.revision),
       replacementReady,
       draftReady,
+      deletionReady,
       draft,
       source: String(selected.source),
       rights: String(selected.rights),
