@@ -163,8 +163,9 @@ export default async function EpcPage({
           <section>
             <h3>Publication readiness by component</h3>
             {Array.from(readinessGroups.entries())
-              .sort(([a], [b]) =>
-                Number(a === "Eligible") - Number(b === "Eligible"),
+              .sort(
+                ([a], [b]) =>
+                  Number(a === "Eligible") - Number(b === "Eligible"),
               )
               .map(([reason, references]) => (
                 <details key={reason} open={reason !== "Eligible"}>
@@ -172,7 +173,9 @@ export default async function EpcPage({
                     {reason} ({references.length})
                   </summary>
                   {references.map((reference) => {
-                    const item = selected.items.find((i) => i.item === reference);
+                    const item = selected.items.find(
+                      (i) => i.item === reference,
+                    );
                     const part = selected.links.find(
                       (l) => l.item === reference,
                     )?.part;
@@ -215,7 +218,9 @@ export default async function EpcPage({
               />
             </>
           ) : eligibleCount === 0 ? (
-            <p role="status">Resolve at least one master part before release.</p>
+            <p role="status">
+              Resolve at least one master part before release.
+            </p>
           ) : (
             <Task
               key={selected.revision}
@@ -232,7 +237,10 @@ export default async function EpcPage({
                   key: "releaseMode",
                   label: "Publication scope",
                   options: [
-                    { id: "complete", name: "Require every component eligible" },
+                    {
+                      id: "complete",
+                      name: "Require every component eligible",
+                    },
                     {
                       id: "eligible",
                       name: "Release only currently eligible components",
