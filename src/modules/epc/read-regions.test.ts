@@ -1,0 +1,63 @@
+import { describe, expect, it } from "vitest";
+import {
+  applyRegionSuggestions,
+  markersFromRegions,
+  suggestRegions,
+} from "./read-regions";
+
+function diagram() {
+  const pixels = new Uint8ClampedArray(100 * 100 * 4).fill(255);
+  for (const left of [10, 60]) {
+    for (let y = 30; y < 50; y++) {
+      for (let x = left; x < left + 20; x++) {
+        const i = (y * 100 + x) * 4;
+        pixels[i] = pixels[i + 1] = pixels[i + 2] = 0;
+      }
+    }
+  }
+  return pixels;
+}
+
+describe("region suggestions", () => {
+  it("detects separate artwork bounds near unique anchors", () => {
+    expect(
+      suggestRegions(diagram(), 100, 100, [
+        { item: "1", point: { x: 20, y: 40 } },
+        { item: "2", point: { x: 70, y: 40 } },
+        { item: "3", point: { x: 95, y: 95 } },
+      ]),
+    ).toEqual({
+      "1": { x: 10, y: 30, width: 20, height: 20 },
+      "2": { x: 60, y: 30, width: 20, height: 20 },
+    });
+  });
+
+  it("does not assign the same artwork to multiple references", () => {
+    expect(
+      suggestRegions(diagram(), 100, 100, [
+        { item: "1", point: { x: 20, y: 40 } },
+        { item: "2", point: { x: 22, y: 40 } },
+      ]),
+    ).toEqual({});
+  });
+
+  it("keeps existing crops and points and only accepts selected crops", () => {
+    const region = { x: 10, y: 30, width: 20, height: 20 };
+    const point = { x: 1, y: 2 };
+    const mappings = [
+      { item: "1", points: [point], region },
+      { item: "2", points: [null] },
+      { item: "3", points: [null] },
+      { item: "4", points: [null, null], region },
+    ];
+    const next = applyRegionSuggestions(
+      mappings,
+      { "1": { ...region, x: 50 }, "2": region, "3": region },
+      ["1", "2"],
+    );
+    expect(next[0]).toBe(mappings[0]);
+    expect(next[1]).toEqual({ ...mappings[1], region });
+    expect(next[2]).toBe(mappings[2]);
+    expect(markersFromRegions(next)).toEqual({ "2": { x: 20, y: 40 } });
+  });
+});
