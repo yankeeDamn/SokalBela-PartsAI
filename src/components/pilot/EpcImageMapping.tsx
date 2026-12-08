@@ -312,7 +312,7 @@ export function EpcImageMapping({
   async function detectMarkers() {
     if (!image || busy) return;
     setBusy(true);
-    setMessage("Reading diagram labels and crop regions locally…");
+    setMessage("Scanning labels, including enlarged numeric tiles…");
     setSuggestions({});
     setExcluded([]);
     setRegionSuggestions({});
@@ -658,6 +658,7 @@ export function EpcImageMapping({
                 </button>
               </details>
             )}
+            {message && <p aria-live="polite">{message}</p>}
             {pending.length > 0 && (
               <details open>
                 <summary>Review {pending.length} suggested positions</summary>
