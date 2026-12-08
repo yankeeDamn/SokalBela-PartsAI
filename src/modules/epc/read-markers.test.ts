@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   applyMarkerSuggestions,
   markerSuggestions,
+  markerSuggestionsAcrossReads,
+  markerScanBounds,
   mergeMarkerReads,
   normalizeMarkerLabel,
   nextPendingMarker,
@@ -95,5 +97,46 @@ describe("circled label fallback", () => {
         { "13": { x: 10.5, y: 20 }, "38": { x: 50, y: 60 } },
       ]),
     ).toEqual({ "13": { x: 10, y: 20 } });
+  });
+});
+
+
+describe("OCR scan area and cross-pass ambiguity", () => {
+  it("excludes table margins while preserving full-image coordinates", () => {
+    expect(
+      markerScanBounds(1000, 800, {
+        left: 10,
+        top: 5,
+        right: 30,
+        bottom: 15,
+      }),
+    ).toEqual({ x: 100, y: 40, w: 600, h: 640 });
+    expect(() =>
+      markerScanBounds(1000, 800, {
+        left: 50,
+        right: 50,
+        top: 0,
+        bottom: 0,
+      }),
+    ).toThrow();
+  });
+
+  it("does not resurrect a duplicate label from a later tile", () => {
+    const word = (text: string, x: number, confidence = 95) => ({
+      text,
+      confidence,
+      bbox: { x0: x, y0: 30, x1: x + 2, y1: 32 },
+    });
+    expect(
+      markerSuggestionsAcrossReads(
+        [
+          [word("1", 10), word("1", 80), word("2", 25)],
+          [word("1", 10), word("2", 25.2, 90)],
+        ],
+        ["1", "2"],
+        100,
+        100,
+      ),
+    ).toEqual({ "2": { x: 26, y: 31 } });
   });
 });
