@@ -24,6 +24,14 @@ export default async function EpcPage({
   );
   const scope = "?org=" + org.id;
   const selected = data.selected;
+  const eligibleCount =
+    selected?.readiness.filter((r) => r.reason === "Eligible").length ?? 0;
+  const readinessGroups = new Map<string, string[]>();
+  for (const entry of selected?.readiness ?? []) {
+    const group = readinessGroups.get(entry.reason) ?? [];
+    group.push(entry.item);
+    readinessGroups.set(entry.reason, group);
+  }
   return (
     <main id="main" className="content management-page portal-page">
       <header className="portal-hero">
@@ -66,6 +74,79 @@ export default async function EpcPage({
           </article>
         ))}
       </section>
+      {selected && (
+        <section className="workspace-panel">
+          <h2>Manage catalogue</h2>
+          <p>{selected.title}</p>
+          <p>
+            Archive before deleting. Permanent deletion removes only this
+            assembly diagram, its component mappings and replacement draft.
+            Master parts and other catalogues are preserved.
+          </p>
+          {!selected.archived && !selected.draft && (
+            <Task
+              title="Archive selected catalogue"
+              op="epc"
+              org={org.id}
+              fixed={{ operation: "archive", id: selected.id }}
+            />
+          )}
+          {selected.archived && selected.deletionReady && (
+            <Task
+              key={selected.revision}
+              title="Permanently delete catalogue"
+              op="epc"
+              org={org.id}
+              fixed={{
+                operation: "delete-archived",
+                id: selected.id,
+                revision: selected.revision,
+              }}
+              fields={[
+                { key: "confirmation", label: "Type DELETE to confirm" },
+              ]}
+            />
+          )}
+          {!selected.deletionReady && (
+            <p>Permanent deletion requires database migration 016.</p>
+          )}
+        </section>
+      )}
+      {selected?.draft && (
+        <section className="workspace-panel">
+          <h2>Manage saved replacement draft</h2>
+          <p>
+            Archive to keep this draft for later, or discard only the
+            replacement image and mapping progress. The original assembly and
+            master parts are preserved. Discard does not republish the original.
+          </p>
+          <Task
+            title={selected.archived ? "Restore assembly" : "Archive assembly"}
+            op="epc"
+            org={org.id}
+            fixed={{
+              operation: selected.archived ? "restore" : "archive",
+              id: selected.id,
+            }}
+          />
+          {!selected.archived && (
+            <Task
+              key={selected.revision}
+              title="Discard replacement draft"
+              op="epc"
+              org={org.id}
+              fixed={{
+                operation: "discard-replacement-draft",
+                id: selected.id,
+                revision: selected.revision,
+              }}
+              fields={[
+                { key: "confirmation", label: "Type DISCARD to confirm" },
+              ]}
+            />
+          )}
+        </section>
+      )}
       {selected && !selected.archived && (
         <details className="workspace-panel" open={Boolean(selected.draft)}>
           <summary>Replace diagram and map components</summary>
@@ -93,9 +174,10 @@ export default async function EpcPage({
             fitment approval.
           </p>
           <p>
-            {selected.readiness.filter((r) => r.reason === "Eligible").length}{" "}
-            eligible component entries out of {selected.items.length}. Display
-            rights and mappings still require manual confirmation.
+            {eligibleCount} eligible component entries out of{" "}
+            {selected.items.length}. {selected.items.length - eligibleCount}{" "}
+            require attention. Display rights and mappings still require manual
+            confirmation.
           </p>
           {selected.draft ? (
             <p role="status">
@@ -116,26 +198,47 @@ export default async function EpcPage({
               Customer Preview
             </Link>
           )}
-          <details>
-            <summary>Publication readiness by component</summary>
-            {selected.readiness.map((r) => {
-              const item = selected.items.find((i) => i.item === r.item);
-              const part = selected.links.find((l) => l.item === r.item)?.part;
-              return (
-                <article key={r.item}>
-                  <strong>
-                    {r.item} · {item?.number} · {item?.name}
-                  </strong>
-                  <p>{r.reason}</p>
-                  {part && (
-                    <Link href={"/admin/parts/" + scope + "&part=" + part.id}>
-                      Review master part and permission
-                    </Link>
-                  )}
-                </article>
-              );
-            })}
-          </details>
+          <section>
+            <h3>Publication readiness by component</h3>
+            {Array.from(readinessGroups.entries())
+              .sort(
+                ([a], [b]) =>
+                  Number(a === "Eligible") - Number(b === "Eligible"),
+              )
+              .map(([reason, references]) => (
+                <details key={reason} open={reason !== "Eligible"}>
+                  <summary>
+                    {reason} ({references.length})
+                  </summary>
+                  {references.map((reference) => {
+                    const item = selected.items.find(
+                      (i) => i.item === reference,
+                    );
+                    const part = selected.links.find(
+                      (l) => l.item === reference,
+                    )?.part;
+                    return (
+                      <article key={reference}>
+                        <strong>
+                          {reference} · {item?.number} · {item?.name}
+                        </strong>
+                        {part && (
+                          <p>
+                            <Link
+                              href={
+                                "/admin/parts/" + scope + "&part=" + part.id
+                              }
+                            >
+                              Review master part and permission
+                            </Link>
+                          </p>
+                        )}
+                      </article>
+                    );
+                  })}
+                </details>
+              ))}
+          </section>
           {selected.draft ? (
             <p>
               Customer release is blocked while a replacement draft is pending.
@@ -152,13 +255,36 @@ export default async function EpcPage({
                 fixed={{ operation: "unpublish", id: selected.id }}
               />
             </>
+          ) : eligibleCount === 0 ? (
+            <p role="status">
+              Resolve at least one master part before release.
+            </p>
           ) : (
             <Task
+              key={selected.revision}
               title="Release customer assembly"
               op="epc"
               org={org.id}
-              fixed={{ operation: "publish", id: selected.id }}
+              fixed={{
+                operation: "publish",
+                id: selected.id,
+                revision: selected.revision,
+              }}
               fields={[
+                {
+                  key: "releaseMode",
+                  label: "Publication scope",
+                  options: [
+                    {
+                      id: "complete",
+                      name: "Require every component eligible",
+                    },
+                    {
+                      id: "eligible",
+                      name: "Release only currently eligible components",
+                    },
+                  ],
+                },
                 { key: "attribution", label: "Public source attribution" },
                 {
                   key: "permission",

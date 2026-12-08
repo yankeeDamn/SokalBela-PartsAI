@@ -351,7 +351,34 @@ test("private EPC links existing parts and rejects other workspaces", async ({
       { operation: "edit", id, items: expanded },
       org,
     );
-    await success(admin.c, path, release, org);
+    const reviewRevision = (
+      await db.query(
+        "SELECT updated_at::text AS revision FROM epc_assemblies WHERE id=$1",
+        [id],
+      )
+    ).rows[0].revision;
+    expect(
+      (
+        await post(
+          admin.c,
+          path,
+          { ...release, releaseMode: "complete", revision: reviewRevision },
+          org,
+        )
+      ).status(),
+    ).toBe(409);
+    expect((await outsider.c.get(publicPath)).status()).toBe(404);
+    expect(
+      (
+        await post(admin.c, path, { ...release, revision: "stale" }, org)
+      ).status(),
+    ).toBe(409);
+    await success(
+      admin.c,
+      path,
+      { ...release, releaseMode: "eligible", revision: reviewRevision },
+      org,
+    );
     const customer = await browser.newContext({
       viewport: { width: 390, height: 844 },
     });
@@ -542,6 +569,44 @@ test("private EPC links existing parts and rejects other workspaces", async ({
     await success(admin.c, path, release, org);
     await success(admin.c, path, { operation: "archive", id }, org);
     await success(admin.c, path, { operation: "restore", id }, org);
+    expect((await outsider.c.get(publicPath)).status()).toBe(404);
+    const deletionRevision = async () =>
+      (
+        await db.query(
+          "SELECT updated_at::text AS revision FROM epc_assemblies WHERE id=$1",
+          [id],
+        )
+      ).rows[0].revision;
+    const deletion = {
+      operation: "delete-archived",
+      id,
+      confirmation: "DELETE",
+      revision: await deletionRevision(),
+    };
+    expect((await post(admin.c, path, deletion, org)).status()).toBe(409);
+    await success(admin.c, path, { operation: "archive", id }, org);
+    deletion.revision = await deletionRevision();
+    expect((await post(outsider.c, path, deletion, otherOrg)).status()).toBe(
+      404,
+    );
+    expect(
+      (
+        await post(admin.c, path, { ...deletion, confirmation: "NO" }, org)
+      ).status(),
+    ).toBe(400);
+    expect(
+      (
+        await post(admin.c, path, { ...deletion, revision: "stale" }, org)
+      ).status(),
+    ).toBe(409);
+    await success(admin.c, path, deletion, org);
+    expect(
+      (await db.query("SELECT id FROM epc_assemblies WHERE id=$1", [id]))
+        .rowCount,
+    ).toBe(0);
+    expect(
+      (await db.query("SELECT id FROM parts WHERE id=$1", [part])).rowCount,
+    ).toBe(1);
     expect((await outsider.c.get(publicPath)).status()).toBe(404);
   } finally {
     await Promise.all([admin.c.dispose(), outsider.c.dispose()]);
@@ -786,6 +851,42 @@ test("replacement draft saves zero markers and resumes privately", async ({
     expect(finished.replacement_data).toBeNull();
     expect(finished.published_at).toBeNull();
     expect(finished.source).toBe("Replacement fixture");
+    await success(
+      admin.c,
+      hdPath,
+      {
+        ...draft,
+        revision: finished.revision,
+        image: image.toString("base64"),
+      },
+      org,
+    );
+    const pending = await row();
+    const discard = {
+      operation: "discard-replacement-draft",
+      id,
+      revision: pending.revision,
+      confirmation: "DISCARD",
+    };
+    expect((await post(outsider.c, path, discard, otherOrg)).status()).toBe(
+      404,
+    );
+    expect(
+      (
+        await post(admin.c, path, { ...discard, confirmation: "NO" }, org)
+      ).status(),
+    ).toBe(400);
+    expect(
+      (
+        await post(admin.c, path, { ...discard, revision: "stale" }, org)
+      ).status(),
+    ).toBe(409);
+    await success(admin.c, path, discard, org);
+    const discarded = await row();
+    expect(discarded.replacement_data).toBeNull();
+    expect(discarded.published_at).toBeNull();
+    expect(discarded.items).toEqual(finished.items);
+    expect(discarded.source).toBe(finished.source);
     expect(finished.items.map((i: { points: unknown }) => i.points)).toEqual([
       [{ x: 25, y: 35 }],
       [{ x: 70, y: 80 }],

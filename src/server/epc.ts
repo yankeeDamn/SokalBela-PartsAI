@@ -161,6 +161,13 @@ async function replacementDraft(
   return { id, draft: !finish, revision: saved.rows[0].revision as string };
 }
 
+async function deletionCapability(ctx: Context) {
+  const result = await ctx.db.query(
+    "SELECT has_table_privilege(current_user,'public.epc_assemblies','DELETE') AND EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='epc_assemblies' AND policyname='epc_delete_archived') AS ready",
+  );
+  return result.rows[0].ready === true;
+}
+
 export async function epcAction(
   ctx: Context,
   fields: Record<string, unknown>,
@@ -178,6 +185,8 @@ export async function epcAction(
       "replace-image",
       "save-replacement-draft",
       "finish-replacement-draft",
+      "discard-replacement-draft",
+      "delete-archived",
     ])
     .parse(fields.operation);
   if (op === "save-replacement-draft" || op === "finish-replacement-draft") {
@@ -229,6 +238,51 @@ export async function epcAction(
     return r.rows[0];
   }
   const id = uuid.parse(fields.id);
+  if (op === "delete-archived") {
+    if (!(await deletionCapability(ctx)))
+      throw new Problem(503, "Catalogue deletion requires migration 016");
+    if (fields.confirmation !== "DELETE")
+      throw new Problem(400, "Type DELETE to confirm permanent deletion");
+    const revision = z.string().min(1).max(100).parse(fields.revision);
+    const current = await ctx.db.query(
+      "SELECT archived_at,published_at,updated_at::text AS revision FROM epc_assemblies WHERE id=$1 AND org_id=$2 FOR UPDATE",
+      [id, ctx.org],
+    );
+    if (!current.rowCount) throw new Problem(404, "Assembly unavailable");
+    const row = current.rows[0];
+    if (!row.archived_at || row.published_at || row.revision !== revision)
+      throw new Problem(
+        409,
+        "Archive the assembly and refresh before deletion",
+      );
+    const deleted = await ctx.db.query(
+      "DELETE FROM epc_assemblies WHERE id=$1 AND org_id=$2 AND archived_at IS NOT NULL AND published_at IS NULL RETURNING id",
+      [id, ctx.org],
+    );
+    if (!deleted.rowCount) throw new Problem(409, "Assembly not deleted");
+    await audit(ctx, "epc-delete-archived", id);
+    return { id };
+  }
+  if (op === "discard-replacement-draft") {
+    if (!(await draftCapability(ctx)))
+      throw new Problem(503, "Replacement drafts require migration 015");
+    if (fields.confirmation !== "DISCARD")
+      throw new Problem(400, "Type DISCARD to remove the replacement draft");
+    const revision = z.string().min(1).max(100).parse(fields.revision);
+    const current = await ctx.db.query(
+      "SELECT updated_at::text AS revision,replacement_data IS NOT NULL AS pending FROM epc_assemblies WHERE id=$1 AND org_id=$2 AND archived_at IS NULL FOR UPDATE",
+      [id, ctx.org],
+    );
+    if (!current.rowCount) throw new Problem(404, "Assembly unavailable");
+    if (current.rows[0].revision !== revision || !current.rows[0].pending)
+      throw new Problem(409, "Draft changed. Refresh before discarding");
+    await ctx.db.query(
+      "UPDATE epc_assemblies SET replacement_image=NULL,replacement_data=NULL,public_permission=NULL,public_attribution=NULL,published_at=NULL,published_by=NULL,updated_at=now() WHERE id=$1 AND org_id=$2",
+      [id, ctx.org],
+    );
+    await audit(ctx, "epc-discard-replacement-draft", id);
+    return { id };
+  }
   if (op === "replace-image") {
     const capability = await ctx.db.query(
       "SELECT has_column_privilege(current_user,'public.epc_assemblies','image','UPDATE') AND has_column_privilege(current_user,'public.epc_assemblies','source','UPDATE') AND has_column_privilege(current_user,'public.epc_assemblies','rights','UPDATE') AS ready",
@@ -270,11 +324,20 @@ export async function epcAction(
   }
   if (op === "publish" || op === "unpublish") {
     const current = await ctx.db.query(
-      "SELECT id FROM epc_assemblies WHERE id=$1 AND org_id=$2 AND archived_at IS NULL FOR UPDATE",
+      "SELECT id,items,updated_at::text AS revision FROM epc_assemblies WHERE id=$1 AND org_id=$2 AND archived_at IS NULL FOR UPDATE",
       [id, ctx.org],
     );
     if (!current.rowCount) throw new Problem(404, "Assembly unavailable");
     if (op === "publish") {
+      const releaseMode = z
+        .enum(["eligible", "complete"])
+        .default("eligible")
+        .parse(fields.releaseMode);
+      if (
+        fields.revision !== undefined &&
+        fields.revision !== current.rows[0].revision
+      )
+        throw new Problem(409, "Assembly changed. Refresh publication review.");
       if (await draftCapability(ctx)) {
         const pending = await ctx.db.query(
           "SELECT replacement_data IS NOT NULL AS pending FROM epc_assemblies WHERE id=$1 AND org_id=$2",
@@ -297,7 +360,7 @@ export async function epcAction(
         [id, permission, attribution, ctx.user],
       );
       const eligible = await ctx.db.query(
-        "SELECT id FROM epc_customer_assembly($1)",
+        "SELECT id,jsonb_array_length(items) AS eligible FROM epc_customer_assembly($1)",
         [id],
       );
       if (!eligible.rowCount)
@@ -305,6 +368,12 @@ export async function epcAction(
           409,
           "At least one eligible published part is required",
         );
+      if (
+        releaseMode === "complete" &&
+        Number(eligible.rows[0].eligible) !==
+          epcItems.parse(current.rows[0].items).length
+      )
+        throw new Problem(409, "Some components are not eligible for release");
     } else {
       await ctx.db.query(
         "UPDATE epc_assemblies SET public_permission=NULL,public_attribution=NULL,published_at=NULL,published_by=NULL,updated_at=now() WHERE id=$1",
@@ -365,6 +434,7 @@ export async function epcData(ctx: Context, requested?: string) {
       )
     ).rows[0].ready === true;
   const draftReady = await draftCapability(ctx);
+  const deletionReady = await deletionCapability(ctx);
   const draftRow = draftReady
     ? (
         await ctx.db.query(
@@ -423,6 +493,7 @@ export async function epcData(ctx: Context, requested?: string) {
       revision: String(selected.revision),
       replacementReady,
       draftReady,
+      deletionReady,
       draft,
       source: String(selected.source),
       rights: String(selected.rights),

@@ -56,6 +56,7 @@ export function EpcImageMapping({
     Record<string, NonNullable<EpcItem["region"]>>
   >({});
   const [regionExcluded, setRegionExcluded] = useState<string[]>([]);
+  const [regionMode, setRegionMode] = useState<"dark" | "color">("dark");
   const [formChange, setFormChange] = useState(0);
   const formRef = useRef<HTMLFormElement>(null);
   const autoSubmitRef = useRef<HTMLButtonElement>(null);
@@ -69,6 +70,12 @@ export function EpcImageMapping({
   const [message, setMessage] = useState("");
   const [zoom, setZoom] = useState(100);
   const [trim, setTrim] = useState({ left: 0, top: 0, right: 0, bottom: 0 });
+  const [scanMargins, setScanMargins] = useState({
+    left: 0,
+    top: 0,
+    right: 0,
+    bottom: 0,
+  });
   const total = items.reduce((n, i) => n + i.points.length, 0);
   const done = mappings.reduce(
     (n, i) => n + i.points.filter(Boolean).length,
@@ -262,7 +269,7 @@ export function EpcImageMapping({
         m.points[0] ?? (Object.hasOwn(labels, m.item) ? labels[m.item] : null);
       return point ? [{ item: m.item, point }] : [];
     });
-    const result = await readRegionSuggestions(image, anchors);
+    const result = await readRegionSuggestions(image, anchors, regionMode);
     const valid = Object.fromEntries(
       Object.entries(result).filter(
         ([, region]) => epcRegion.safeParse(region).success,
@@ -332,6 +339,7 @@ export function EpcImageMapping({
       const result = await readMarkerSuggestions(
         image,
         items.filter((i) => i.points.length === 1).map((i) => i.item),
+        scanMargins,
       );
       setSuggestions(result);
       setMode("marker");
@@ -348,9 +356,11 @@ export function EpcImageMapping({
           regions +
           " possible crop regions. Review before accepting.",
       );
-    } catch {
+    } catch (error) {
       setMessage(
-        "Automatic detection unavailable. You can continue manual mapping.",
+        error instanceof Error && error.message.startsWith("Leave at least 5%")
+          ? error.message
+          : "Automatic detection unavailable. You can continue manual mapping.",
       );
     } finally {
       setBusy(false);
@@ -604,10 +614,39 @@ export function EpcImageMapping({
               />{" "}
               Automatically advance to the next component
             </label>
+            <details>
+              <summary>Limit OCR to diagram area (optional)</summary>
+              <p>
+                Exclude the printed parts table, title or legend from scanning
+                without cropping the original image or changing saved markers.
+                Enter the percentage to ignore from each edge.
+              </p>
+              {(["left", "top", "right", "bottom"] as const).map((side) => (
+                <label key={side}>
+                  Ignore {side} edge (%)
+                  <input
+                    type="number"
+                    step={1}
+                    disabled={busy}
+                    value={scanMargins[side]}
+                    onChange={(event) => {
+                      const value = Math.max(
+                        0,
+                        Math.min(90, Number(event.target.value)),
+                      );
+                      setScanMargins((old) => ({ ...old, [side]: value }));
+                      setSuggestions({});
+                      setExcluded([]);
+                    }}
+                  />
+                </label>
+              ))}
+            </details>
             <div className="actions">
               <button
                 type="button"
                 className="button secondary"
+                disabled={busy}
                 onClick={() => void detectMarkers()}
               >
                 Suggest numbered markers (OCR)
@@ -626,10 +665,30 @@ export function EpcImageMapping({
               OCR suggestions locate printed labels. Component-center
               suggestions use reviewed regions instead. Check all positions.
             </p>
+            <label>
+              Component artwork detection
+              <select
+                value={regionMode}
+                disabled={busy}
+                onChange={(event) => {
+                  setRegionMode(
+                    event.target.value === "color" ? "color" : "dark",
+                  );
+                  setRegionSuggestions({});
+                  setRegionExcluded([]);
+                }}
+              >
+                <option value="dark">Dark or monochrome artwork</option>
+                <option value="color">
+                  Color artwork (ignore neutral lines)
+                </option>
+              </select>
+            </label>
             <div className="actions">
               <button
                 type="button"
                 className="button secondary"
+                disabled={busy}
                 onClick={() => void detectRegions()}
               >
                 Suggest component regions
@@ -676,6 +735,19 @@ export function EpcImageMapping({
                         }
                       />{" "}
                       Component {item}
+                      <svg
+                        role="img"
+                        aria-label={"Suggested crop for " + item}
+                        viewBox={`${regionSuggestions[item].x} ${regionSuggestions[item].y} ${regionSuggestions[item].width} ${regionSuggestions[item].height}`}
+                        style={{ width: 100, height: 72 }}
+                      >
+                        <image
+                          href={image}
+                          width={100}
+                          height={100}
+                          preserveAspectRatio="none"
+                        />
+                      </svg>
                     </label>
                   ))}
                 </div>

@@ -26,16 +26,8 @@ export async function readMarkings(image: File | HTMLCanvasElement) {
   }
 }
 
-export async function readSourcePage(file: File, requestedPage: number) {
-  if (!isPdf(file)) {
-    if (!imageTypes.includes(file.type) || file.size > 3_000_000)
-      throw Error("Choose a PNG, JPEG or WebP image up to 3 MB.");
-    const bitmap = await createImageBitmap(file);
-    const pixels = bitmap.width * bitmap.height;
-    bitmap.close();
-    if (pixels > 16_000_000) throw Error("Image exceeds 16 megapixels.");
-    return { ...(await readMarkings(file)), pages: 1 };
-  }
+async function openPdfPage(file: File, requestedPage: number) {
+  if (!isPdf(file)) throw Error("Choose a PDF document.");
   if (file.size > 12_000_000) throw Error("Choose a PDF up to 12 MB.");
   if (!Number.isSafeInteger(requestedPage) || requestedPage < 1)
     throw Error("Enter a positive page number.");
@@ -62,6 +54,29 @@ export async function readSourcePage(file: File, requestedPage: number) {
         `This PDF has ${doc.numPages} pages. Select a page in that range.`,
       );
     const page = await doc.getPage(requestedPage);
+    return { loading, pdf, page, pages: doc.numPages };
+  } catch (error) {
+    await loading.destroy();
+    if (error instanceof Error && error.name === "PasswordException")
+      throw Error(
+        "This PDF is password protected. Choose an authorized readable copy or enter the fields manually.",
+      );
+    throw error;
+  }
+}
+
+export async function readSourcePage(file: File, requestedPage: number) {
+  if (!isPdf(file)) {
+    if (!imageTypes.includes(file.type) || file.size > 3_000_000)
+      throw Error("Choose a PNG, JPEG or WebP image up to 3 MB.");
+    const bitmap = await createImageBitmap(file);
+    const pixels = bitmap.width * bitmap.height;
+    bitmap.close();
+    if (pixels > 16_000_000) throw Error("Image exceeds 16 megapixels.");
+    return { ...(await readMarkings(file)), pages: 1 };
+  }
+  const { loading, pdf, page, pages } = await openPdfPage(file, requestedPage);
+  try {
     const reader = page.streamTextContent().getReader();
     let text = "";
     try {
@@ -80,7 +95,7 @@ export async function readSourcePage(file: File, requestedPage: number) {
       await reader.cancel();
       reader.releaseLock();
     }
-    if (text.trim()) return { text, pages: doc.numPages, confidence: null };
+    if (text.trim()) return { text, pages, confidence: null };
     const initial = page.getViewport({ scale: 1 });
     const maxDimension = Math.max(initial.width, initial.height);
     if (!Number.isFinite(maxDimension) || maxDimension <= 0)
@@ -97,7 +112,7 @@ export async function readSourcePage(file: File, requestedPage: number) {
         viewport,
         annotationMode: pdf.AnnotationMode.DISABLE,
       }).promise;
-      return { ...(await readMarkings(canvas)), pages: doc.numPages };
+      return { ...(await readMarkings(canvas)), pages };
     } finally {
       canvas.width = canvas.height = 0;
     }
@@ -108,6 +123,35 @@ export async function readSourcePage(file: File, requestedPage: number) {
       );
     throw error;
   } finally {
+    await loading.destroy();
+  }
+}
+
+// Render one authorized page locally; the PDF itself is never uploaded.
+export async function renderDiagramPage(file: File, requestedPage: number) {
+  const { loading, pdf, page, pages } = await openPdfPage(file, requestedPage);
+  const canvas = document.createElement("canvas");
+  try {
+    const original = page.getViewport({ scale: 1 });
+    const dimension = Math.max(original.width, original.height);
+    if (!Number.isFinite(dimension) || dimension <= 0)
+      throw Error("Unsupported PDF page dimensions.");
+    const viewport = page.getViewport({
+      scale: Math.min(4, 3200 / dimension),
+    });
+    canvas.width = Math.max(1, Math.ceil(viewport.width));
+    canvas.height = Math.max(1, Math.ceil(viewport.height));
+    await page.render({
+      canvas,
+      viewport,
+      annotationMode: pdf.AnnotationMode.DISABLE,
+    }).promise;
+    const image = canvas.toDataURL("image/webp", 0.94);
+    if (!image.startsWith("data:image/webp;base64,") || image.length > 6666680)
+      throw Error("Rendered page exceeds the 5 MB diagram limit.");
+    return { image, pages };
+  } finally {
+    canvas.width = canvas.height = 0;
     await loading.destroy();
   }
 }

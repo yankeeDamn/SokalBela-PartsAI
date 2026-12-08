@@ -16,6 +16,7 @@ export function suggestRegions(
   width: number,
   height: number,
   anchors: Anchor[],
+  mode: "dark" | "color" = "dark",
 ): Record<string, Region> {
   const result: Record<string, Region> = Object.create(null);
   const size = width * height;
@@ -32,11 +33,13 @@ export function suggestRegions(
   const mask = new Uint8Array(size);
   for (let i = 0; i < size; i++) {
     const j = i * 4;
-    if (
-      pixels[j + 3] > 128 &&
-      pixels[j] * 0.299 + pixels[j + 1] * 0.587 + pixels[j + 2] * 0.114 < 160
-    )
-      mask[i] = 1;
+    const r = pixels[j];
+    const g = pixels[j + 1];
+    const b = pixels[j + 2];
+    const chroma = Math.max(r, g, b) - Math.min(r, g, b);
+    const foreground =
+      mode === "color" ? chroma >= 40 : r * 0.299 + g * 0.587 + b * 0.114 < 160;
+    if (pixels[j + 3] > 128 && foreground) mask[i] = 1;
   }
   const queue = new Int32Array(size);
   const candidates: Region[] = [];
@@ -75,6 +78,9 @@ export function suggestRegions(
     if (w < 2.5 || h < 2.5 || w > 55 || h > 55 || end < 35) continue;
     if (left === 0 || top === 0 || right === width - 1 || bottom === height - 1)
       continue;
+    // Reject thin connected leader-line networks and mostly empty boxes.
+    const area = (right - left + 1) * (bottom - top + 1);
+    if (end / area < 0.08) continue;
     candidates.push({
       x: (left / width) * 100,
       y: (top / height) * 100,
@@ -110,6 +116,7 @@ export function suggestRegions(
 export async function readRegionSuggestions(
   image: string,
   anchors: Anchor[],
+  mode: "dark" | "color" = "dark",
 ): Promise<Record<string, Region>> {
   const img = new Image();
   img.src = image;
@@ -128,7 +135,7 @@ export async function readRegionSuggestions(
     if (!ctx) throw Error("Image processing unavailable");
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
     const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-    return suggestRegions(pixels, canvas.width, canvas.height, anchors);
+    return suggestRegions(pixels, canvas.width, canvas.height, anchors, mode);
   } finally {
     canvas.width = canvas.height = 0;
   }
