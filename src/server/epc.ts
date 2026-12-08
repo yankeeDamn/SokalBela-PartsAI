@@ -178,6 +178,7 @@ export async function epcAction(
       "replace-image",
       "save-replacement-draft",
       "finish-replacement-draft",
+      "discard-replacement-draft",
     ])
     .parse(fields.operation);
   if (op === "save-replacement-draft" || op === "finish-replacement-draft") {
@@ -229,6 +230,26 @@ export async function epcAction(
     return r.rows[0];
   }
   const id = uuid.parse(fields.id);
+  if (op === "discard-replacement-draft") {
+    if (!(await draftCapability(ctx)))
+      throw new Problem(503, "Replacement drafts require migration 015");
+    if (fields.confirmation !== "DISCARD")
+      throw new Problem(400, "Type DISCARD to remove the replacement draft");
+    const revision = z.string().min(1).max(100).parse(fields.revision);
+    const current = await ctx.db.query(
+      "SELECT updated_at::text AS revision,replacement_data IS NOT NULL AS pending FROM epc_assemblies WHERE id=$1 AND org_id=$2 AND archived_at IS NULL FOR UPDATE",
+      [id, ctx.org],
+    );
+    if (!current.rowCount) throw new Problem(404, "Assembly unavailable");
+    if (current.rows[0].revision !== revision || !current.rows[0].pending)
+      throw new Problem(409, "Draft changed. Refresh before discarding");
+    await ctx.db.query(
+      "UPDATE epc_assemblies SET replacement_image=NULL,replacement_data=NULL,public_permission=NULL,public_attribution=NULL,published_at=NULL,published_by=NULL,updated_at=now() WHERE id=$1 AND org_id=$2",
+      [id, ctx.org],
+    );
+    await audit(ctx, "epc-discard-replacement-draft", id);
+    return { id };
+  }
   if (op === "replace-image") {
     const capability = await ctx.db.query(
       "SELECT has_column_privilege(current_user,'public.epc_assemblies','image','UPDATE') AND has_column_privilege(current_user,'public.epc_assemblies','source','UPDATE') AND has_column_privilege(current_user,'public.epc_assemblies','rights','UPDATE') AS ready",
