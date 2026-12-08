@@ -45,7 +45,7 @@ export function OriginalDiagram({
             };
           }),
       );
-      const response = await fetch("/api/v1/workspace/epc", {
+      const response = await fetch("/api/epc/image", {
         method: "POST",
         headers: {
           "content-type": "application/json",
@@ -103,7 +103,8 @@ export function OriginalDiagram({
         <input name="rights" required maxLength={1200} />
       </label>
       <label>
-        Original or authorized PNG, JPEG or WebP (up to 350 KB)
+        Original or authorized PNG, JPEG or WebP (up to 5 MB; 4096 pixels per
+        side)
         <input
           type="file"
           required
@@ -111,12 +112,14 @@ export function OriginalDiagram({
           onChange={(event) => {
             setImage("");
             const file = event.target.files?.[0];
-            if (!file || file.size > 350000) {
-              setMessage("Choose an image under 350 KB.");
+            if (!file || file.size > 5000000) {
+              setMessage("Choose an upright PNG, JPEG or WebP up to 5 MB.");
               return;
             }
             const reader = new FileReader();
             reader.onload = () => setImage(String(reader.result));
+            reader.onerror = () =>
+              setMessage("Unable to read the selected image.");
             reader.readAsDataURL(file);
           }}
         />
@@ -139,7 +142,7 @@ export function OriginalDiagram({
         evaluation rights and reviewed component positions.
       </label>
       <button className="button primary" disabled={busy || !image}>
-        Create private diagram
+        {busy ? "Processing image…" : "Create private diagram"}
       </button>
       <output role="status">{message}</output>
     </form>

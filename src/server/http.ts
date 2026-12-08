@@ -10,7 +10,7 @@ export async function throttle(key: string, limit: number) {
   if (r.rows[0].hits > limit)
     throw new Problem(429, "Too many requests. Try again in a minute.");
 }
-export async function body(req: Request) {
+export async function body(req: Request, maxBytes = 512000) {
   if (
     req.headers.get("origin") !==
     new URL(process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000").origin
@@ -26,7 +26,7 @@ export async function body(req: Request) {
     const { value, done } = await reader.read();
     if (done) break;
     size += value.byteLength;
-    if (size > 512000) {
+    if (size > maxBytes) {
       await reader.cancel();
       throw new Problem(413, "Request too large");
     }

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 export function Media({ org, part }: { org: string; part: string }) {
   const [msg, set] = useState("");
+  const [busy, setBusy] = useState(false);
   const router = useRouter();
   return (
     <form
@@ -11,6 +12,13 @@ export function Media({ org, part }: { org: string; part: string }) {
         e.preventDefault();
         const f = new FormData(e.currentTarget);
         const file = f.get("file") as File;
+        if (busy) return;
+        if (file.size > 5000000) {
+          set("Choose an image up to 5 MB.");
+          return;
+        }
+        setBusy(true);
+        set("Uploading and processing image…");
         try {
           const r = await fetch("/api/media", {
             method: "POST",
@@ -29,11 +37,13 @@ export function Media({ org, part }: { org: string; part: string }) {
           router.refresh();
         } catch (err) {
           set(err instanceof Error ? err.message : "Upload failed");
+        } finally {
+          setBusy(false);
         }
       }}
     >
       <label>
-        Authorized image (3 MB)
+        Authorized image (up to 5 MB)
         <input
           required
           type="file"
@@ -68,7 +78,9 @@ export function Media({ org, part }: { org: string; part: string }) {
         <input type="checkbox" name="datasets" /> Rights also permit dataset
         redistribution
       </label>
-      <button className="button primary">Add image</button>
+      <button className="button primary" disabled={busy}>
+        {busy ? "Uploading…" : "Add image"}
+      </button>
       <output>{msg}</output>
     </form>
   );
