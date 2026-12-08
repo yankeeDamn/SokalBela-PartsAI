@@ -98,20 +98,23 @@ export default async function EpcPage({
             rights and mappings still require manual confirmation.
           </p>
           {selected.draft ? (
-            <p role="status">Replacement draft saved. Complete every marker and review the replacement before preview or release.</p>
+            <p role="status">
+              Replacement draft saved. Complete every marker and review the
+              replacement before preview or release.
+            </p>
           ) : (
-          <Link
-            className="button secondary"
-            href={
-              "/admin/epc/" +
-              scope +
-              "&assembly=" +
-              selected.id +
-              "&preview=1#customer-preview"
-            }
-          >
-            Customer Preview
-          </Link>
+            <Link
+              className="button secondary"
+              href={
+                "/admin/epc/" +
+                scope +
+                "&assembly=" +
+                selected.id +
+                "&preview=1#customer-preview"
+              }
+            >
+              Customer Preview
+            </Link>
           )}
           <details>
             <summary>Publication readiness by component</summary>
@@ -134,7 +137,9 @@ export default async function EpcPage({
             })}
           </details>
           {selected.draft ? (
-            <p>Customer release is blocked while a replacement draft is pending.</p>
+            <p>
+              Customer release is blocked while a replacement draft is pending.
+            </p>
           ) : selected.published ? (
             <>
               <Link href={"/assemblies/" + selected.id + "/"}>
