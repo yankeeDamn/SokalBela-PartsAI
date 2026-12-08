@@ -92,9 +92,9 @@ export function EpcImageMapping({
       if (!ctx) throw Error("Image processing unavailable.");
       ctx.drawImage(img, x, y, width, height, 0, 0, width, height);
       const cropped = canvas.toDataURL("image/webp", 0.94);
-      if (cropped.length > 13333360)
+      if (cropped.length > 6666691)
         throw Error(
-          "Trimmed image exceeds 10 MB. Export a smaller source.",
+          "Trimmed image exceeds 5 MB. Export a smaller source.",
         );
       setImage(cropped);
       resetMapping();
@@ -171,7 +171,7 @@ export function EpcImageMapping({
         confirmation: fields.get("confirmation"),
         mappings,
       });
-      if (new TextEncoder().encode(body).length > 14500000)
+      if (new TextEncoder().encode(body).length > 7600000)
         throw Error(
           "Image and mapping package exceeds the request limit. Compress your image and remap.",
         );
@@ -206,7 +206,7 @@ export function EpcImageMapping({
       </p>
       <fieldset disabled={busy} className="min-w-0">
         <label>
-          Replacement PNG, JPEG or WebP (up to 10 MB; 4096 pixels per side)
+          Replacement PNG, JPEG or WebP (up to 5 MB; 4096 pixels per side)
           <input
             type="file"
             accept="image/png,image/jpeg,image/webp"
@@ -215,8 +215,8 @@ export function EpcImageMapping({
               setImage("");
               setMappings([]);
               const file = event.target.files?.[0];
-              if (!file || file.size > 10000000) {
-                setMessage("Choose an upright PNG, JPEG or WebP up to 10 MB.");
+              if (!file || file.size > 5000000) {
+                setMessage("Choose an upright PNG, JPEG or WebP up to 5 MB.");
                 return;
               }
               const reader = new FileReader();
