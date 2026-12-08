@@ -459,10 +459,15 @@ export async function epcData(ctx: Context, requested?: string) {
       [ctx.org, selected.manufacturer_id, numbers],
     )
   ).rows;
+  const byNumber = new Map<string, typeof matches>();
+  for (const match of matches) {
+    const number = match.original_number.toLowerCase();
+    const group = byNumber.get(number);
+    if (group) group.push(match);
+    else byNumber.set(number, [match]);
+  }
   const links = items.map((i) => {
-    const candidates = matches.filter(
-      (p) => p.original_number.toLowerCase() === i.number.toLowerCase(),
-    );
+    const candidates = byNumber.get(i.number.toLowerCase()) ?? [];
     return {
       item: i.item,
       part: candidates.length === 1 ? candidates[0] : null,
