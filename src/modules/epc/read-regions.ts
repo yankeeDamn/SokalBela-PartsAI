@@ -116,7 +116,10 @@ export async function readRegionSuggestions(
   await img.decode();
   if (img.naturalWidth * img.naturalHeight > 16777216)
     throw Error("Image exceeds the region detection pixel limit");
-  const scale = Math.min(1, 1200 / Math.max(img.naturalWidth, img.naturalHeight));
+  const scale = Math.min(
+    1,
+    1200 / Math.max(img.naturalWidth, img.naturalHeight),
+  );
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
   canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
