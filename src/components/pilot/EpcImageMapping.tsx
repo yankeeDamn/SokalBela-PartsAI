@@ -357,8 +357,7 @@ export function EpcImageMapping({
       );
     } catch (error) {
       setMessage(
-        error instanceof Error &&
-          error.message.startsWith("Leave at least 5%")
+        error instanceof Error && error.message.startsWith("Leave at least 5%")
           ? error.message
           : "Automatic detection unavailable. You can continue manual mapping.",
       );
