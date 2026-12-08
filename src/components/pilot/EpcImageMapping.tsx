@@ -104,7 +104,9 @@ export function EpcImageMapping({
       return;
     const next = applyMarkerSuggestions(mappings, suggestions, accepted);
     setMappings(next);
-    setMessage(accepted.length + " label positions mapped. Review before release.");
+    setMessage(
+      accepted.length + " label positions mapped. Review before release.",
+    );
     selectPending(next, selected);
   }
 
@@ -481,9 +483,7 @@ export function EpcImageMapping({
             </p>
             {pending.length > 0 && (
               <details open>
-                <summary>
-                  Review {pending.length} suggested positions
-                </summary>
+                <summary>Review {pending.length} suggested positions</summary>
                 <p>
                   Match the numbered preview labels to your image. Uncheck any
                   uncertain positions. Already mapped markers are protected.
@@ -524,7 +524,9 @@ export function EpcImageMapping({
             >
               Jump to next unplaced marker
             </button>
-            <p>Drag a placed marker to correct it, or select and click the image.</p>
+            <p>
+              Drag a placed marker to correct it, or select and click the image.
+            </p>
             <label>
               Component to map
               <select
@@ -665,8 +667,12 @@ export function EpcImageMapping({
                         <button
                           type="button"
                           key={m.item + ":" + point}
-                          aria-label={"Correct marker " + m.item + " (" + (point + 1) + ")"}
-                          className={"epc-marker" + (index === selected ? " active" : "")}
+                          aria-label={
+                            "Correct marker " + m.item + " (" + (point + 1) + ")"
+                          }
+                          className={
+                            "epc-marker" + (index === selected ? " active" : "")
+                          }
                           style={{
                             left: p.x + "%",
                             top: p.y + "%",
@@ -677,11 +683,18 @@ export function EpcImageMapping({
                           disabled={mode !== "marker"}
                           onPointerDown={(event) => {
                             if (event.button !== 0) return;
-                            dragOrigin.current = { x: event.clientX, y: event.clientY };
+                            dragOrigin.current = {
+                              x: event.clientX,
+                              y: event.clientY,
+                            };
                             event.currentTarget.setPointerCapture(event.pointerId);
                           }}
-                          onPointerUp={(event) => moveMarker(event, index, point)}
-                          onPointerCancel={() => { dragOrigin.current = null; }}
+                          onPointerUp={(event) =>
+                            moveMarker(event, index, point)
+                          }
+                          onPointerCancel={() => {
+                            dragOrigin.current = null;
+                          }}
                           onClick={() => {
                             setSelected(index);
                             setMarker(point);
@@ -748,7 +761,6 @@ export function EpcImageMapping({
             rights confirmation and REPLACE above)
           </label>
         )}
-        <button ref={autoSubmitRef} type="submit" value="autosave" hidden />
         <button
           className="button primary"
           type="submit"
@@ -769,6 +781,7 @@ export function EpcImageMapping({
         >
           Complete replacement privately
         </button>
+        <button ref={autoSubmitRef} type="submit" value="autosave" hidden />
         {done !== total && (
           <p>{total - done} marker positions remain before completion.</p>
         )}
