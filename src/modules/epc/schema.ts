@@ -32,6 +32,23 @@ export const epcItems = z
   .refine((items) => new Set(items.map((i) => i.item)).size === items.length, {
     message: "Item references must be unique",
   });
+export const epcDraftMappings = z
+  .array(
+    z.object({
+      item: z.string().min(1).max(30),
+      points: z.array(epcPoint.nullable()).min(1).max(10),
+      region: epcRegion.optional(),
+    }),
+  )
+  .min(1)
+  .max(250);
+export const epcDraftData = z.object({
+  source: z.string().trim().min(1).max(1200),
+  rights: z.string().trim().min(1).max(1200),
+  mappings: epcDraftMappings,
+});
+export type EpcDraftData = z.infer<typeof epcDraftData>;
+
 export const epcImport = z.object({
   title: z.string().trim().min(1).max(160),
   source: z.string().trim().min(1).max(1200),
