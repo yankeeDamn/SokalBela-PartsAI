@@ -27,6 +27,8 @@ export function CustomerEpc({
   const [pointIndex, setPointIndex] = useState(0);
   const [aspect, setAspect] = useState(1);
   const [onlySelected, setOnlySelected] = useState(false);
+  const [outlineMarkers, setOutlineMarkers] = useState(false);
+  const [showCrop, setShowCrop] = useState(true);
   const [zoom, setZoom] = useState(100);
   const [wide, setWide] = useState(false);
   const [q, setQ] = useState("");
@@ -105,6 +107,13 @@ export function CustomerEpc({
         >
           {onlySelected ? "Show all markers" : "Show selected marker only"}
         </button>
+        <button
+          className="button secondary"
+          aria-pressed={outlineMarkers}
+          onClick={() => setOutlineMarkers(!outlineMarkers)}
+        >
+          {outlineMarkers ? "Show numbered markers" : "Use source labels"}
+        </button>
       </div>
       <p>
         {preview
@@ -146,7 +155,21 @@ export function CustomerEpc({
                     (i.wear ? " wear" : "") +
                     (selected === i.item ? " active" : "")
                   }
-                  style={{ left: p.x + "%", top: p.y + "%" }}
+                  style={{
+                    left: p.x + "%",
+                    top: p.y + "%",
+                    ...(outlineMarkers
+                      ? {
+                          background: "transparent",
+                          color: "transparent",
+                          border:
+                            selected === i.item
+                              ? "3px solid #2563eb"
+                              : "1px solid #64748b",
+                          boxShadow: "none",
+                        }
+                      : {}),
+                  }}
                   aria-label={"Item " + i.item + ": " + i.name}
                   aria-pressed={selected === i.item}
                   onClick={() => {
@@ -167,43 +190,53 @@ export function CustomerEpc({
           <p className="part-number">{part.number}</p>
           <p>Quantity per set: {part.quantity ?? "Unknown"}</p>
           {part.wear && <p>Wear and tear part (catalogue classification)</p>}
-          <figure className="epc-component-focus">
-            <svg
-              role="img"
-              aria-label={"Magnified diagram region for " + part.name}
-              viewBox={`${focus.x} ${focus.y} ${focus.width} ${focus.height}`}
-              preserveAspectRatio="none"
-              style={{
-                width: "100%",
-                aspectRatio: (aspect * focus.width) / focus.height,
-              }}
-            >
-              <image
-                href={image}
-                width={100}
-                height={100}
+          <button
+            type="button"
+            className="button secondary"
+            aria-expanded={showCrop}
+            onClick={() => setShowCrop(!showCrop)}
+          >
+            {showCrop ? "Hide source crop" : "Show source crop"}
+          </button>
+          {showCrop && (
+            <figure className="epc-component-focus">
+              <svg
+                role="img"
+                aria-label={"Magnified diagram region for " + part.name}
+                viewBox={`${focus.x} ${focus.y} ${focus.width} ${focus.height}`}
                 preserveAspectRatio="none"
-              />
-              {!region && (
-                <circle
-                  cx={point.x}
-                  cy={point.y}
-                  r={1.8}
-                  fill="none"
-                  stroke="#2563eb"
-                  strokeWidth={2}
-                  vectorEffect="non-scaling-stroke"
+                style={{
+                  width: "100%",
+                  aspectRatio: (aspect * focus.width) / focus.height,
+                }}
+              >
+                <image
+                  href={image}
+                  width={100}
+                  height={100}
+                  preserveAspectRatio="none"
                 />
-              )}
-            </svg>
-            <figcaption>
-              {region
-                ? "Administrator-mapped component region. Confirm identity against the source."
-                : "Magnified source region near marker " +
-                  part.item +
-                  ". Not an isolated component image; check the actual part against the source."}
-            </figcaption>
-          </figure>
+                {!region && (
+                  <circle
+                    cx={point.x}
+                    cy={point.y}
+                    r={1.8}
+                    fill="none"
+                    stroke="#2563eb"
+                    strokeWidth={2}
+                    vectorEffect="non-scaling-stroke"
+                  />
+                )}
+              </svg>
+              <figcaption>
+                {region
+                  ? "Administrator-mapped component region. Confirm identity against the source."
+                  : "Magnified source region near marker " +
+                    part.item +
+                    ". Not an isolated component image; check the actual part against the source."}
+              </figcaption>
+            </figure>
+          )}
           {part.points.length > 1 && (
             <label>
               Component marker position
