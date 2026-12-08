@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import pg from "pg";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
+import sharp from "sharp";
 import { account, origin, post, success } from "../support/pilot";
 
 test("private EPC links existing parts and rejects other workspaces", async ({
@@ -108,6 +109,33 @@ test("private EPC links existing parts and rejects other workspaces", async ({
         await post(admin.c, path, { ...payload, confirmPrivate: false }, org)
       ).status(),
     ).toBe(400);
+    const hdPath = "/api/epc/image";
+    const hdPng = await sharp(randomBytes(1200 * 1200 * 3), {
+      raw: { width: 1200, height: 1200, channels: 3 },
+    })
+      .png({ compressionLevel: 0 })
+      .toBuffer();
+    expect(hdPng.length).toBeGreaterThan(3300000);
+    const hdPayload = {
+      ...payload,
+      title: "Private HD fixture",
+      image: hdPng.toString("base64"),
+    };
+    expect((await post(outsider.c, hdPath, hdPayload, otherOrg)).status()).toBe(
+      403,
+    );
+    expect((await post(admin.c, path, hdPayload, org)).status()).toBe(413);
+    const hdId = (await success(admin.c, hdPath, hdPayload, org)).id;
+    const hdStored = (
+      await db.query("SELECT image,published_at FROM epc_assemblies WHERE id=$1", [
+        hdId,
+      ])
+    ).rows[0];
+    expect(hdStored.image.length).toBeLessThanOrEqual(3000000);
+    expect(hdStored.published_at).toBeNull();
+    const hdMeta = await sharp(hdStored.image).metadata();
+    expect(hdMeta.width).toBe(1200);
+    expect(hdMeta.height).toBe(1200);
     const id = (await success(admin.c, path, payload, org)).id;
     expect(
       (
@@ -432,7 +460,12 @@ test("private EPC links existing parts and rejects other workspaces", async ({
       ).status(),
     ).toBe(400);
     expect((await outsider.c.get(publicPath)).status()).toBe(200);
-    await success(admin.c, path, replacement, org);
+    await success(
+      admin.c,
+      hdPath,
+      { ...replacement, image: hdPayload.image },
+      org,
+    );
     expect((await outsider.c.get(publicPath)).status()).toBe(404);
     const replaced = (
       await db.query(
