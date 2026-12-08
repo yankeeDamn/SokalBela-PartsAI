@@ -63,7 +63,11 @@ export function spreadsheetDiagramRows(grid: unknown[][]) {
   const expected = ["item", "part_number", "name", "x", "y"];
   if (grid.length < 2 || grid.length > 251)
     throw Error("Use one header row and 1–250 component rows.");
-  const headers = grid[0].map((cell) => String(cell ?? "").trim().toLowerCase());
+  const headers = grid[0].map((cell) =>
+    String(cell ?? "")
+      .trim()
+      .toLowerCase(),
+  );
   if (
     (headers.length !== 3 && headers.length !== 5) ||
     headers.some((header, index) => header !== expected[index])
