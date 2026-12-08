@@ -32,6 +32,31 @@ describe("region suggestions", () => {
     });
   });
 
+  it("isolates colored artwork from neutral leader lines", () => {
+    const pixels = diagram();
+    for (let y = 30; y < 50; y++) {
+      for (let x = 10; x < 30; x++) {
+        const i = (y * 100 + x) * 4;
+        pixels[i] = 220;
+        pixels[i + 1] = 150;
+        pixels[i + 2] = 40;
+      }
+    }
+    for (let x = 30; x < 60; x++) {
+      const i = (40 * 100 + x) * 4;
+      pixels[i] = pixels[i + 1] = pixels[i + 2] = 50;
+    }
+    expect(
+      suggestRegions(
+        pixels,
+        100,
+        100,
+        [{ item: "1", point: { x: 20, y: 40 } }],
+        "color",
+      ),
+    ).toEqual({ "1": { x: 10, y: 30, width: 20, height: 20 } });
+  });
+
   it("does not assign the same artwork to multiple references", () => {
     expect(
       suggestRegions(diagram(), 100, 100, [
