@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   applyMarkerSuggestions,
   markerSuggestions,
+  mergeMarkerReads,
+  normalizeMarkerLabel,
   nextPendingMarker,
   pendingMarkerSuggestions,
 } from "./read-markers";
@@ -76,5 +78,22 @@ describe("bulk marker mapping", () => {
     });
     expect(nextPendingMarker([{ item: "1", points: [p] }], 0)).toBeNull();
     expect(nextPendingMarker([], 0)).toBeNull();
+  });
+});
+
+describe("circled label fallback", () => {
+  it("normalizes surrounding brackets without guessing digits", () => {
+    expect(normalizeMarkerLabel("(13)")).toBe("13");
+    expect(normalizeMarkerLabel("[38]")).toBe("38");
+    expect(normalizeMarkerLabel("1B")).toBe("1B");
+  });
+
+  it("merges nearby repeated reads and rejects conflicting positions", () => {
+    expect(
+      mergeMarkerReads([
+        { "13": { x: 10, y: 20 }, "38": { x: 5, y: 10 } },
+        { "13": { x: 10.5, y: 20 }, "38": { x: 50, y: 60 } },
+      ]),
+    ).toEqual({ "13": { x: 10, y: 20 } });
   });
 });
