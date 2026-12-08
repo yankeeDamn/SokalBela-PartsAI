@@ -1,6 +1,7 @@
 "use client";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { hundredths } from "@/modules/procurement/form-units";
 type Choice = { id: string; name: string };
 export type Field = {
   key: string;
@@ -11,6 +12,9 @@ export type Field = {
   initial?: string;
   max?: number;
   min?: number;
+  step?: number;
+  hundredths?: boolean;
+  hint?: string;
 };
 export function choices(...names: string[]) {
   return names.map((name) => ({ id: name, name }));
@@ -25,7 +29,11 @@ export async function send(
     headers: { "Content-Type": "application/json", "x-organization": org },
     body: JSON.stringify(fields),
   });
-  const data = await response.json();
+  const data = await response.json().catch(() => {
+    throw Error(
+      "The service returned an unexpected response. Try again or sign in again.",
+    );
+  });
   if (!response.ok)
     throw Error(
       data.error?.message ?? data.error ?? data.message ?? "Request failed",
@@ -60,13 +68,23 @@ export function Task({
   const router = useRouter();
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (busy) return;
     const form = e.currentTarget;
     setBusy(true);
     setMessage("");
     try {
+      const values = Object.fromEntries(new FormData(form));
+      for (const field of fields) {
+        if (!field.hundredths) continue;
+        const value = values[field.key];
+        if (typeof value !== "string")
+          throw Error(field.label + ": enter a valid number.");
+        if (!value.trim() && field.optional) continue;
+        values[field.key] = hundredths(value, field.label);
+      }
       const result = await send(
         path ?? "/api/v1/workspace/" + op,
-        { ...Object.fromEntries(new FormData(form)), ...fixed },
+        { ...values, ...fixed },
         org,
       );
       setMessage("Saved" + (result.id ? " · " + result.id : ""));
@@ -123,11 +141,13 @@ export function Task({
               type={f.type ?? "text"}
               min={f.min}
               max={f.max}
+              step={f.step}
               maxLength={1200}
               defaultValue={f.initial}
               required={!f.optional}
             />
           )}
+          {f.hint && <small>{f.hint}</small>}
         </label>
       ))}
       <button className="button primary" disabled={busy}>
