@@ -20,19 +20,32 @@ export function markerSuggestions(
     const box = matches[0].bbox;
     const x = ((box.x0 + box.x1) / 2 / width) * 100;
     const y = ((box.y0 + box.y1) / 2 / height) * 100;
-    if (Number.isFinite(x) && Number.isFinite(y) && x >= 0 && x <= 100 && y >= 0 && y <= 100)
+    if (
+      Number.isFinite(x) &&
+      Number.isFinite(y) &&
+      x >= 0 &&
+      x <= 100 &&
+      y >= 0 &&
+      y <= 100
+    )
       result[reference] = { x, y };
   }
   return result;
 }
 
-export async function readMarkerSuggestions(image: string, references: string[]) {
+export async function readMarkerSuggestions(
+  image: string,
+  references: string[],
+) {
   const img = new Image();
   img.src = image;
   await img.decode();
   if (img.naturalWidth * img.naturalHeight > 16777216)
     throw Error("Image exceeds the OCR pixel limit");
-  const scale = Math.min(1, 2400 / Math.max(img.naturalWidth, img.naturalHeight));
+  const scale = Math.min(
+    1,
+    2400 / Math.max(img.naturalWidth, img.naturalHeight),
+  );
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
   canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
