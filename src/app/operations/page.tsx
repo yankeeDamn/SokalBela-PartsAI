@@ -121,7 +121,6 @@ export default async function Workspace({
           )
         ).rows[0]
       : undefined;
-  const part = f("part", "Published catalogue ID", { initial: p.part });
   const task = (
     op: string,
     title: string,
@@ -282,14 +281,31 @@ export default async function Workspace({
               id="stock"
               open={p.section === "stock" || undefined}
             >
-              {task("listing", "Save listing", [
-                part,
-                f("stock", "Available quantity", { type: "number", min: 0 }),
-                f("price", "Unit price in paise (₹1 = 100 paise)", {
-                  type: "number",
-                  min: 0,
-                }),
-              ])}
+              {task(
+                "listing",
+                "Save listing",
+                [
+                  f("stock", "Available quantity", {
+                    type: "number",
+                    min: 0,
+                    max: 1000000,
+                  }),
+                  f("price", "Unit price (₹)", {
+                    type: "number",
+                    min: 0,
+                    max: 10000000,
+                    step: 0.01,
+                    hundredths: true,
+                    hint: "Enter rupees, for example 1250.50.",
+                  }),
+                ],
+                {},
+                <PublishedPartPicker
+                  key={org + ":listing"}
+                  name="part"
+                  label="Part to list"
+                />,
+              )}
               {data.listings.map((r) => (
                 <p key={r.id}>
                   {r.name} · {r.stock} units · {price(r.unit_paise)} · updated{" "}
@@ -360,31 +376,46 @@ export default async function Workspace({
                     "quote",
                     "Submit quotation",
                     [
-                      f("unit", "Unit price in paise", {
+                      f("unit", "Unit price (₹)", {
                         type: "number",
                         min: 0,
+                        max: 10000000,
+                        step: 0.01,
+                        hundredths: true,
                       }),
                       f("quantity", "Available quantity", {
                         type: "number",
                         min: r.quantity,
                       }),
-                      f("tax", "GST in basis points (18% = 1800)", {
+                      f("tax", "GST (%)", {
                         type: "number",
                         min: 0,
-                        max: 10000,
+                        max: 100,
+                        step: 0.01,
+                        hundredths: true,
+                        hint: "For 18% GST, enter 18.",
                       }),
-                      f("discount", "Discount in basis points", {
+                      f("discount", "Discount (%)", {
                         type: "number",
                         min: 0,
-                        max: 10000,
+                        max: 100,
+                        step: 0.01,
+                        hundredths: true,
                         initial: "0",
                       }),
-                      f("shipping", "Shipping in paise", {
+                      f("shipping", "Shipping charge (₹)", {
                         type: "number",
                         min: 0,
+                        max: 10000000,
+                        step: 0.01,
+                        hundredths: true,
                       }),
                       f("valid", "Valid through", { type: "date" }),
-                      f("days", "Delivery in days", { type: "number", min: 0 }),
+                      f("days", "Delivery in days", {
+                        type: "number",
+                        min: 0,
+                        max: 730,
+                      }),
                       f("warranty", "Warranty terms"),
                       f("terms", "Payment terms"),
                     ],
