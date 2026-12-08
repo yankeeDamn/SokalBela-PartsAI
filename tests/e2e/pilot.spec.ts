@@ -212,6 +212,7 @@ test("independent identities, governed import, supplier matching and idempotent 
     }
     // Exercise the existing supplier stock form with human-facing INR values.
     const sellerContext = await page.context().browser()!.newContext({
+      baseURL,
       storageState: await seller.c.storageState(),
     });
     try {
