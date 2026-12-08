@@ -289,9 +289,9 @@ export function OriginalDiagram({
         />
       </label>
       <p>
-        Spreadsheet headers: item, part_number, name, optionally x and y.
-        Format identifiers as text to preserve leading zeros. Import replaces
-        the editable rows below, not saved assemblies.
+        Spreadsheet headers: item, part_number, name, optionally x and y. Format
+        identifiers as text to preserve leading zeros. Import replaces the
+        editable rows below, not saved assemblies.
       </p>
       <label>
         Component rows (tab separated: item, part number, name, X%, Y%)
