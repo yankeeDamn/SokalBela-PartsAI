@@ -74,8 +74,8 @@ export function EpcImageMapping({
       const img = new Image();
       img.src = image;
       await img.decode();
-      if (img.naturalWidth * img.naturalHeight > 16000000)
-        throw Error("Image exceeds 16 megapixels.");
+      if (img.naturalWidth * img.naturalHeight > 16777216)
+        throw Error("Image exceeds 16.7 megapixels.");
       const x = Math.floor((img.naturalWidth * trim.left) / 100);
       const y = Math.floor((img.naturalHeight * trim.top) / 100);
       const width = Math.floor(
@@ -91,10 +91,10 @@ export function EpcImageMapping({
       const ctx = canvas.getContext("2d");
       if (!ctx) throw Error("Image processing unavailable.");
       ctx.drawImage(img, x, y, width, height, 0, 0, width, height);
-      const cropped = canvas.toDataURL("image/webp", 0.9);
-      if (cropped.length > 466690)
+      const cropped = canvas.toDataURL("image/webp", 0.94);
+      if (cropped.length > 13333360)
         throw Error(
-          "Trimmed image exceeds 350 KB. Compress the source before uploading.",
+          "Trimmed image exceeds 10 MB. Export a smaller source.",
         );
       setImage(cropped);
       resetMapping();
@@ -171,11 +171,11 @@ export function EpcImageMapping({
         confirmation: fields.get("confirmation"),
         mappings,
       });
-      if (new TextEncoder().encode(body).length > 512000)
+      if (new TextEncoder().encode(body).length > 14500000)
         throw Error(
           "Image and mapping package exceeds the request limit. Compress your image and remap.",
         );
-      const response = await fetch("/api/v1/workspace/epc", {
+      const response = await fetch("/api/epc/image", {
         method: "POST",
         headers: {
           "content-type": "application/json",
@@ -206,7 +206,7 @@ export function EpcImageMapping({
       </p>
       <fieldset disabled={busy} className="min-w-0">
         <label>
-          Replacement PNG, JPEG or WebP (up to 350 KB)
+          Replacement PNG, JPEG or WebP (up to 10 MB; 4096 pixels per side)
           <input
             type="file"
             accept="image/png,image/jpeg,image/webp"
@@ -215,8 +215,8 @@ export function EpcImageMapping({
               setImage("");
               setMappings([]);
               const file = event.target.files?.[0];
-              if (!file || file.size > 350000) {
-                setMessage("Choose an upright image under 350 KB.");
+              if (!file || file.size > 10000000) {
+                setMessage("Choose an upright PNG, JPEG or WebP up to 10 MB.");
                 return;
               }
               const reader = new FileReader();
@@ -226,6 +226,8 @@ export function EpcImageMapping({
                 setTrim({ left: 0, top: 0, right: 0, bottom: 0 });
                 setMessage("");
               };
+              reader.onerror = () =>
+                setMessage("Unable to read the selected image.");
               reader.readAsDataURL(file);
             }}
           />
@@ -433,7 +435,7 @@ export function EpcImageMapping({
           className="button primary"
           disabled={busy || !image || done !== total}
         >
-          Save replacement privately
+          {busy ? "Processing image…" : "Save replacement privately"}
         </button>
       </fieldset>
       <output role="status">{message}</output>
