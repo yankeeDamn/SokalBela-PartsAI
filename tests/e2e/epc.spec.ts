@@ -786,6 +786,42 @@ test("replacement draft saves zero markers and resumes privately", async ({
     expect(finished.replacement_data).toBeNull();
     expect(finished.published_at).toBeNull();
     expect(finished.source).toBe("Replacement fixture");
+    await success(
+      admin.c,
+      hdPath,
+      {
+        ...draft,
+        revision: finished.revision,
+        image: image.toString("base64"),
+      },
+      org,
+    );
+    const pending = await row();
+    const discard = {
+      operation: "discard-replacement-draft",
+      id,
+      revision: pending.revision,
+      confirmation: "DISCARD",
+    };
+    expect(
+      (await post(outsider.c, path, discard, otherOrg)).status(),
+    ).toBe(404);
+    expect(
+      (
+        await post(admin.c, path, { ...discard, confirmation: "NO" }, org)
+      ).status(),
+    ).toBe(400);
+    expect(
+      (
+        await post(admin.c, path, { ...discard, revision: "stale" }, org)
+      ).status(),
+    ).toBe(409);
+    await success(admin.c, path, discard, org);
+    const discarded = await row();
+    expect(discarded.replacement_data).toBeNull();
+    expect(discarded.published_at).toBeNull();
+    expect(discarded.items).toEqual(finished.items);
+    expect(discarded.source).toBe(finished.source);
     expect(finished.items.map((i: { points: unknown }) => i.points)).toEqual([
       [{ x: 25, y: 35 }],
       [{ x: 70, y: 80 }],
