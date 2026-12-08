@@ -3,6 +3,7 @@ import {
   applyInitialSuggestions,
   completedDiagramRows,
   diagramRows,
+  pdfComponentCandidates,
   spreadsheetDiagramRows,
 } from "./initial-rows";
 
@@ -40,5 +41,22 @@ describe("initial assembly rows", () => {
         ["A", "B", "C"],
       ]),
     ).toThrow();
+  });
+});
+
+describe("PDF component candidates", () => {
+  it("keeps exact identifiers and rejects ambiguous or repeated references", () => {
+    const result = pdfComponentCandidates(
+      [
+        "1  AX-001  Wheel hub",
+        "2  00025  Oil seal",
+        "2  00026  Bearing",
+        "3 A001 Brake drum",
+        "Item  Part number  Description",
+      ].join("\n"),
+    );
+    expect(result.rows).toBe("1\tAX-001\tWheel hub");
+    expect(result.unmatched).toHaveLength(4);
+    expect(diagramRows(result.rows)[0].points).toEqual([null]);
   });
 });
