@@ -14,7 +14,7 @@ async function diagramImage(encoded: string, highResolution = false) {
   let image: Buffer;
   try {
     const input = Buffer.from(encoded, "base64");
-    if (input.length > (highResolution ? 10000000 : 360000))
+    if (input.length > (highResolution ? 5000000 : 360000))
       throw new Problem(413, "Image exceeds the upload limit");
     const source = sharp(input, {
       limitInputPixels: highResolution ? 16777216 : 16000000,
@@ -67,7 +67,7 @@ const replacement = epcImport
 const hdImage = z
   .string()
   .min(1)
-  .max(13333336)
+  .max(6666668)
   .regex(/^[A-Za-z0-9+/]+={0,2}$/);
 
 export async function epcAction(
