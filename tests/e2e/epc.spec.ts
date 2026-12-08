@@ -742,10 +742,25 @@ test("replacement draft saves zero markers and resumes privately", async ({
         .getByRole("button", { name: "Jump to next unplaced marker" })
         .click();
       await expect(page.getByLabel("Component to map")).toHaveValue("1");
-      await page
-        .getByRole("button", { name: "Map position on replacement image" })
-        .click();
+      const surface = page.getByRole("button", {
+        name: "Map position on replacement image",
+      });
+      const image = page.getByAltText("Replacement diagram preview");
+      await expect(image).toBeVisible();
+      const imageBox = await image.boundingBox();
+      const surfaceBox = await surface.boundingBox();
+      expect(imageBox).not.toBeNull();
+      expect(surfaceBox).not.toBeNull();
+      expect(surfaceBox!.width).toBeCloseTo(imageBox!.width, 0);
+      expect(surfaceBox!.height).toBeCloseTo(imageBox!.height, 0);
+      await surface.click({
+        position: {
+          x: surfaceBox!.width * 0.8,
+          y: surfaceBox!.height * 0.8,
+        },
+      });
       await expect(page.getByText(/2 of 2 markers placed/)).toBeVisible();
+      await expect(page.getByText(/Reference 2 placed/).first()).toBeVisible();
       await expect(
         page.getByRole("button", { name: "Correct marker 1 (1)" }),
       ).toBeVisible();
