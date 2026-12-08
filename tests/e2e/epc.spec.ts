@@ -570,6 +570,44 @@ test("private EPC links existing parts and rejects other workspaces", async ({
     await success(admin.c, path, { operation: "archive", id }, org);
     await success(admin.c, path, { operation: "restore", id }, org);
     expect((await outsider.c.get(publicPath)).status()).toBe(404);
+    const revision = async () =>
+      (
+        await db.query(
+          "SELECT updated_at::text AS revision FROM epc_assemblies WHERE id=$1",
+          [id],
+        )
+      ).rows[0].revision;
+    const deletion = {
+      operation: "delete-archived",
+      id,
+      confirmation: "DELETE",
+      revision: await revision(),
+    };
+    expect((await post(admin.c, path, deletion, org)).status()).toBe(409);
+    await success(admin.c, path, { operation: "archive", id }, org);
+    deletion.revision = await revision();
+    expect((await post(outsider.c, path, deletion, otherOrg)).status()).toBe(
+      404,
+    );
+    expect(
+      (
+        await post(admin.c, path, { ...deletion, confirmation: "NO" }, org)
+      ).status(),
+    ).toBe(400);
+    expect(
+      (
+        await post(admin.c, path, { ...deletion, revision: "stale" }, org)
+      ).status(),
+    ).toBe(409);
+    await success(admin.c, path, deletion, org);
+    expect(
+      (await db.query("SELECT id FROM epc_assemblies WHERE id=$1", [id]))
+        .rowCount,
+    ).toBe(0);
+    expect(
+      (await db.query("SELECT id FROM parts WHERE id=$1", [part])).rowCount,
+    ).toBe(1);
+    expect((await outsider.c.get(publicPath)).status()).toBe(404);
   } finally {
     await Promise.all([admin.c.dispose(), outsider.c.dispose()]);
     await db.end();
