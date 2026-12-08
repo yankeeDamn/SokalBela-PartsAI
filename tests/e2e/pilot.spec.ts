@@ -211,10 +211,13 @@ test("independent identities, governed import, supplier matching and idempotent 
       await s.act("listing", { part, stock: 10, price: 10000 });
     }
     // Exercise the existing supplier stock form with human-facing INR values.
-    const sellerContext = await page.context().browser()!.newContext({
-      baseURL,
-      storageState: await seller.c.storageState(),
-    });
+    const sellerContext = await page
+      .context()
+      .browser()!
+      .newContext({
+        baseURL,
+        storageState: await seller.c.storageState(),
+      });
     try {
       const stockPage = await sellerContext.newPage();
       await stockPage.goto("/operations/?org=" + seller.org + "&section=stock");
