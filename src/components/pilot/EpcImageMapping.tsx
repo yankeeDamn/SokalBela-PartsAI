@@ -98,7 +98,9 @@ export function EpcImageMapping({
     if (!accepted.length) return;
     if (
       !window.confirm(
-        "Accept " + accepted.length + " reviewed label positions? Existing markers will not change.",
+        "Accept " +
+          accepted.length +
+          " reviewed label positions? Existing markers will not change.",
       )
     )
       return;
@@ -668,7 +670,11 @@ export function EpcImageMapping({
                           type="button"
                           key={m.item + ":" + point}
                           aria-label={
-                            "Correct marker " + m.item + " (" + (point + 1) + ")"
+                            "Correct marker " +
+                            m.item +
+                            " (" +
+                            (point + 1) +
+                            ")"
                           }
                           className={
                             "epc-marker" + (index === selected ? " active" : "")
@@ -687,7 +693,9 @@ export function EpcImageMapping({
                               x: event.clientX,
                               y: event.clientY,
                             };
-                            event.currentTarget.setPointerCapture(event.pointerId);
+                            event.currentTarget.setPointerCapture(
+                              event.pointerId,
+                            );
                           }}
                           onPointerUp={(event) =>
                             moveMarker(event, index, point)
