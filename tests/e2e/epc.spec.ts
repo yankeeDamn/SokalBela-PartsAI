@@ -738,6 +738,20 @@ test("replacement draft saves zero markers and resumes privately", async ({
       await expect(
         page.getByRole("button", { name: "Release customer assembly" }),
       ).toHaveCount(0);
+      await page
+        .getByRole("button", { name: "Jump to next unplaced marker" })
+        .click();
+      await expect(page.getByLabel("Component to map")).toHaveValue("1");
+      await page
+        .getByRole("button", { name: "Map position on replacement image" })
+        .click();
+      await expect(page.getByText(/2 of 2 markers placed/)).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Correct marker 1 (1)" }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Complete replacement privately" }),
+      ).toBeEnabled();
     } finally {
       await context.close();
     }
