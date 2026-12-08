@@ -103,7 +103,10 @@ async function replacementDraft(
   if (!current.rowCount) throw new Problem(404, "Assembly unavailable");
   const row = current.rows[0];
   if (row.revision !== revision)
-    throw new Problem(409, "Assembly changed. Refresh and resume the saved draft");
+    throw new Problem(
+      409,
+      "Assembly changed. Refresh and resume the saved draft",
+    );
   const original = epcItems.parse(row.items);
   const byItem = new Map(data.mappings.map((m) => [m.item, m]));
   if (
@@ -118,7 +121,10 @@ async function replacementDraft(
     return { ...i, points: mapping.points, region: mapping.region };
   });
   if (finish && items.some((i) => i.points.some((p) => p === null)))
-    throw new Problem(400, "Place every marker before completing the replacement");
+    throw new Problem(
+      400,
+      "Place every marker before completing the replacement",
+    );
 
   const image =
     fields.image === undefined
@@ -128,7 +134,14 @@ async function replacementDraft(
   if (finish) {
     await ctx.db.query(
       "UPDATE epc_assemblies SET image=$3,source=$4,rights=$5,items=$6,replacement_image=NULL,replacement_data=NULL,public_permission=NULL,public_attribution=NULL,published_at=NULL,published_by=NULL,updated_at=now() WHERE id=$1 AND org_id=$2",
-      [id, ctx.org, image, data.source, data.rights, JSON.stringify(epcItems.parse(items))],
+      [
+        id,
+        ctx.org,
+        image,
+        data.source,
+        data.rights,
+        JSON.stringify(epcItems.parse(items)),
+      ],
     );
   } else {
     await ctx.db.query(
@@ -136,7 +149,11 @@ async function replacementDraft(
       [id, ctx.org, image, JSON.stringify(data)],
     );
   }
-  await audit(ctx, finish ? "epc-complete-replacement" : "epc-save-replacement-draft", id);
+  await audit(
+    ctx,
+    finish ? "epc-complete-replacement" : "epc-save-replacement-draft",
+    id,
+  );
   return { id, draft: !finish };
 }
 
@@ -160,7 +177,8 @@ export async function epcAction(
     ])
     .parse(fields.operation);
   if (op === "save-replacement-draft" || op === "finish-replacement-draft") {
-    if (!highResolution) throw new Problem(400, "Use the assembly image endpoint");
+    if (!highResolution)
+      throw new Problem(400, "Use the assembly image endpoint");
     return replacementDraft(ctx, fields, op === "finish-replacement-draft");
   }
   if (op === "import") {
@@ -259,7 +277,10 @@ export async function epcAction(
           [id, ctx.org],
         );
         if (pending.rows[0]?.pending)
-          throw new Problem(409, "Complete the private replacement mapping before release");
+          throw new Problem(
+            409,
+            "Complete the private replacement mapping before release",
+          );
       }
       if (fields.confirmation !== "PUBLISH")
         throw new Problem(400, "Confirm reviewed mappings and display rights");
@@ -351,7 +372,9 @@ export async function epcData(ctx: Context, requested?: string) {
   const draft = draftRow?.replacement_data
     ? {
         ...epcDraftData.parse(draftRow.replacement_data),
-        image: "data:image/webp;base64," + Buffer.from(draftRow.replacement_image).toString("base64"),
+        image:
+          "data:image/webp;base64," +
+          Buffer.from(draftRow.replacement_image).toString("base64"),
       }
     : null;
   const items = epcItems.parse(selected.items);
