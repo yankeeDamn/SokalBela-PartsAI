@@ -6,7 +6,10 @@ type Word = {
 };
 
 export function normalizeMarkerLabel(text: string): string {
-  return text.trim().replace(/^[([{（]+|[)\]}）]+$/g, "").trim();
+  return text
+    .trim()
+    .replace(/^[([{（]+|[)\]}）]+$/g, "")
+    .trim();
 }
 
 // Repeated reads of the same position are corroboration, not duplicates.
