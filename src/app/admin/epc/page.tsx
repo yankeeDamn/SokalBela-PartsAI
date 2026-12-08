@@ -74,6 +74,44 @@ export default async function EpcPage({
           </article>
         ))}
       </section>
+      {selected && (
+        <section className="workspace-panel">
+          <h2>Manage catalogue</h2>
+          <p>{selected.title}</p>
+          <p>
+            Archive before deleting. Permanent deletion removes only this
+            assembly diagram, its component mappings and replacement draft.
+            Master parts and other catalogues are preserved.
+          </p>
+          {!selected.archived && !selected.draft && (
+            <Task
+              title="Archive selected catalogue"
+              op="epc"
+              org={org.id}
+              fixed={{ operation: "archive", id: selected.id }}
+            />
+          )}
+          {selected.archived && selected.deletionReady && (
+            <Task
+              key={selected.revision}
+              title="Permanently delete catalogue"
+              op="epc"
+              org={org.id}
+              fixed={{
+                operation: "delete-archived",
+                id: selected.id,
+                revision: selected.revision,
+              }}
+              fields={[
+                { key: "confirmation", label: "Type DELETE to confirm" },
+              ]}
+            />
+          )}
+          {!selected.deletionReady && (
+            <p>Permanent deletion requires database migration 016.</p>
+          )}
+        </section>
+      )}
       {selected?.draft && (
         <section className="workspace-panel">
           <h2>Manage saved replacement draft</h2>
