@@ -66,6 +66,41 @@ export default async function EpcPage({
           </article>
         ))}
       </section>
+      {selected?.draft && (
+        <section className="workspace-panel">
+          <h2>Manage saved replacement draft</h2>
+          <p>
+            Archive to keep this draft for later, or discard only the replacement
+            image and mapping progress. The original assembly and master parts
+            are preserved. Discard does not republish the original.
+          </p>
+          <Task
+            title={selected.archived ? "Restore assembly" : "Archive assembly"}
+            op="epc"
+            org={org.id}
+            fixed={{
+              operation: selected.archived ? "restore" : "archive",
+              id: selected.id,
+            }}
+          />
+          {!selected.archived && (
+            <Task
+              key={selected.revision}
+              title="Discard replacement draft"
+              op="epc"
+              org={org.id}
+              fixed={{
+                operation: "discard-replacement-draft",
+                id: selected.id,
+                revision: selected.revision,
+              }}
+              fields={[
+                { key: "confirmation", label: "Type DISCARD to confirm" },
+              ]}
+            />
+          )}
+        </section>
+      )}
       {selected && !selected.archived && (
         <details className="workspace-panel" open={Boolean(selected.draft)}>
           <summary>Replace diagram and map components</summary>
