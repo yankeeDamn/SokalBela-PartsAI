@@ -1,6 +1,18 @@
 "use client";
 
-import { useState, type FormEvent, type MouseEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type MouseEvent,
+  type PointerEvent,
+} from "react";
+import {
+  applyMarkerSuggestions,
+  nextPendingMarker,
+  pendingMarkerSuggestions,
+} from "@/modules/epc/read-markers";
 import {
   epcRegion,
   type EpcDraftData,
@@ -31,6 +43,13 @@ export function EpcImageMapping({
   const [imageChanged, setImageChanged] = useState(false);
   const [mappings, setMappings] = useState<Mapping[]>(draft?.mappings ?? []);
   const [advance, setAdvance] = useState(true);
+  const [autoSave, setAutoSave] = useState(false);
+  const [savedMappings, setSavedMappings] = useState(draft?.mappings ?? []);
+  const [currentRevision, setCurrentRevision] = useState(revision);
+  const [excluded, setExcluded] = useState<string[]>([]);
+  const formRef = useRef<HTMLFormElement>(null);
+  const autoSubmitRef = useRef<HTMLButtonElement>(null);
+  const dragOrigin = useRef<{ x: number; y: number } | null>(null);
   const [suggestions, setSuggestions] = useState<Record<string, Point>>({});
   const [selected, setSelected] = useState(0);
   const [marker, setMarker] = useState(0);
@@ -46,9 +65,86 @@ export function EpcImageMapping({
     0,
   );
   const mapped = mappings[selected];
+  const pending = pendingMarkerSuggestions(mappings, suggestions);
+  const accepted = pending.filter((item) => !excluded.includes(item));
+
+  useEffect(() => {
+    if (
+      !autoSave ||
+      busy ||
+      imageChanged ||
+      mappings === savedMappings ||
+      !draft
+    )
+      return;
+    const timer = window.setTimeout(() => {
+      const form = formRef.current;
+      const submitter = autoSubmitRef.current;
+      if (form?.checkValidity() && submitter) form.requestSubmit(submitter);
+    }, 30000);
+    return () => window.clearTimeout(timer);
+  }, [autoSave, busy, imageChanged, mappings, savedMappings, draft]);
+
+  function selectPending(next: Mapping[], start: number) {
+    const position = nextPendingMarker(next, start);
+    if (!position) return;
+    setSelected(position.index);
+    setMarker(position.marker);
+    setCorner(null);
+    setMode("marker");
+  }
+
+  function applyBulk() {
+    if (!accepted.length) return;
+    if (
+      !window.confirm(
+        "Accept " + accepted.length + " reviewed label positions? Existing markers will not change.",
+      )
+    )
+      return;
+    const next = applyMarkerSuggestions(mappings, suggestions, accepted);
+    setMappings(next);
+    setMessage(accepted.length + " label positions mapped. Review before release.");
+    selectPending(next, selected);
+  }
+
+  function moveMarker(
+    event: PointerEvent<HTMLButtonElement>,
+    index: number,
+    point: number,
+  ) {
+    const origin = dragOrigin.current;
+    dragOrigin.current = null;
+    if (!origin || busy || mode !== "marker") return;
+    const stage = event.currentTarget.parentElement;
+    if (!stage) return;
+    const rect = stage.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    setSelected(index);
+    setMarker(point);
+    setCorner(null);
+    if (Math.hypot(event.clientX - origin.x, event.clientY - origin.y) < 4)
+      return;
+    const clamp = (n: number) =>
+      Math.round(Math.max(0, Math.min(100, n)) * 100) / 100;
+    const p = {
+      x: clamp(((event.clientX - rect.left) / rect.width) * 100),
+      y: clamp(((event.clientY - rect.top) / rect.height) * 100),
+    };
+    setMappings((old) =>
+      old.map((m, i) =>
+        i === index
+          ? { ...m, points: m.points.map((v, j) => (j === point ? p : v)) }
+          : m,
+      ),
+    );
+    setMessage("Marker moved. Review before saving.");
+  }
 
   function resetMapping() {
     setSuggestions({});
+    setExcluded([]);
+    setAutoSave(false);
     setMappings(
       items.map((i) => ({
         item: i.item,
@@ -123,6 +219,7 @@ export function EpcImageMapping({
     setBusy(true);
     setMessage("Reading diagram labels locally…");
     setSuggestions({});
+    setExcluded([]);
     try {
       const { readMarkerSuggestions } =
         await import("@/modules/epc/read-markers");
@@ -145,20 +242,10 @@ export function EpcImageMapping({
   }
 
   function acceptSuggestion() {
-    if (!mapped || !suggestions[mapped.item] || mapped.points[marker]) return;
-    const p = suggestions[mapped.item];
-    setMappings((old) =>
-      old.map((m, i) =>
-        i === selected
-          ? { ...m, points: m.points.map((v, j) => (j === marker ? p : v)) }
-          : m,
-      ),
-    );
-    if (advance && selected + 1 < items.length) {
-      setSelected(selected + 1);
-      setMarker(0);
-      setCorner(null);
-    }
+    if (!mapped || !pending.includes(mapped.item)) return;
+    const next = applyMarkerSuggestions(mappings, suggestions, [mapped.item]);
+    setMappings(next);
+    if (advance) selectPending(next, selected + 1);
   }
 
   function place(event: MouseEvent<HTMLButtonElement>) {
@@ -192,33 +279,33 @@ export function EpcImageMapping({
       setMessage("Region mapped. Review before saving.");
       return;
     }
-    setMappings((old) =>
-      old.map((m, i) =>
-        i === selected
-          ? { ...m, points: m.points.map((v, j) => (j === marker ? p : v)) }
-          : m,
-      ),
+    const next = mappings.map((m, i) =>
+      i === selected
+        ? { ...m, points: m.points.map((v, j) => (j === marker ? p : v)) }
+        : m,
     );
-    if (marker + 1 < mapped.points.length) setMarker(marker + 1);
-    else if (advance && selected + 1 < items.length) {
-      setSelected(selected + 1);
-      setMarker(0);
-      setCorner(null);
-    }
+    setMappings(next);
+    const remaining = next[selected].points.indexOf(null);
+    if (remaining !== -1) setMarker(remaining);
+    else if (advance) selectPending(next, selected + 1);
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || !image) return;
-    const finish =
-      (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") ===
-      "finish";
+    const action = (event.nativeEvent as SubmitEvent).submitter?.getAttribute(
+      "value",
+    );
+    const finish = action === "finish";
+    const automatic = action === "autosave";
+    if (automatic && (!autoSave || !draft || imageChanged)) return;
     if (finish && done !== total) {
       setMessage("Place every marker before completing the replacement.");
       return;
     }
     const fields = new FormData(event.currentTarget);
     if (
+      !automatic &&
       !window.confirm(
         finish
           ? "Complete the reviewed replacement privately?"
@@ -233,7 +320,7 @@ export function EpcImageMapping({
           ? "finish-replacement-draft"
           : "save-replacement-draft",
         id,
-        revision,
+        revision: currentRevision,
         ...(imageChanged ? { image: image.split(",")[1] } : {}),
         source: fields.get("source"),
         rights: fields.get("rights"),
@@ -256,6 +343,14 @@ export function EpcImageMapping({
       });
       const result = await response.json();
       if (!response.ok) throw Error(result.error ?? "Replacement failed");
+      if (automatic) {
+        if (typeof result.revision !== "string")
+          throw Error("Saved draft revision unavailable. Refresh to resume.");
+        setCurrentRevision(result.revision);
+        setSavedMappings(mappings);
+        setMessage("Private mapping progress autosaved.");
+        return;
+      }
       setMessage(
         finish
           ? "Diagram replaced privately. Review before releasing."
@@ -265,6 +360,7 @@ export function EpcImageMapping({
       setMappings([]);
       window.location.reload();
     } catch (error) {
+      if (automatic) setAutoSave(false);
       setMessage(error instanceof Error ? error.message : "Replacement failed");
     } finally {
       setBusy(false);
@@ -272,7 +368,7 @@ export function EpcImageMapping({
   }
 
   return (
-    <form className="task" onSubmit={save}>
+    <form ref={formRef} className="task" onSubmit={save}>
       <p>
         Upload an independently created or authorized illustration. Existing
         part identities and quantities are preserved. Save your private draft at
@@ -369,7 +465,7 @@ export function EpcImageMapping({
               >
                 Suggest numbered markers (OCR)
               </button>
-              {mapped && suggestions[mapped.item] && !mapped.points[marker] && (
+              {mapped && pending.includes(mapped.item) && (
                 <button
                   type="button"
                   className="button secondary"
@@ -383,6 +479,52 @@ export function EpcImageMapping({
               OCR suggestions mark detected label locations, not exact component
               geometry. Check each against the illustration before accepting.
             </p>
+            {pending.length > 0 && (
+              <details open>
+                <summary>
+                  Review {pending.length} suggested positions
+                </summary>
+                <p>
+                  Match the numbered preview labels to your image. Uncheck any
+                  uncertain positions. Already mapped markers are protected.
+                </p>
+                <div style={{ maxHeight: 220, overflowY: "auto" }}>
+                  {pending.map((item) => (
+                    <label key={item}>
+                      <input
+                        type="checkbox"
+                        checked={!excluded.includes(item)}
+                        onChange={(event) =>
+                          setExcluded((old) =>
+                            event.target.checked
+                              ? old.filter((v) => v !== item)
+                              : [...old, item],
+                          )
+                        }
+                      />{" "}
+                      Reference {item}
+                    </label>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  className="button secondary"
+                  disabled={!accepted.length}
+                  onClick={applyBulk}
+                >
+                  Accept {accepted.length} reviewed suggestions
+                </button>
+              </details>
+            )}
+            <button
+              type="button"
+              className="button secondary"
+              disabled={done === total}
+              onClick={() => selectPending(mappings, selected + 1)}
+            >
+              Jump to next unplaced marker
+            </button>
+            <p>Drag a placed marker to correct it, or select and click the image.</p>
             <label>
               Component to map
               <select
@@ -489,18 +631,21 @@ export function EpcImageMapping({
                   aria-label="Map position on replacement image"
                   onClick={place}
                 />
-                {suggestions[mapped.item] && !mapped.points[marker] && (
-                  <span
-                    className="epc-marker"
-                    style={{
-                      left: suggestions[mapped.item].x + "%",
-                      top: suggestions[mapped.item].y + "%",
-                      pointerEvents: "none",
-                    }}
-                  >
-                    ?
-                  </span>
-                )}
+                {mode === "marker" &&
+                  accepted.map((item) => (
+                    <span
+                      key={item}
+                      className="epc-marker"
+                      style={{
+                        left: suggestions[item].x + "%",
+                        top: suggestions[item].y + "%",
+                        pointerEvents: "none",
+                        opacity: 0.75,
+                      }}
+                    >
+                      {item}?
+                    </span>
+                  ))}
                 {mapped.region && (
                   <span
                     className="epc-region"
@@ -512,21 +657,41 @@ export function EpcImageMapping({
                     }}
                   />
                 )}
-                {mapped.points.map(
-                  (p, index) =>
-                    p && (
-                      <span
-                        key={index}
-                        className="epc-marker active"
-                        style={{
-                          left: p.x + "%",
-                          top: p.y + "%",
-                          pointerEvents: "none",
-                        }}
-                      >
-                        {mapped.item}
-                      </span>
-                    ),
+                {mappings.map((m, index) =>
+                  m.points.map(
+                    (p, point) =>
+                      p &&
+                      (mode === "marker" || index === selected) && (
+                        <button
+                          type="button"
+                          key={m.item + ":" + point}
+                          aria-label={"Correct marker " + m.item + " (" + (point + 1) + ")"}
+                          className={"epc-marker" + (index === selected ? " active" : "")}
+                          style={{
+                            left: p.x + "%",
+                            top: p.y + "%",
+                            pointerEvents: mode === "marker" ? "auto" : "none",
+                            touchAction: "none",
+                            cursor: "grab",
+                          }}
+                          disabled={mode !== "marker"}
+                          onPointerDown={(event) => {
+                            if (event.button !== 0) return;
+                            dragOrigin.current = { x: event.clientX, y: event.clientY };
+                            event.currentTarget.setPointerCapture(event.pointerId);
+                          }}
+                          onPointerUp={(event) => moveMarker(event, index, point)}
+                          onPointerCancel={() => { dragOrigin.current = null; }}
+                          onClick={() => {
+                            setSelected(index);
+                            setMarker(point);
+                            setCorner(null);
+                          }}
+                        >
+                          {m.item}
+                        </button>
+                      ),
+                  ),
                 )}
               </div>
             </div>
@@ -572,6 +737,18 @@ export function EpcImageMapping({
           Type REPLACE to confirm withdrawal and replacement
           <input name="confirmation" required pattern="REPLACE" />
         </label>
+        {draft && !imageChanged && (
+          <label>
+            <input
+              type="checkbox"
+              checked={autoSave}
+              onChange={(event) => setAutoSave(event.target.checked)}
+            />{" "}
+            Autosave private progress after 30 seconds of inactivity (requires
+            rights confirmation and REPLACE above)
+          </label>
+        )}
+        <button ref={autoSubmitRef} type="submit" value="autosave" hidden />
         <button
           className="button primary"
           type="submit"
