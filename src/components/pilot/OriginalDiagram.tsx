@@ -9,6 +9,7 @@ import {
   pdfComponentCandidates,
   spreadsheetDiagramRows,
 } from "@/modules/epc/initial-rows";
+import { epcRegion, type EpcItem } from "@/modules/epc/schema";
 
 export function OriginalDiagram({
   org,
@@ -33,6 +34,14 @@ export function OriginalDiagram({
   >({});
   const [excluded, setExcluded] = useState<string[]>([]);
   const [manualItem, setManualItem] = useState("");
+  const [cropMode, setCropMode] = useState<"dark" | "color">("dark");
+  const [cropSuggestions, setCropSuggestions] = useState<
+    Record<string, NonNullable<EpcItem["region"]>>
+  >({});
+  const [reviewedCrops, setReviewedCrops] = useState<
+    Record<string, NonNullable<EpcItem["region"]>>
+  >({});
+  const [cropExcluded, setCropExcluded] = useState<string[]>([]);
   let previewRows: ReturnType<typeof diagramRows> = [];
   try {
     previewRows = diagramRows(rows);
@@ -51,6 +60,9 @@ export function OriginalDiagram({
     setReviewed(false);
     setSuggestions({});
     setExcluded([]);
+    setCropSuggestions({});
+    setReviewedCrops({});
+    setCropExcluded([]);
   }
 
   async function loadSpreadsheet(file?: File) {
@@ -173,6 +185,38 @@ export function OriginalDiagram({
     }
   }
 
+  async function suggestCrops() {
+    if (!image || busy || missingRows.length || !previewRows.length) return;
+    setBusy(true);
+    setCropSuggestions({});
+    setCropExcluded([]);
+    try {
+      const items = completedDiagramRows(rows);
+      const { readRegionSuggestions } =
+        await import("@/modules/epc/read-regions");
+      const result = await readRegionSuggestions(
+        image,
+        items.map((item) => ({ item: item.item, point: item.points[0] })),
+        cropMode,
+      );
+      const valid = Object.fromEntries(
+        Object.entries(result).filter(
+          ([item, region]) =>
+            !Object.hasOwn(reviewedCrops, item) &&
+            epcRegion.safeParse(region).success,
+        ),
+      );
+      setCropSuggestions(valid);
+      setMessage(
+        Object.keys(valid).length + " optional crop suggestions. Review each.",
+      );
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Crop scan failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
@@ -180,7 +224,10 @@ export function OriginalDiagram({
     setBusy(true);
     setMessage("");
     try {
-      const items = completedDiagramRows(rows);
+      const items = completedDiagramRows(rows).map((item) => ({
+        ...item,
+        region: reviewedCrops[item.item],
+      }));
       if (!reviewed) throw Error("Confirm reviewed positions and rights.");
       const response = await fetch("/api/epc/image", {
         method: "POST",
@@ -540,6 +587,103 @@ export function OriginalDiagram({
           >
             Apply reviewed suggestions
           </button>
+        </details>
+      )}
+      {image && previewRows.length > 0 && !missingRows.length && (
+        <details className="workspace-panel">
+          <summary>Optional component crops</summary>
+          <label>
+            Artwork detection
+            <select
+              value={cropMode}
+              disabled={busy}
+              onChange={(event) => {
+                setCropMode(
+                  event.target.value === "color" ? "color" : "dark",
+                );
+                setCropSuggestions({});
+                setCropExcluded([]);
+              }}
+            >
+              <option value="dark">Dark or monochrome artwork</option>
+              <option value="color">Color artwork</option>
+            </select>
+          </label>
+          <button
+            type="button"
+            className="button secondary"
+            disabled={busy}
+            onClick={() => void suggestCrops()}
+          >
+            Suggest initial component crops
+          </button>
+          <p>
+            {Object.keys(reviewedCrops).length} reviewed crops. These are source
+            regions, not independent component photographs.
+          </p>
+          {Object.entries(cropSuggestions).map(([item, region]) => (
+            <label key={item}>
+              <input
+                type="checkbox"
+                checked={!cropExcluded.includes(item)}
+                onChange={(event) =>
+                  setCropExcluded((old) =>
+                    event.target.checked
+                      ? old.filter((value) => value !== item)
+                      : [...old, item],
+                  )
+                }
+              />{" "}
+              Component {item}
+              <svg
+                role="img"
+                aria-label={"Suggested initial crop for " + item}
+                viewBox={`${region.x} ${region.y} ${region.width} ${region.height}`}
+                style={{ width: 100, height: 72 }}
+              >
+                <image
+                  href={image}
+                  width={100}
+                  height={100}
+                  preserveAspectRatio="none"
+                />
+              </svg>
+            </label>
+          ))}
+          {Object.keys(cropSuggestions).length > 0 && (
+            <button
+              type="button"
+              className="button secondary"
+              disabled={busy}
+              onClick={() => {
+                setReviewedCrops((old) => ({
+                  ...old,
+                  ...Object.fromEntries(
+                    Object.entries(cropSuggestions).filter(
+                      ([item]) => !cropExcluded.includes(item),
+                    ),
+                  ),
+                }));
+                setCropSuggestions({});
+                setReviewed(false);
+              }}
+            >
+              Accept reviewed initial crops
+            </button>
+          )}
+          {Object.keys(reviewedCrops).length > 0 && (
+            <button
+              type="button"
+              className="button secondary"
+              disabled={busy}
+              onClick={() => {
+                setReviewedCrops({});
+                setReviewed(false);
+              }}
+            >
+              Clear reviewed crops
+            </button>
+          )}
         </details>
       )}
       <label>
