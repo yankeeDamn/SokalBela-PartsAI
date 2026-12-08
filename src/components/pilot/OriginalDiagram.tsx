@@ -26,6 +26,16 @@ export function OriginalDiagram({
     Record<string, { x: number; y: number }>
   >({});
   const [excluded, setExcluded] = useState<string[]>([]);
+  const [manualItem, setManualItem] = useState("");
+  let previewRows: ReturnType<typeof diagramRows> = [];
+  try {
+    previewRows = diagramRows(rows);
+  } catch {
+    // The editable text may be incomplete while typing.
+  }
+  const missingRows = previewRows.filter((item) => item.points[0] === null);
+  const target =
+    missingRows.find((item) => item.item === manualItem) ?? missingRows[0];
   const accepted = Object.keys(suggestions).filter(
     (item) => !excluded.includes(item),
   );
@@ -204,6 +214,56 @@ export function OriginalDiagram({
         <div className="epc-stage">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={image} alt="Private source preview" />
+          {target && !busy && (
+            <button
+              type="button"
+              aria-label={"Place initial marker " + target.item}
+              style={{
+                position: "absolute",
+                inset: 0,
+                background: "transparent",
+                border: 0,
+                cursor: "crosshair",
+              }}
+              onClick={(event) => {
+                if (event.detail === 0) return;
+                const rect = event.currentTarget.getBoundingClientRect();
+                const x = ((event.clientX - rect.left) / rect.width) * 100;
+                const y = ((event.clientY - rect.top) / rect.height) * 100;
+                try {
+                  changeRows(
+                    applyInitialSuggestions(rows, {
+                      [target.item]: { x, y },
+                    }),
+                  );
+                  setMessage("Placed reference " + target.item);
+                } catch (error) {
+                  setMessage(
+                    error instanceof Error ? error.message : "Invalid position",
+                  );
+                }
+              }}
+            />
+          )}
+          {previewRows.flatMap((item) =>
+            item.points.flatMap((point) =>
+              point
+                ? [
+                    <span
+                      key={item.item}
+                      className="epc-marker"
+                      style={{
+                        left: point.x + "%",
+                        top: point.y + "%",
+                        pointerEvents: "none",
+                      }}
+                    >
+                      {item.item}
+                    </span>,
+                  ]
+                : [],
+            ),
+          )}
           {accepted.map((item) => (
             <span
               key={item}
@@ -211,6 +271,7 @@ export function OriginalDiagram({
               style={{
                 left: suggestions[item].x + "%",
                 top: suggestions[item].y + "%",
+                pointerEvents: "none",
               }}
             >
               {item}
@@ -243,6 +304,29 @@ export function OriginalDiagram({
         />
       </label>
       <p>Leave both coordinates blank to suggest missing positions.</p>
+      {previewRows.length > 0 && (
+        <p>
+          {previewRows.length - missingRows.length} of {previewRows.length}{" "}
+          markers placed.
+        </p>
+      )}
+      {image && target && (
+        <label>
+          Component to map manually
+          <select
+            value={target.item}
+            disabled={busy}
+            onChange={(event) => setManualItem(event.target.value)}
+          >
+            {missingRows.map((item) => (
+              <option key={item.item} value={item.item}>
+                {item.item} · {item.name}
+              </option>
+            ))}
+          </select>
+          Click the matching reference on the image above.
+        </label>
+      )}
       <button
         type="button"
         className="button secondary"
@@ -253,7 +337,9 @@ export function OriginalDiagram({
       </button>
       {Object.keys(suggestions).length > 0 && (
         <details open>
-          <summary>Review suggested positions ({accepted.length} selected)</summary>
+          <summary>
+            Review suggested positions ({accepted.length} selected)
+          </summary>
           {Object.entries(suggestions).map(([item, point]) => (
             <label key={item}>
               <input
@@ -284,9 +370,13 @@ export function OriginalDiagram({
                     ),
                   ),
                 );
-                setMessage("Reviewed suggestions applied. Complete missing rows.");
+                setMessage(
+                  "Reviewed suggestions applied. Complete missing rows.",
+                );
               } catch (error) {
-                setMessage(error instanceof Error ? error.message : "Invalid rows");
+                setMessage(
+                  error instanceof Error ? error.message : "Invalid rows",
+                );
               }
             }}
           >
@@ -304,7 +394,10 @@ export function OriginalDiagram({
         />{" "}
         I confirm private evaluation rights and reviewed component positions.
       </label>
-      <button className="button primary" disabled={busy || !image}>
+      <button
+        className="button primary"
+        disabled={busy || !image || !previewRows.length || !!missingRows.length}
+      >
         {busy ? "Processing image…" : "Create private diagram"}
       </button>
       <output role="status">{message}</output>
