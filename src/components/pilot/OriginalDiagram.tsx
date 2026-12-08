@@ -103,7 +103,7 @@ export function OriginalDiagram({
         <input name="rights" required maxLength={1200} />
       </label>
       <label>
-        Original or authorized PNG, JPEG or WebP (up to 10 MB; 4096 pixels per side)
+        Original or authorized PNG, JPEG or WebP (up to 5 MB; 4096 pixels per side)
         <input
           type="file"
           required
@@ -111,8 +111,8 @@ export function OriginalDiagram({
           onChange={(event) => {
             setImage("");
             const file = event.target.files?.[0];
-            if (!file || file.size > 10000000) {
-              setMessage("Choose an upright PNG, JPEG or WebP up to 10 MB.");
+            if (!file || file.size > 5000000) {
+              setMessage("Choose an upright PNG, JPEG or WebP up to 5 MB.");
               return;
             }
             const reader = new FileReader();
