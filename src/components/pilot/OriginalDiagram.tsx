@@ -18,6 +18,11 @@ export function OriginalDiagram({
 }) {
   const router = useRouter();
   const [image, setImage] = useState("");
+  const [pdfFile, setPdfFile] = useState<File | null>(null);
+  const [pdfPage, setPdfPage] = useState("1");
+  const [tablePage, setTablePage] = useState("1");
+  const [pdfText, setPdfText] = useState("");
+  const [sourceReference, setSourceReference] = useState("");
   const [rows, setRows] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -85,6 +90,54 @@ export function OriginalDiagram({
       setMessage("Loaded component rows. Review against the source.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Import failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function loadPdfDiagram() {
+    if (!pdfFile || busy) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      if (previewRows.some((item) => item.points[0] !== null))
+        throw Error("Clear existing row coordinates before changing the diagram.");
+      const { renderDiagramPage } =
+        await import("@/modules/digitisation/read-source");
+      const result = await renderDiagramPage(pdfFile, Number(pdfPage));
+      setImage(result.image);
+      setReviewed(false);
+      setSuggestions({});
+      setExcluded([]);
+      setSourceReference(pdfFile.name + " / diagram page " + pdfPage);
+      setMessage("Loaded PDF page " + pdfPage + " of " + result.pages + ".");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "PDF render failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function extractPdfTable() {
+    if (!pdfFile || busy) return;
+    setBusy(true);
+    setPdfText("");
+    setMessage("");
+    try {
+      const { readSourcePage, textLimit } =
+        await import("@/modules/digitisation/read-source");
+      const result = await readSourcePage(pdfFile, Number(tablePage));
+      setPdfText(result.text.slice(0, textLimit));
+      setMessage(
+        "Read table page " +
+          tablePage +
+          " of " +
+          result.pages +
+          ". Review the extracted text before importing rows." +
+          (result.text.length > textLimit ? " Text limit reached." : ""),
+      );
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "PDF read failed");
     } finally {
       setBusy(false);
     }
@@ -178,21 +231,93 @@ export function OriginalDiagram({
       </label>
       <label>
         Original artwork source
-        <input name="source" required maxLength={1200} />
+        <input
+          name="source"
+          required
+          maxLength={1200}
+          value={sourceReference}
+          onChange={(event) => setSourceReference(event.target.value)}
+        />
       </label>
       <label>
         Usage rights reference
         <input name="rights" required maxLength={1200} />
       </label>
+      <details className="workspace-panel">
+        <summary>Use a manufacturer PDF catalogue</summary>
+        <p>
+          Choose the original authorized PDF (up to 12 MB). Render its diagram
+          page and read the parts table separately. Processing stays local.
+        </p>
+        <label>
+          PDF catalogue
+          <input
+            type="file"
+            accept=".pdf,application/pdf"
+            disabled={busy}
+            onChange={(event) => {
+              setPdfFile(event.target.files?.[0] ?? null);
+              setPdfText("");
+            }}
+          />
+        </label>
+        <label>
+          Diagram page
+          <input
+            type="number"
+            min={1}
+            value={pdfPage}
+            disabled={busy}
+            onChange={(event) => setPdfPage(event.target.value)}
+          />
+        </label>
+        <button
+          type="button"
+          className="button secondary"
+          disabled={busy || !pdfFile}
+          onClick={() => void loadPdfDiagram()}
+        >
+          Load PDF diagram page
+        </button>
+        <label>
+          Parts table page
+          <input
+            type="number"
+            min={1}
+            value={tablePage}
+            disabled={busy}
+            onChange={(event) => setTablePage(event.target.value)}
+          />
+        </label>
+        <button
+          type="button"
+          className="button secondary"
+          disabled={busy || !pdfFile}
+          onClick={() => void extractPdfTable()}
+        >
+          Extract PDF table text
+        </button>
+        {pdfText && (
+          <label>
+            Extracted source text (review against the PDF)
+            <textarea readOnly value={pdfText} rows={8} />
+          </label>
+        )}
+      </details>
       <label>
         Original or authorized PNG, JPEG or WebP (up to 5 MB; 4096 pixels per
         side)
         <input
           type="file"
-          required
+          required={!image}
           disabled={busy}
           accept="image/png,image/jpeg,image/webp"
           onChange={(event) => {
+            if (previewRows.some((item) => item.points[0] !== null)) {
+              event.target.value = "";
+              setMessage("Clear existing row coordinates before changing the diagram.");
+              return;
+            }
             setImage("");
             setReviewed(false);
             setSuggestions({});
