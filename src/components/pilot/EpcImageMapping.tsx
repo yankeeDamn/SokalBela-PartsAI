@@ -27,6 +27,7 @@ export function EpcImageMapping({
   const [imageChanged, setImageChanged] = useState(false);
   const [mappings, setMappings] = useState<Mapping[]>(draft?.mappings ?? []);
   const [advance, setAdvance] = useState(true);
+  const [suggestions, setSuggestions] = useState<Record<string, Point>>({});
   const [selected, setSelected] = useState(0);
   const [marker, setMarker] = useState(0);
   const [mode, setMode] = useState<"marker" | "region">("marker");
@@ -43,6 +44,7 @@ export function EpcImageMapping({
   const mapped = mappings[selected];
 
   function resetMapping() {
+    setSuggestions({});
     setMappings(
       items.map((i) => ({
         item: i.item,
@@ -109,6 +111,43 @@ export function EpcImageMapping({
       );
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function detectMarkers() {
+    if (!image || busy) return;
+    setBusy(true);
+    setMessage("Reading diagram labels locally…");
+    setSuggestions({});
+    try {
+      const { readMarkerSuggestions } = await import("@/modules/epc/read-markers");
+      const result = await readMarkerSuggestions(
+        image,
+        items.filter((i) => i.points.length === 1).map((i) => i.item),
+      );
+      setSuggestions(result);
+      setMessage(Object.keys(result).length + " possible marker labels. Review each before accepting.");
+    } catch {
+      setMessage("Automatic detection unavailable. You can continue manual mapping.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function acceptSuggestion() {
+    if (!mapped || !suggestions[mapped.item] || mapped.points[marker]) return;
+    const p = suggestions[mapped.item];
+    setMappings((old) =>
+      old.map((m, i) =>
+        i === selected
+          ? { ...m, points: m.points.map((v, j) => j === marker ? p : v) }
+          : m,
+      ),
+    );
+    if (advance && selected + 1 < items.length) {
+      setSelected(selected + 1);
+      setMarker(0);
+      setCorner(null);
     }
   }
 
@@ -285,6 +324,17 @@ export function EpcImageMapping({
             <label>
               <input type="checkbox" checked={advance} onChange={(event) => setAdvance(event.target.checked)} /> Automatically advance to the next component
             </label>
+            <div className="actions">
+              <button type="button" className="button secondary" onClick={() => void detectMarkers()}>
+                Suggest numbered markers (OCR)
+              </button>
+              {mapped && suggestions[mapped.item] && !mapped.points[marker] && (
+                <button type="button" className="button secondary" onClick={acceptSuggestion}>
+                  Accept selected label position
+                </button>
+              )}
+            </div>
+            <p>OCR suggestions mark detected label locations, not exact component geometry. Check each against the illustration before accepting.</p>
             <label>
               Component to map
               <select
@@ -388,6 +438,18 @@ export function EpcImageMapping({
                   aria-label="Map position on replacement image"
                   onClick={place}
                 />
+                {suggestions[mapped.item] && !mapped.points[marker] && (
+                  <span
+                    className="epc-marker"
+                    style={{
+                      left: suggestions[mapped.item].x + "%",
+                      top: suggestions[mapped.item].y + "%",
+                      pointerEvents: "none",
+                    }}
+                  >
+                    ?
+                  </span>
+                )}
                 {mapped.region && (
                   <span
                     className="epc-region"
