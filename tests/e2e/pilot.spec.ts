@@ -210,6 +210,38 @@ test("independent identities, governed import, supplier matching and idempotent 
       await admin.act("approve-supplier", { id: s.org });
       await s.act("listing", { part, stock: 10, price: 10000 });
     }
+    // Exercise the existing supplier stock form with human-facing INR values.
+    const sellerContext = await page.context().browser()!.newContext({
+      storageState: await seller.c.storageState(),
+    });
+    try {
+      const stockPage = await sellerContext.newPage();
+      await stockPage.goto("/operations/?org=" + seller.org + "&section=stock");
+      const stock = stockPage.locator("#stock");
+      await stock
+        .getByLabel("Search by part number or name")
+        .fill(row.original_part_number);
+      await stock.getByRole("button", { name: "Find matches" }).click();
+      await stock.getByLabel("Selected part").selectOption(part);
+      await stock.getByLabel("Available quantity").fill("10");
+      await stock.getByLabel("Unit price (₹)").fill("100.25");
+      const saved = stockPage.waitForResponse(
+        (response) =>
+          response.url().endsWith("/api/v1/workspace/listing") &&
+          response.request().method() === "POST",
+      );
+      await stock.getByRole("button", { name: "Save listing" }).click();
+      expect((await saved).ok()).toBe(true);
+      const listing = await owner.query(
+        "SELECT unit_paise,stock FROM listings WHERE supplier=$1 AND part_id=$2",
+        [seller.org, part],
+      );
+      expect(Number(listing.rows[0].unit_paise)).toBe(10025);
+      expect(Number(listing.rows[0].stock)).toBe(10);
+      await seller.act("listing", { part, stock: 10, price: 10000 });
+    } finally {
+      await sellerContext.close();
+    }
     const directory = await playwright.request.newContext({ baseURL });
     try {
       await page.goto("/discover/?camera=1");
