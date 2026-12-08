@@ -570,7 +570,7 @@ test("private EPC links existing parts and rejects other workspaces", async ({
     await success(admin.c, path, { operation: "archive", id }, org);
     await success(admin.c, path, { operation: "restore", id }, org);
     expect((await outsider.c.get(publicPath)).status()).toBe(404);
-    const revision = async () =>
+    const deletionRevision = async () =>
       (
         await db.query(
           "SELECT updated_at::text AS revision FROM epc_assemblies WHERE id=$1",
@@ -581,11 +581,11 @@ test("private EPC links existing parts and rejects other workspaces", async ({
       operation: "delete-archived",
       id,
       confirmation: "DELETE",
-      revision: await revision(),
+      revision: await deletionRevision(),
     };
     expect((await post(admin.c, path, deletion, org)).status()).toBe(409);
     await success(admin.c, path, { operation: "archive", id }, org);
-    deletion.revision = await revision();
+    deletion.revision = await deletionRevision();
     expect((await post(outsider.c, path, deletion, otherOrg)).status()).toBe(
       404,
     );
