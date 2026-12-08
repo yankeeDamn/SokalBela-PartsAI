@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import type { PublicComponent } from "@/server/public-epc";
 
@@ -30,6 +30,8 @@ export function CustomerEpc({
   const [outlineMarkers, setOutlineMarkers] = useState(false);
   const [showCrop, setShowCrop] = useState(true);
   const [zoom, setZoom] = useState(100);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const inspectorRef = useRef<HTMLElement>(null);
   const [wide, setWide] = useState(false);
   const [q, setQ] = useState("");
   const [wearOnly, setWearOnly] = useState(false);
@@ -54,6 +56,23 @@ export function CustomerEpc({
       ),
   );
   const markers = visible.filter((i) => !onlySelected || i.item === selected);
+  function focusSelected() {
+    setZoom(200);
+    requestAnimationFrame(() => {
+      const viewport = viewportRef.current;
+      if (!viewport) return;
+      const stage = viewport.firstElementChild;
+      if (!(stage instanceof HTMLElement)) return;
+      const x = region ? region.x + region.width / 2 : point.x;
+      const y = region ? region.y + region.height / 2 : point.y;
+      viewport.scrollTo({
+        left: (stage.offsetWidth * x) / 100 - viewport.clientWidth / 2,
+        top: (stage.offsetHeight * y) / 100 - viewport.clientHeight / 2,
+        behavior: "smooth",
+      });
+    });
+  }
+
   function download() {
     const lines = [
       ["Item", "Part number", "Description", "Quantity per set"],
@@ -90,8 +109,25 @@ export function CustomerEpc({
         >
           +
         </button>
-        <button className="button secondary" onClick={() => setZoom(100)}>
+        <button
+          className="button secondary"
+          onClick={() => {
+            setZoom(100);
+            viewportRef.current?.scrollTo({ left: 0, top: 0 });
+          }}
+        >
           Reset zoom
+        </button>
+        <button className="button secondary" onClick={focusSelected}>
+          Focus selected component
+        </button>
+        <button
+          className="button secondary"
+          onClick={() =>
+            inspectorRef.current?.scrollIntoView({ block: "nearest" })
+          }
+        >
+          Selected part details
         </button>
         <button
           className="button secondary"
@@ -121,7 +157,7 @@ export function CustomerEpc({
           : "Select a numbered marker or component row. Only eligible published components are interactive."}
       </p>
       <div className={"epc-layout" + (wide ? " epc-expanded" : "")}>
-        <div className="epc-viewport">
+        <div className="epc-viewport" ref={viewportRef}>
           <div className="epc-stage" style={{ width: zoom + "%" }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -183,7 +219,11 @@ export function CustomerEpc({
             )}
           </div>
         </div>
-        <aside className="epc-inspector" aria-label="Selected component">
+        <aside
+          className="epc-inspector"
+          aria-label="Selected component"
+          ref={inspectorRef}
+        >
           <h3>
             {part.item} · {part.name}
           </h3>
