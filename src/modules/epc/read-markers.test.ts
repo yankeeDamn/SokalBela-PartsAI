@@ -49,10 +49,7 @@ describe("bulk marker mapping", () => {
       "4": suggested,
       "5": { x: 101, y: 30 },
     };
-    expect(pendingMarkerSuggestions(mappings, suggestions)).toEqual([
-      "2",
-      "4",
-    ]);
+    expect(pendingMarkerSuggestions(mappings, suggestions)).toEqual(["2", "4"]);
     const next = applyMarkerSuggestions(mappings, suggestions, [
       "1",
       "2",
@@ -73,9 +70,10 @@ describe("bulk marker mapping", () => {
 
   it("finds the next missing point and stops when all are mapped", () => {
     const p = { x: 2, y: 3 };
-    expect(
-      nextPendingMarker([{ item: "1", points: [p, null] }], 0),
-    ).toEqual({ index: 0, marker: 1 });
+    expect(nextPendingMarker([{ item: "1", points: [p, null] }], 0)).toEqual({
+      index: 0,
+      marker: 1,
+    });
     expect(nextPendingMarker([{ item: "1", points: [p] }], 0)).toBeNull();
     expect(nextPendingMarker([], 0)).toBeNull();
   });
