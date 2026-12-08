@@ -116,6 +116,7 @@ test("private EPC links existing parts and rejects other workspaces", async ({
       .png({ compressionLevel: 0 })
       .toBuffer();
     expect(hdPng.length).toBeGreaterThan(3300000);
+    expect(hdPng.length).toBeLessThanOrEqual(5000000);
     const hdPayload = {
       ...payload,
       title: "Private HD fixture",
@@ -125,6 +126,16 @@ test("private EPC links existing parts and rejects other workspaces", async ({
       403,
     );
     expect((await post(admin.c, path, hdPayload, org)).status()).toBe(413);
+    expect(
+      (
+        await post(
+          admin.c,
+          hdPath,
+          { ...hdPayload, image: Buffer.alloc(5000001).toString("base64") },
+          org,
+        )
+      ).status(),
+    ).toBe(413);
     const hdId = (await success(admin.c, hdPath, hdPayload, org)).id;
     const hdStored = (
       await db.query("SELECT image,published_at FROM epc_assemblies WHERE id=$1", [
