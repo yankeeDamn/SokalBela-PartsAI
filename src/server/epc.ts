@@ -291,11 +291,20 @@ export async function epcAction(
   }
   if (op === "publish" || op === "unpublish") {
     const current = await ctx.db.query(
-      "SELECT id FROM epc_assemblies WHERE id=$1 AND org_id=$2 AND archived_at IS NULL FOR UPDATE",
+      "SELECT id,items,updated_at::text AS revision FROM epc_assemblies WHERE id=$1 AND org_id=$2 AND archived_at IS NULL FOR UPDATE",
       [id, ctx.org],
     );
     if (!current.rowCount) throw new Problem(404, "Assembly unavailable");
     if (op === "publish") {
+      const releaseMode = z
+        .enum(["eligible", "complete"])
+        .default("eligible")
+        .parse(fields.releaseMode);
+      if (
+        fields.revision !== undefined &&
+        fields.revision !== current.rows[0].revision
+      )
+        throw new Problem(409, "Assembly changed. Refresh publication review.");
       if (await draftCapability(ctx)) {
         const pending = await ctx.db.query(
           "SELECT replacement_data IS NOT NULL AS pending FROM epc_assemblies WHERE id=$1 AND org_id=$2",
@@ -318,7 +327,7 @@ export async function epcAction(
         [id, permission, attribution, ctx.user],
       );
       const eligible = await ctx.db.query(
-        "SELECT id FROM epc_customer_assembly($1)",
+        "SELECT id,jsonb_array_length(items) AS eligible FROM epc_customer_assembly($1)",
         [id],
       );
       if (!eligible.rowCount)
@@ -326,6 +335,12 @@ export async function epcAction(
           409,
           "At least one eligible published part is required",
         );
+      if (
+        releaseMode === "complete" &&
+        Number(eligible.rows[0].eligible) !==
+          epcItems.parse(current.rows[0].items).length
+      )
+        throw new Problem(409, "Some components are not eligible for release");
     } else {
       await ctx.db.query(
         "UPDATE epc_assemblies SET public_permission=NULL,public_attribution=NULL,published_at=NULL,published_by=NULL,updated_at=now() WHERE id=$1",
