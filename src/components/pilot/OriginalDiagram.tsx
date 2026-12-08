@@ -2,7 +2,12 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { epcItems } from "@/modules/epc/schema";
+import {
+  applyInitialSuggestions,
+  completedDiagramRows,
+  diagramRows,
+  spreadsheetDiagramRows,
+} from "@/modules/epc/initial-rows";
 
 export function OriginalDiagram({
   org,
@@ -16,6 +21,91 @@ export function OriginalDiagram({
   const [rows, setRows] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [reviewed, setReviewed] = useState(false);
+  const [suggestions, setSuggestions] = useState<
+    Record<string, { x: number; y: number }>
+  >({});
+  const [excluded, setExcluded] = useState<string[]>([]);
+  const accepted = Object.keys(suggestions).filter(
+    (item) => !excluded.includes(item),
+  );
+
+  function changeRows(value: string) {
+    setRows(value);
+    setReviewed(false);
+    setSuggestions({});
+    setExcluded([]);
+  }
+
+  async function loadSpreadsheet(file?: File) {
+    if (!file || busy) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      if (file.size > 256000) throw Error("Use a CSV or XLSX under 250 KB.");
+      let grid: unknown[][];
+      if (file.name.toLowerCase().endsWith(".csv")) {
+        const { parse } = await import("csv-parse/browser/esm/sync");
+        grid = parse(await file.text(), {
+          bom: true,
+          skip_empty_lines: true,
+          max_record_size: 16000,
+        });
+      } else if (file.name.toLowerCase().endsWith(".xlsx")) {
+        const { unzipSync } = await import("fflate");
+        let expanded = 0;
+        let count = 0;
+        unzipSync(new Uint8Array(await file.arrayBuffer()), {
+          filter: (entry) => {
+            expanded += entry.originalSize;
+            if (
+              expanded > 2000000 ||
+              ++count > 100 ||
+              entry.name.endsWith("vbaProject.bin")
+            )
+              throw Error("Workbook exceeds pilot limits.");
+            return false;
+          },
+        });
+        const { readSheet } = await import("read-excel-file/browser");
+        grid = await readSheet(file);
+      } else throw Error("Choose CSV or XLSX.");
+      const text = spreadsheetDiagramRows(grid);
+      changeRows(text);
+      setMessage("Loaded component rows. Review against the source.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Import failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function scan() {
+    if (busy || !image) return;
+    setBusy(true);
+    setReviewed(false);
+    setSuggestions({});
+    setExcluded([]);
+    setMessage("Scanning printed reference labels…");
+    try {
+      const missing = diagramRows(rows)
+        .filter((item) => item.points[0] === null)
+        .map((item) => item.item);
+      if (!missing.length) throw Error("All rows already have positions.");
+      const { readMarkerSuggestions } =
+        await import("@/modules/epc/read-markers");
+      const result = await readMarkerSuggestions(image, missing);
+      setSuggestions(result);
+      setMessage(
+        Object.keys(result).length +
+          " suggested positions. Review the diagram before accepting.",
+      );
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Scan failed");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -24,27 +114,8 @@ export function OriginalDiagram({
     setBusy(true);
     setMessage("");
     try {
-      const items = epcItems.parse(
-        rows
-          .trim()
-          .split(/\r?\n/)
-          .map((line) => {
-            const [item, number, name, x, y] = line.split("\t");
-            return {
-              item,
-              number,
-              name,
-              quantity: null,
-              wear: false,
-              points: [
-                {
-                  x: x?.trim() ? Number(x) : NaN,
-                  y: y?.trim() ? Number(y) : NaN,
-                },
-              ],
-            };
-          }),
-      );
+      const items = completedDiagramRows(rows);
+      if (!reviewed) throw Error("Confirm reviewed positions and rights.");
       const response = await fetch("/api/epc/image", {
         method: "POST",
         headers: {
@@ -77,7 +148,8 @@ export function OriginalDiagram({
     <form className="task" onSubmit={save}>
       <p>
         Build a private interactive assembly from your own drawing or an
-        authorized image. Enter confirmed positions; no fitment is inferred.
+        authorized image. Import component rows and review positions; no fitment
+        is inferred.
       </p>
       <label>
         Manufacturer
@@ -108,9 +180,13 @@ export function OriginalDiagram({
         <input
           type="file"
           required
+          disabled={busy}
           accept="image/png,image/jpeg,image/webp"
           onChange={(event) => {
             setImage("");
+            setReviewed(false);
+            setSuggestions({});
+            setExcluded([]);
             const file = event.target.files?.[0];
             if (!file || file.size > 5000000) {
               setMessage("Choose an upright PNG, JPEG or WebP up to 5 MB.");
@@ -125,21 +201,108 @@ export function OriginalDiagram({
         />
       </label>
       {image && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={image} alt="Private source preview" width={320} />
+        <div className="epc-stage">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={image} alt="Private source preview" />
+          {accepted.map((item) => (
+            <span
+              key={item}
+              className="epc-marker active"
+              style={{
+                left: suggestions[item].x + "%",
+                top: suggestions[item].y + "%",
+              }}
+            >
+              {item}
+            </span>
+          ))}
+        </div>
       )}
+      <label>
+        Import component list (CSV or XLSX, first sheet)
+        <input
+          type="file"
+          accept=".csv,.xlsx"
+          disabled={busy}
+          onChange={(event) => void loadSpreadsheet(event.target.files?.[0])}
+        />
+      </label>
+      <p>
+        Spreadsheet headers: item, part_number, name, optionally x and y.
+        Format identifiers as text to preserve leading zeros. Import replaces
+        the editable rows below, not saved assemblies.
+      </p>
       <label>
         Component rows (tab separated: item, part number, name, X%, Y%)
         <textarea
           required
           value={rows}
-          onChange={(event) => setRows(event.target.value)}
+          disabled={busy}
+          onChange={(event) => changeRows(event.target.value)}
           rows={6}
         />
       </label>
+      <p>Leave both coordinates blank to suggest missing positions.</p>
+      <button
+        type="button"
+        className="button secondary"
+        disabled={busy || !image || !rows.trim()}
+        onClick={() => void scan()}
+      >
+        Suggest missing initial markers (OCR)
+      </button>
+      {Object.keys(suggestions).length > 0 && (
+        <details open>
+          <summary>Review suggested positions ({accepted.length} selected)</summary>
+          {Object.entries(suggestions).map(([item, point]) => (
+            <label key={item}>
+              <input
+                type="checkbox"
+                checked={!excluded.includes(item)}
+                onChange={(event) =>
+                  setExcluded((old) =>
+                    event.target.checked
+                      ? old.filter((value) => value !== item)
+                      : [...old, item],
+                  )
+                }
+              />{" "}
+              Reference {item}: {point.x.toFixed(1)}%, {point.y.toFixed(1)}%
+            </label>
+          ))}
+          <button
+            type="button"
+            className="button secondary"
+            disabled={busy || !accepted.length}
+            onClick={() => {
+              try {
+                changeRows(
+                  applyInitialSuggestions(
+                    rows,
+                    Object.fromEntries(
+                      accepted.map((item) => [item, suggestions[item]]),
+                    ),
+                  ),
+                );
+                setMessage("Reviewed suggestions applied. Complete missing rows.");
+              } catch (error) {
+                setMessage(error instanceof Error ? error.message : "Invalid rows");
+              }
+            }}
+          >
+            Apply reviewed suggestions
+          </button>
+        </details>
+      )}
       <label>
-        <input type="checkbox" name="confirm" required /> I confirm private
-        evaluation rights and reviewed component positions.
+        <input
+          type="checkbox"
+          name="confirm"
+          required
+          checked={reviewed}
+          onChange={(event) => setReviewed(event.target.checked)}
+        />{" "}
+        I confirm private evaluation rights and reviewed component positions.
       </label>
       <button className="button primary" disabled={busy || !image}>
         {busy ? "Processing image…" : "Create private diagram"}
