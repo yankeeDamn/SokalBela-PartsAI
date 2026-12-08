@@ -100,7 +100,6 @@ describe("circled label fallback", () => {
   });
 });
 
-
 describe("OCR scan area and cross-pass ambiguity", () => {
   it("excludes table margins while preserving full-image coordinates", () => {
     expect(
