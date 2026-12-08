@@ -89,7 +89,9 @@ export async function epcAction(
     .parse(fields.operation);
   if (op === "import") {
     const manufacturer = uuid.parse(fields.manufacturer);
-    const input = (highResolution ? epcImport.extend({ image: hdImage }) : epcImport).parse(fields);
+    const input = (
+      highResolution ? epcImport.extend({ image: hdImage }) : epcImport
+    ).parse(fields);
     if (fields.confirmPrivate !== true)
       throw new Problem(400, "Confirm authorized private evaluation");
     const active = await ctx.db.query(
@@ -135,7 +137,9 @@ export async function epcAction(
     );
     if (!capability.rows[0].ready)
       throw new Problem(503, "Image replacement migration is not installed");
-    const input = (highResolution ? replacement.extend({ image: hdImage }) : replacement).parse(fields);
+    const input = (
+      highResolution ? replacement.extend({ image: hdImage }) : replacement
+    ).parse(fields);
     if (fields.confirmPrivate !== true || fields.confirmation !== "REPLACE")
       throw new Problem(400, "Confirm rights and reviewed marker positions");
     const current = await ctx.db.query(
