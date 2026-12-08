@@ -154,7 +154,11 @@ async function replacementDraft(
     finish ? "epc-complete-replacement" : "epc-save-replacement-draft",
     id,
   );
-  return { id, draft: !finish };
+  const saved = await ctx.db.query(
+    "SELECT updated_at::text AS revision FROM epc_assemblies WHERE id=$1 AND org_id=$2",
+    [id, ctx.org],
+  );
+  return { id, draft: !finish, revision: saved.rows[0].revision as string };
 }
 
 export async function epcAction(
