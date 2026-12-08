@@ -69,6 +69,12 @@ export function EpcImageMapping({
   const [message, setMessage] = useState("");
   const [zoom, setZoom] = useState(100);
   const [trim, setTrim] = useState({ left: 0, top: 0, right: 0, bottom: 0 });
+  const [scanMargins, setScanMargins] = useState({
+    left: 0,
+    top: 0,
+    right: 0,
+    bottom: 0,
+  });
   const total = items.reduce((n, i) => n + i.points.length, 0);
   const done = mappings.reduce(
     (n, i) => n + i.points.filter(Boolean).length,
@@ -332,6 +338,7 @@ export function EpcImageMapping({
       const result = await readMarkerSuggestions(
         image,
         items.filter((i) => i.points.length === 1).map((i) => i.item),
+        scanMargins,
       );
       setSuggestions(result);
       setMode("marker");
@@ -348,9 +355,12 @@ export function EpcImageMapping({
           regions +
           " possible crop regions. Review before accepting.",
       );
-    } catch {
+    } catch (error) {
       setMessage(
-        "Automatic detection unavailable. You can continue manual mapping.",
+        error instanceof Error &&
+          error.message.startsWith("Leave at least 5%")
+          ? error.message
+          : "Automatic detection unavailable. You can continue manual mapping.",
       );
     } finally {
       setBusy(false);
@@ -604,10 +614,39 @@ export function EpcImageMapping({
               />{" "}
               Automatically advance to the next component
             </label>
+            <details>
+              <summary>Limit OCR to diagram area (optional)</summary>
+              <p>
+                Exclude the printed parts table, title or legend from scanning
+                without cropping the original image or changing saved markers.
+                Enter the percentage to ignore from each edge.
+              </p>
+              {(["left", "top", "right", "bottom"] as const).map((side) => (
+                <label key={side}>
+                  Ignore {side} edge (%)
+                  <input
+                    type="number"
+                    step={1}
+                    disabled={busy}
+                    value={scanMargins[side]}
+                    onChange={(event) => {
+                      const value = Math.max(
+                        0,
+                        Math.min(90, Number(event.target.value)),
+                      );
+                      setScanMargins((old) => ({ ...old, [side]: value }));
+                      setSuggestions({});
+                      setExcluded([]);
+                    }}
+                  />
+                </label>
+              ))}
+            </details>
             <div className="actions">
               <button
                 type="button"
                 className="button secondary"
+                disabled={busy}
                 onClick={() => void detectMarkers()}
               >
                 Suggest numbered markers (OCR)
