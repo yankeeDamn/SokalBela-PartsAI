@@ -842,7 +842,9 @@ export function EpcImageMapping({
               </strong>
               <p>
                 {mode === "marker"
-                  ? (placingMissing ? "Click reference " : "Correct reference ") +
+                  ? (placingMissing
+                      ? "Click reference "
+                      : "Correct reference ") +
                     mapped.item +
                     " — " +
                     items[selected].name
