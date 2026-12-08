@@ -10,23 +10,41 @@ import {
 import { note, requirePublicPermission, uuid } from "./catalogue";
 import { audit, platform, Problem, type Context } from "./db";
 
-async function diagramImage(encoded: string) {
+async function diagramImage(encoded: string, highResolution = false) {
   let image: Buffer;
   try {
-    const source = sharp(Buffer.from(encoded, "base64"), {
-      limitInputPixels: 16000000,
+    const input = Buffer.from(encoded, "base64");
+    if (input.length > (highResolution ? 10000000 : 360000))
+      throw new Problem(413, "Image exceeds the upload limit");
+    const source = sharp(input, {
+      limitInputPixels: highResolution ? 16777216 : 16000000,
     });
     const meta = await source.metadata();
     if (!["png", "jpeg", "webp"].includes(meta.format ?? ""))
       throw new Error("Unsupported format");
     if (meta.orientation && meta.orientation !== 1)
       throw new Error("Normalize image orientation before importing");
-    image = await source.webp({ quality: 90 }).toBuffer();
-  } catch {
+    if (
+      highResolution &&
+      ((meta.width ?? 0) > 4096 || (meta.height ?? 0) > 4096)
+    )
+      throw new Problem(400, "Export the diagram at up to 4096 pixels per side");
+    if ((meta.pages ?? 1) > 1)
+      throw new Problem(400, "Use a single static illustration");
+    image = await source.webp({ quality: highResolution ? 94 : 90 }).toBuffer();
+    if (highResolution && image.length > 3000000)
+      image = await source.webp({ quality: 90 }).toBuffer();
+    if (highResolution && image.length > 3000000)
+      image = await source.webp({ quality: 86 }).toBuffer();
+  } catch (error) {
+    if (error instanceof Problem) throw error;
     throw new Problem(400, "Use an upright PNG, JPEG or WebP diagram");
   }
   if (image.length > 3000000)
-    throw new Problem(413, "Processed image exceeds 3 MB");
+    throw new Problem(
+      413,
+      "Optimized image exceeds 3 MB. Export a simpler or slightly smaller illustration.",
+    );
   return image;
 }
 
@@ -46,7 +64,17 @@ const replacement = epcImport
       .max(250),
   });
 
-export async function epcAction(ctx: Context, fields: Record<string, unknown>) {
+const hdImage = z
+  .string()
+  .min(1)
+  .max(13333336)
+  .regex(/^[A-Za-z0-9+/]+={0,2}$/);
+
+export async function epcAction(
+  ctx: Context,
+  fields: Record<string, unknown>,
+  highResolution = false,
+) {
   platform(ctx, "admin");
   const op = z
     .enum([
@@ -61,7 +89,7 @@ export async function epcAction(ctx: Context, fields: Record<string, unknown>) {
     .parse(fields.operation);
   if (op === "import") {
     const manufacturer = uuid.parse(fields.manufacturer);
-    const input = epcImport.parse(fields);
+    const input = (highResolution ? epcImport.extend({ image: hdImage }) : epcImport).parse(fields);
     if (fields.confirmPrivate !== true)
       throw new Problem(400, "Confirm authorized private evaluation");
     const active = await ctx.db.query(
@@ -83,7 +111,7 @@ export async function epcAction(ctx: Context, fields: Record<string, unknown>) {
         409,
         "Pilot limit is 20 assembly diagrams per workspace",
       );
-    const image = await diagramImage(input.image);
+    const image = await diagramImage(input.image, highResolution);
     const r = await ctx.db.query(
       "INSERT INTO epc_assemblies(org_id,manufacturer_id,contributor,title,source,rights,image,items) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id",
       [
@@ -107,7 +135,7 @@ export async function epcAction(ctx: Context, fields: Record<string, unknown>) {
     );
     if (!capability.rows[0].ready)
       throw new Problem(503, "Image replacement migration is not installed");
-    const input = replacement.parse(fields);
+    const input = (highResolution ? replacement.extend({ image: hdImage }) : replacement).parse(fields);
     if (fields.confirmPrivate !== true || fields.confirmation !== "REPLACE")
       throw new Problem(400, "Confirm rights and reviewed marker positions");
     const current = await ctx.db.query(
@@ -130,7 +158,7 @@ export async function epcAction(ctx: Context, fields: Record<string, unknown>) {
         throw new Problem(400, "Remap every existing marker");
       return { ...item, points: mapping.points, region: mapping.region };
     });
-    const image = await diagramImage(input.image);
+    const image = await diagramImage(input.image, highResolution);
     await ctx.db.query(
       "UPDATE epc_assemblies SET image=$3,source=$4,rights=$5,items=$6,public_permission=NULL,public_attribution=NULL,published_at=NULL,published_by=NULL,updated_at=now() WHERE id=$1 AND org_id=$2",
       [id, ctx.org, image, input.source, input.rights, JSON.stringify(items)],
