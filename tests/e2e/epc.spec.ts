@@ -727,9 +727,7 @@ test("replacement draft saves zero markers and resumes privately", async ({
     try {
       const page = await context.newPage();
       await page.goto("/admin/epc/?org=" + org + "&assembly=" + id);
-      await expect(
-        page.getByText(/Saved private draft loaded/),
-      ).toBeVisible();
+      await expect(page.getByText(/Saved private draft loaded/)).toBeVisible();
       await expect(page.getByText(/1 of 2 markers placed/)).toBeVisible();
       await expect(
         page.getByRole("button", { name: "Complete replacement privately" }),
@@ -751,10 +749,7 @@ test("replacement draft saves zero markers and resumes privately", async ({
         revision: resumed.revision,
         operation: "finish-replacement-draft",
         reviewed: true,
-        mappings: [
-          partial[0],
-          { item: "2", points: [{ x: 70, y: 80 }] },
-        ],
+        mappings: [partial[0], { item: "2", points: [{ x: 70, y: 80 }] }],
       },
       org,
     );
