@@ -6,6 +6,7 @@ import {
   applyInitialSuggestions,
   completedDiagramRows,
   diagramRows,
+  pdfComponentCandidates,
   spreadsheetDiagramRows,
 } from "@/modules/epc/initial-rows";
 
@@ -101,7 +102,9 @@ export function OriginalDiagram({
     setMessage("");
     try {
       if (previewRows.some((item) => item.points[0] !== null))
-        throw Error("Clear existing row coordinates before changing the diagram.");
+        throw Error(
+          "Clear existing row coordinates before changing the diagram.",
+        );
       const { renderDiagramPage } =
         await import("@/modules/digitisation/read-source");
       const result = await renderDiagramPage(pdfFile, Number(pdfPage));
@@ -298,10 +301,38 @@ export function OriginalDiagram({
           Extract PDF table text
         </button>
         {pdfText && (
-          <label>
-            Extracted source text (review against the PDF)
-            <textarea readOnly value={pdfText} rows={8} />
-          </label>
+          <>
+            <label>
+              Extracted source text (review against the PDF)
+              <textarea readOnly value={pdfText} rows={8} />
+            </label>
+            <button
+              type="button"
+              className="button secondary"
+              disabled={busy || !!rows.trim()}
+              onClick={() => {
+                try {
+                  const result = pdfComponentCandidates(pdfText);
+                  if (result.rows) changeRows(result.rows);
+                  setMessage(
+                    "Review suggested rows against the source. " +
+                      result.unmatched.length +
+                      " source lines were not matched. Add missing rows manually.",
+                  );
+                } catch (error) {
+                  setMessage(
+                    error instanceof Error ? error.message : "Invalid table",
+                  );
+                }
+              }}
+            >
+              Suggest component rows from extracted text
+            </button>
+            <p>
+              Clear the editable component list first if you want to replace it.
+              Check every row against the manufacturer source.
+            </p>
+          </>
         )}
       </details>
       <label>
@@ -315,7 +346,9 @@ export function OriginalDiagram({
           onChange={(event) => {
             if (previewRows.some((item) => item.points[0] !== null)) {
               event.target.value = "";
-              setMessage("Clear existing row coordinates before changing the diagram.");
+              setMessage(
+                "Clear existing row coordinates before changing the diagram.",
+              );
               return;
             }
             setImage("");
