@@ -67,18 +67,19 @@ export default async function EpcPage({
         ))}
       </section>
       {selected && !selected.archived && (
-        <details className="workspace-panel">
+        <details className="workspace-panel" open={Boolean(selected.draft)}>
           <summary>Replace diagram and map components</summary>
-          {selected.replacementReady ? (
+          {selected.replacementReady && selected.draftReady ? (
             <EpcImageMapping
               key={selected.id + ":" + selected.revision}
               org={org.id}
               id={selected.id}
               revision={selected.revision}
               items={selected.items}
+              draft={selected.draft}
             />
           ) : (
-            <p>Image replacement requires the staging database migration.</p>
+            <p>Private replacement drafts require staging migration 015.</p>
           )}
         </details>
       )}
@@ -96,18 +97,25 @@ export default async function EpcPage({
             eligible component entries out of {selected.items.length}. Display
             rights and mappings still require manual confirmation.
           </p>
-          <Link
-            className="button secondary"
-            href={
-              "/admin/epc/" +
-              scope +
-              "&assembly=" +
-              selected.id +
-              "&preview=1#customer-preview"
-            }
-          >
-            Customer Preview
-          </Link>
+          {selected.draft ? (
+            <p role="status">
+              Replacement draft saved. Complete every marker and review the
+              replacement before preview or release.
+            </p>
+          ) : (
+            <Link
+              className="button secondary"
+              href={
+                "/admin/epc/" +
+                scope +
+                "&assembly=" +
+                selected.id +
+                "&preview=1#customer-preview"
+              }
+            >
+              Customer Preview
+            </Link>
+          )}
           <details>
             <summary>Publication readiness by component</summary>
             {selected.readiness.map((r) => {
@@ -128,7 +136,11 @@ export default async function EpcPage({
               );
             })}
           </details>
-          {selected.published ? (
+          {selected.draft ? (
+            <p>
+              Customer release is blocked while a replacement draft is pending.
+            </p>
+          ) : selected.published ? (
             <>
               <Link href={"/assemblies/" + selected.id + "/"}>
                 Open customer assembly
@@ -165,7 +177,7 @@ export default async function EpcPage({
           </p>
         </section>
       )}
-      {preview === "1" && selected && !selected.archived && (
+      {preview === "1" && selected && !selected.archived && !selected.draft && (
         <section id="customer-preview">
           <h2>Private customer preview</h2>
           <p>
@@ -190,7 +202,7 @@ export default async function EpcPage({
           />
         </section>
       )}
-      {selected && (
+      {selected && !selected.draft && (
         <EpcViewer key={selected.id} org={org.id} assembly={selected} />
       )}
     </main>

@@ -15,7 +15,14 @@ export async function POST(req: Request) {
       await asMember(user.id, org, async (ctx) => {
         platform(ctx, "admin");
         const fields = await body(req, 7600000);
-        if (!["import", "replace-image"].includes(String(fields.operation)))
+        if (
+          ![
+            "import",
+            "replace-image",
+            "save-replacement-draft",
+            "finish-replacement-draft",
+          ].includes(String(fields.operation))
+        )
           throw new Problem(400, "Only assembly image uploads are supported");
         return epcAction(ctx, fields, true);
       }),

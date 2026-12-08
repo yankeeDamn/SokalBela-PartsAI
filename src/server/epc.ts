@@ -1,6 +1,7 @@
 import sharp from "sharp";
 import { z } from "zod";
 import {
+  epcDraftData,
   epcImport,
   epcItems,
   epcPoint,
@@ -73,6 +74,93 @@ const hdImage = z
   .max(6666668)
   .regex(/^[A-Za-z0-9+/]+={0,2}$/);
 
+async function draftCapability(ctx: Context) {
+  const result = await ctx.db.query(
+    "SELECT CASE WHEN EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid='public.epc_assemblies'::regclass AND attname='replacement_data' AND NOT attisdropped) THEN has_column_privilege(current_user,'public.epc_assemblies','replacement_data','UPDATE') ELSE false END AS ready",
+  );
+  return result.rows[0].ready === true;
+}
+
+async function replacementDraft(
+  ctx: Context,
+  fields: Record<string, unknown>,
+  finish: boolean,
+) {
+  if (!(await draftCapability(ctx)))
+    throw new Problem(503, "Replacement drafts require migration 015");
+  const id = uuid.parse(fields.id);
+  const revision = z.string().min(1).max(100).parse(fields.revision);
+  const data = epcDraftData.parse(fields);
+  if (fields.confirmPrivate !== true || fields.confirmation !== "REPLACE")
+    throw new Problem(400, "Confirm authorized private use and REPLACE");
+  if (finish && fields.reviewed !== true)
+    throw new Problem(400, "Confirm that all marker positions were reviewed");
+
+  const current = await ctx.db.query(
+    "SELECT items,replacement_image,updated_at::text AS revision FROM epc_assemblies WHERE id=$1 AND org_id=$2 AND archived_at IS NULL FOR UPDATE",
+    [id, ctx.org],
+  );
+  if (!current.rowCount) throw new Problem(404, "Assembly unavailable");
+  const row = current.rows[0];
+  if (row.revision !== revision)
+    throw new Problem(
+      409,
+      "Assembly changed. Refresh and resume the saved draft",
+    );
+  const original = epcItems.parse(row.items);
+  const byItem = new Map(data.mappings.map((m) => [m.item, m]));
+  if (
+    data.mappings.length !== original.length ||
+    byItem.size !== original.length ||
+    original.some((i) => byItem.get(i.item)?.points.length !== i.points.length)
+  )
+    throw new Problem(400, "Preserve all component entries and marker counts");
+
+  const items = original.map((i) => {
+    const mapping = byItem.get(i.item)!;
+    return { ...i, points: mapping.points, region: mapping.region };
+  });
+  if (finish && items.some((i) => i.points.some((p) => p === null)))
+    throw new Problem(
+      400,
+      "Place every marker before completing the replacement",
+    );
+
+  const image =
+    fields.image === undefined
+      ? (row.replacement_image as Buffer | null)
+      : await diagramImage(hdImage.parse(fields.image), true);
+  if (!image) throw new Problem(400, "Upload a replacement illustration");
+  if (finish) {
+    await ctx.db.query(
+      "UPDATE epc_assemblies SET image=$3,source=$4,rights=$5,items=$6,replacement_image=NULL,replacement_data=NULL,public_permission=NULL,public_attribution=NULL,published_at=NULL,published_by=NULL,updated_at=now() WHERE id=$1 AND org_id=$2",
+      [
+        id,
+        ctx.org,
+        image,
+        data.source,
+        data.rights,
+        JSON.stringify(epcItems.parse(items)),
+      ],
+    );
+  } else {
+    await ctx.db.query(
+      "UPDATE epc_assemblies SET replacement_image=$3,replacement_data=$4,public_permission=NULL,public_attribution=NULL,published_at=NULL,published_by=NULL,updated_at=now() WHERE id=$1 AND org_id=$2",
+      [id, ctx.org, image, JSON.stringify(data)],
+    );
+  }
+  await audit(
+    ctx,
+    finish ? "epc-complete-replacement" : "epc-save-replacement-draft",
+    id,
+  );
+  const saved = await ctx.db.query(
+    "SELECT updated_at::text AS revision FROM epc_assemblies WHERE id=$1 AND org_id=$2",
+    [id, ctx.org],
+  );
+  return { id, draft: !finish, revision: saved.rows[0].revision as string };
+}
+
 export async function epcAction(
   ctx: Context,
   fields: Record<string, unknown>,
@@ -88,8 +176,15 @@ export async function epcAction(
       "publish",
       "unpublish",
       "replace-image",
+      "save-replacement-draft",
+      "finish-replacement-draft",
     ])
     .parse(fields.operation);
+  if (op === "save-replacement-draft" || op === "finish-replacement-draft") {
+    if (!highResolution)
+      throw new Problem(400, "Use the assembly image endpoint");
+    return replacementDraft(ctx, fields, op === "finish-replacement-draft");
+  }
   if (op === "import") {
     const manufacturer = uuid.parse(fields.manufacturer);
     const input = (
@@ -180,6 +275,17 @@ export async function epcAction(
     );
     if (!current.rowCount) throw new Problem(404, "Assembly unavailable");
     if (op === "publish") {
+      if (await draftCapability(ctx)) {
+        const pending = await ctx.db.query(
+          "SELECT replacement_data IS NOT NULL AS pending FROM epc_assemblies WHERE id=$1 AND org_id=$2",
+          [id, ctx.org],
+        );
+        if (pending.rows[0]?.pending)
+          throw new Problem(
+            409,
+            "Complete the private replacement mapping before release",
+          );
+      }
       if (fields.confirmation !== "PUBLISH")
         throw new Problem(400, "Confirm reviewed mappings and display rights");
       const permission = requirePublicPermission(
@@ -258,6 +364,23 @@ export async function epcData(ctx: Context, requested?: string) {
         "SELECT has_column_privilege(current_user,'public.epc_assemblies','image','UPDATE') AND has_column_privilege(current_user,'public.epc_assemblies','source','UPDATE') AND has_column_privilege(current_user,'public.epc_assemblies','rights','UPDATE') AS ready",
       )
     ).rows[0].ready === true;
+  const draftReady = await draftCapability(ctx);
+  const draftRow = draftReady
+    ? (
+        await ctx.db.query(
+          "SELECT replacement_image,replacement_data FROM epc_assemblies WHERE id=$1 AND org_id=$2",
+          [id.data, ctx.org],
+        )
+      ).rows[0]
+    : undefined;
+  const draft = draftRow?.replacement_data
+    ? {
+        ...epcDraftData.parse(draftRow.replacement_data),
+        image:
+          "data:image/webp;base64," +
+          Buffer.from(draftRow.replacement_image).toString("base64"),
+      }
+    : null;
   const items = epcItems.parse(selected.items);
   const numbers = items.map((i) => i.number.toLowerCase()).filter(Boolean);
   const matches = (
@@ -299,6 +422,8 @@ export async function epcData(ctx: Context, requested?: string) {
       title: String(selected.title),
       revision: String(selected.revision),
       replacementReady,
+      draftReady,
+      draft,
       source: String(selected.source),
       rights: String(selected.rights),
       archived: Boolean(selected.archived),
