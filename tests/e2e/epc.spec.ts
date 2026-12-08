@@ -803,9 +803,9 @@ test("replacement draft saves zero markers and resumes privately", async ({
       revision: pending.revision,
       confirmation: "DISCARD",
     };
-    expect(
-      (await post(outsider.c, path, discard, otherOrg)).status(),
-    ).toBe(404);
+    expect((await post(outsider.c, path, discard, otherOrg)).status()).toBe(
+      404,
+    );
     expect(
       (
         await post(admin.c, path, { ...discard, confirmation: "NO" }, org)
