@@ -35,7 +35,10 @@ describe("initial assembly rows", () => {
       spreadsheetDiagramRows([headers, ["1.1", 12, "Hub"]]),
     ).toThrow();
     expect(() =>
-      spreadsheetDiagramRows([["name", "item", "part_number"], ["A", "B", "C"]]),
+      spreadsheetDiagramRows([
+        ["name", "item", "part_number"],
+        ["A", "B", "C"],
+      ]),
     ).toThrow();
   });
 });
