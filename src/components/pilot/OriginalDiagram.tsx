@@ -598,9 +598,7 @@ export function OriginalDiagram({
               value={cropMode}
               disabled={busy}
               onChange={(event) => {
-                setCropMode(
-                  event.target.value === "color" ? "color" : "dark",
-                );
+                setCropMode(event.target.value === "color" ? "color" : "dark");
                 setCropSuggestions({});
                 setCropExcluded([]);
               }}
