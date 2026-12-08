@@ -94,3 +94,44 @@ export function spreadsheetDiagramRows(grid: unknown[][]) {
   diagramRows(text);
   return text;
 }
+
+// Only suggest rows with an explicit column separator. Free-form OCR text,
+// repeated references and malformed records must be reviewed manually.
+export function pdfComponentCandidates(text: string) {
+  const candidates: { item: string; row: string }[] = [];
+  const unmatched: string[] = [];
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    const columns = line.split(/\t+| {2,}/);
+    const [item, number, name] = columns;
+    if (
+      columns.length !== 3 ||
+      !/^\d+(?:\.\d+)*$/.test(item) ||
+      !/^[A-Za-z0-9][A-Za-z0-9./_-]*$/.test(number) ||
+      !/\d/.test(number) ||
+      !/[A-Za-z]/.test(name)
+    ) {
+      unmatched.push(line);
+      continue;
+    }
+    const row = [item, number, name].join("\t");
+    try {
+      diagramRows(row);
+      candidates.push({ item, row });
+    } catch {
+      unmatched.push(line);
+    }
+  }
+  const counts = new Map<string, number>();
+  for (const { item } of candidates)
+    counts.set(item, (counts.get(item) ?? 0) + 1);
+  const rows = candidates.filter(({ item, row }) => {
+    if (counts.get(item) === 1) return true;
+    unmatched.push(row);
+    return false;
+  });
+  if (rows.length > 250)
+    throw Error("Choose a smaller table section (maximum 250 rows).");
+  return { rows: rows.map(({ row }) => row).join("\n"), unmatched };
+}
