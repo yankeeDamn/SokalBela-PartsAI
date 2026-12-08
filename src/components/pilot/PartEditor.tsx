@@ -41,6 +41,7 @@ export function PartEditor({
   const [message, setMessage] = useState("");
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (busy) return;
     setMessage("");
     const entries = specs.filter((s) => s.name.trim() || s.value.trim());
     if (
@@ -110,6 +111,9 @@ export function PartEditor({
         Original part number
         <input
           name="number"
+          autoCapitalize="none"
+          spellCheck={false}
+          placeholder="Enter the exact printed part number"
           defaultValue={draft?.original_number}
           maxLength={160}
           required
@@ -119,6 +123,7 @@ export function PartEditor({
         Product name
         <input
           name="name"
+          placeholder="Enter the name from the catalogue"
           defaultValue={draft?.name}
           maxLength={160}
           required
@@ -132,6 +137,8 @@ export function PartEditor({
         Source document, owner and page
         <textarea
           name="source"
+          rows={3}
+          placeholder="Document name, manufacturer and page number"
           defaultValue={draft?.source}
           maxLength={1200}
           required
@@ -141,6 +148,8 @@ export function PartEditor({
         Display permission reference
         <textarea
           name="permission"
+          rows={3}
+          placeholder="Enter the documented permission reference"
           defaultValue={draft?.permission}
           maxLength={1200}
           required
