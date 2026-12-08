@@ -548,3 +548,226 @@ test("private EPC links existing parts and rejects other workspaces", async ({
     await db.end();
   }
 });
+
+test("replacement draft saves zero markers and resumes privately", async ({
+  playwright,
+  browser,
+}, info) => {
+  test.skip(info.project.name !== "desktop");
+  test.setTimeout(120000);
+  const url = new URL(process.env.MIGRATION_DATABASE_URL!);
+  if (url.hostname !== "127.0.0.1" || url.pathname !== "/partsai_test")
+    throw Error("Disposable database required");
+  const db = new pg.Client({ connectionString: url.href });
+  const admin = await account(playwright, "Draft mapping administrator");
+  const outsider = await account(playwright, "Draft mapping outsider");
+  await db.connect();
+  try {
+    const org = (
+      await success(admin.c, "/api/v1/organizations", {
+        kind: "workshop",
+        name: "Mapping " + randomUUID(),
+        region: "Fixture",
+      })
+    ).id;
+    const otherOrg = (
+      await success(outsider.c, "/api/v1/organizations", {
+        kind: "workshop",
+        name: "Other mapping " + randomUUID(),
+        region: "Fixture",
+      })
+    ).id;
+    await db.query(
+      "INSERT INTO platform_roles(user_id,role) VALUES($1,'admin'),($2,'admin')",
+      [admin.id, outsider.id],
+    );
+    const manufacturer = (
+      await success(
+        admin.c,
+        "/api/v1/workspace/manufacturer",
+        { name: "Mapping fixture " + randomUUID() },
+        org,
+      )
+    ).id;
+    const image = await sharp({
+      create: {
+        width: 120,
+        height: 100,
+        channels: 3,
+        background: "white",
+      },
+    })
+      .png()
+      .toBuffer();
+    const items = [
+      {
+        item: "1",
+        number: "FIXTURE-1",
+        name: "Fixture component",
+        quantity: 2,
+        wear: false,
+        points: [{ x: 20, y: 30 }],
+        note: "",
+      },
+      {
+        item: "2",
+        number: "FIXTURE-2",
+        name: "Fixture component two",
+        quantity: 1,
+        wear: false,
+        points: [{ x: 50, y: 60 }],
+        note: "",
+      },
+    ];
+    const path = "/api/v1/workspace/epc";
+    const hdPath = "/api/epc/image";
+    const id = (
+      await success(
+        admin.c,
+        path,
+        {
+          operation: "import",
+          manufacturer,
+          title: "Resumable fixture",
+          source: "Original fixture",
+          rights: "Internal testing",
+          confirmPrivate: true,
+          image: image.toString("base64"),
+          items,
+        },
+        org,
+      )
+    ).id;
+    const row = async () =>
+      (
+        await db.query(
+          "SELECT items,source,updated_at::text AS revision,replacement_data,published_at FROM epc_assemblies WHERE id=$1",
+          [id],
+        )
+      ).rows[0];
+    const original = await row();
+    const draft = {
+      operation: "save-replacement-draft",
+      id,
+      revision: original.revision,
+      source: "Replacement fixture",
+      rights: "Internal testing",
+      confirmPrivate: true,
+      confirmation: "REPLACE",
+      mappings: items.map((i) => ({ item: i.item, points: [null] })),
+    };
+    expect(
+      (
+        await post(
+          outsider.c,
+          hdPath,
+          { ...draft, image: image.toString("base64") },
+          otherOrg,
+        )
+      ).status(),
+    ).toBe(404);
+    await success(
+      admin.c,
+      hdPath,
+      { ...draft, image: image.toString("base64") },
+      org,
+    );
+    const saved = await row();
+    expect(saved.items).toEqual(original.items);
+    expect(saved.source).toBe(original.source);
+    expect(saved.replacement_data.mappings).toEqual(draft.mappings);
+    expect(saved.published_at).toBeNull();
+    expect(
+      (
+        await post(
+          admin.c,
+          path,
+          {
+            operation: "publish",
+            id,
+            confirmation: "PUBLISH",
+            attribution: "Fixture",
+            permission: "Fixture licence reference",
+          },
+          org,
+        )
+      ).status(),
+    ).toBe(409);
+    expect(
+      (
+        await post(
+          admin.c,
+          hdPath,
+          {
+            ...draft,
+            revision: saved.revision,
+            operation: "finish-replacement-draft",
+            reviewed: true,
+          },
+          org,
+        )
+      ).status(),
+    ).toBe(400);
+    const partial = [
+      { item: "1", points: [{ x: 25, y: 35 }] },
+      { item: "2", points: [null] },
+    ];
+    await success(
+      admin.c,
+      hdPath,
+      { ...draft, revision: saved.revision, mappings: partial },
+      org,
+    );
+    const resumed = await row();
+    expect(resumed.replacement_data.mappings).toEqual(partial);
+    const context = await browser.newContext({
+      storageState: await admin.c.storageState(),
+      viewport: { width: 390, height: 844 },
+    });
+    try {
+      const page = await context.newPage();
+      await page.goto("/admin/epc/?org=" + org + "&assembly=" + id);
+      await expect(
+        page.getByText(/Saved private draft loaded/),
+      ).toBeVisible();
+      await expect(page.getByText(/1 of 2 markers placed/)).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Complete replacement privately" }),
+      ).toBeDisabled();
+      await expect(
+        page.getByRole("button", { name: "Save private draft" }),
+      ).toBeEnabled();
+      await expect(
+        page.getByRole("button", { name: "Release customer assembly" }),
+      ).toHaveCount(0);
+    } finally {
+      await context.close();
+    }
+    await success(
+      admin.c,
+      hdPath,
+      {
+        ...draft,
+        revision: resumed.revision,
+        operation: "finish-replacement-draft",
+        reviewed: true,
+        mappings: [
+          partial[0],
+          { item: "2", points: [{ x: 70, y: 80 }] },
+        ],
+      },
+      org,
+    );
+    const finished = await row();
+    expect(finished.replacement_data).toBeNull();
+    expect(finished.published_at).toBeNull();
+    expect(finished.source).toBe("Replacement fixture");
+    expect(finished.items.map((i: { points: unknown }) => i.points)).toEqual([
+      [{ x: 25, y: 35 }],
+      [{ x: 70, y: 80 }],
+    ]);
+  } finally {
+    await Promise.all([admin.c.dispose(), outsider.c.dispose()]);
+    await db.end();
+  }
+});
