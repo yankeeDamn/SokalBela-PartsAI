@@ -70,9 +70,9 @@ export default async function EpcPage({
         <section className="workspace-panel">
           <h2>Manage saved replacement draft</h2>
           <p>
-            Archive to keep this draft for later, or discard only the replacement
-            image and mapping progress. The original assembly and master parts
-            are preserved. Discard does not republish the original.
+            Archive to keep this draft for later, or discard only the
+            replacement image and mapping progress. The original assembly and
+            master parts are preserved. Discard does not republish the original.
           </p>
           <Task
             title={selected.archived ? "Restore assembly" : "Archive assembly"}
