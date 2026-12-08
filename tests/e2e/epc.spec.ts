@@ -351,7 +351,34 @@ test("private EPC links existing parts and rejects other workspaces", async ({
       { operation: "edit", id, items: expanded },
       org,
     );
-    await success(admin.c, path, release, org);
+    const reviewRevision = (
+      await db.query(
+        "SELECT updated_at::text AS revision FROM epc_assemblies WHERE id=$1",
+        [id],
+      )
+    ).rows[0].revision;
+    expect(
+      (
+        await post(
+          admin.c,
+          path,
+          { ...release, releaseMode: "complete", revision: reviewRevision },
+          org,
+        )
+      ).status(),
+    ).toBe(409);
+    expect((await outsider.c.get(publicPath)).status()).toBe(404);
+    expect(
+      (
+        await post(admin.c, path, { ...release, revision: "stale" }, org)
+      ).status(),
+    ).toBe(409);
+    await success(
+      admin.c,
+      path,
+      { ...release, releaseMode: "eligible", revision: reviewRevision },
+      org,
+    );
     const customer = await browser.newContext({
       viewport: { width: 390, height: 844 },
     });
