@@ -251,7 +251,10 @@ export async function epcAction(
     if (!current.rowCount) throw new Problem(404, "Assembly unavailable");
     const row = current.rows[0];
     if (!row.archived_at || row.published_at || row.revision !== revision)
-      throw new Problem(409, "Archive the assembly and refresh before deletion");
+      throw new Problem(
+        409,
+        "Archive the assembly and refresh before deletion",
+      );
     const deleted = await ctx.db.query(
       "DELETE FROM epc_assemblies WHERE id=$1 AND org_id=$2 AND archived_at IS NOT NULL AND published_at IS NULL RETURNING id",
       [id, ctx.org],
