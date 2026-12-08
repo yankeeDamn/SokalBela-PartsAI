@@ -99,7 +99,15 @@ export function EpcImageMapping({
       if (form?.checkValidity() && submitter) form.requestSubmit(submitter);
     }, 30000);
     return () => window.clearTimeout(timer);
-  }, [autoSave, busy, imageChanged, mappings, savedMappings, draft, formChange]);
+  }, [
+    autoSave,
+    busy,
+    imageChanged,
+    mappings,
+    savedMappings,
+    draft,
+    formChange,
+  ]);
 
   function selectPending(next: Mapping[], start: number) {
     const position = nextPendingMarker(next, start);
@@ -240,22 +248,20 @@ export function EpcImageMapping({
   async function proposeRegions(labels: Record<string, Point>) {
     const anchors = mappings.flatMap((m) => {
       if (m.points.length !== 1) return [];
-      const point = m.points[0] ?? (Object.hasOwn(labels, m.item)
-        ? labels[m.item]
-        : null);
+      const point =
+        m.points[0] ?? (Object.hasOwn(labels, m.item) ? labels[m.item] : null);
       return point ? [{ item: m.item, point }] : [];
     });
     const result = await readRegionSuggestions(image, anchors);
     const valid = Object.fromEntries(
-      Object.entries(result).filter(([, region]) =>
-        epcRegion.safeParse(region).success,
+      Object.entries(result).filter(
+        ([, region]) => epcRegion.safeParse(region).success,
       ),
     );
     setRegionSuggestions(valid);
     setRegionExcluded([]);
-    return mappings.filter(
-      (m) => !m.region && Object.hasOwn(valid, m.item),
-    ).length;
+    return mappings.filter((m) => !m.region && Object.hasOwn(valid, m.item))
+      .length;
   }
 
   async function detectRegions() {
