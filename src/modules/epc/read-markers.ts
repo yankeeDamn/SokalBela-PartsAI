@@ -67,15 +67,84 @@ export function markerSuggestions(
   return result;
 }
 
+// Keep conflicting observations even when one OCR pass sees duplicate labels.
+// Otherwise a later tile can incorrectly turn an ambiguous label into a match.
+export function markerSuggestionsAcrossReads(
+  passes: Word[][],
+  references: string[],
+  width: number,
+  height: number,
+): Record<string, Point> {
+  const result: Record<string, Point> = {};
+  if (width <= 0 || height <= 0) return result;
+  for (const reference of references) {
+    if (!/^\d+(?:\.\d+)*$/.test(reference)) continue;
+    const matches = passes
+      .flat()
+      .filter((word) => normalizeMarkerLabel(word.text) === reference)
+      .map((word) => ({
+        confidence: word.confidence,
+        x: ((word.bbox.x0 + word.bbox.x1) / 2 / width) * 100,
+        y: ((word.bbox.y0 + word.bbox.y1) / 2 / height) * 100,
+      }))
+      .filter(
+        (p) =>
+          Number.isFinite(p.x) &&
+          Number.isFinite(p.y) &&
+          p.x >= 0 &&
+          p.x <= 100 &&
+          p.y >= 0 &&
+          p.y <= 100,
+      );
+    const best = matches.sort((a, b) => b.confidence - a.confidence)[0];
+    if (
+      best &&
+      best.confidence >= 75 &&
+      matches.every((p) => Math.hypot(p.x - best.x, p.y - best.y) <= 1.5)
+    )
+      result[reference] = { x: best.x, y: best.y };
+  }
+  return result;
+}
+
+export type ScanMargins = {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+};
+
+export function markerScanBounds(
+  width: number,
+  height: number,
+  margins: ScanMargins,
+) {
+  if (
+    Object.values(margins).some(
+      (n) => !Number.isFinite(n) || n < 0 || n > 90,
+    ) ||
+    margins.left + margins.right >= 95 ||
+    margins.top + margins.bottom >= 95
+  )
+    throw Error("Leave at least 5% of the image in the OCR scan area");
+  const x = Math.floor((width * margins.left) / 100);
+  const y = Math.floor((height * margins.top) / 100);
+  const w = Math.ceil((width * (100 - margins.right)) / 100) - x;
+  const h = Math.ceil((height * (100 - margins.bottom)) / 100) - y;
+  return { x, y, w, h };
+}
+
 export async function readMarkerSuggestions(
   image: string,
   references: string[],
+  margins: ScanMargins = { left: 0, top: 0, right: 0, bottom: 0 },
 ) {
   const img = new Image();
   img.src = image;
   await img.decode();
   if (img.naturalWidth * img.naturalHeight > 16777216)
     throw Error("Image exceeds the OCR pixel limit");
+  const bounds = markerScanBounds(img.naturalWidth, img.naturalHeight, margins);
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("2d", { willReadFrequently: true });
   if (!context) throw Error("Image processing unavailable");
@@ -134,29 +203,22 @@ export async function readMarkerSuggestions(
     }
 
     await worker.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT });
-    const full = markerSuggestions(
-      await read(0, 0, width, height, false),
-      references,
-      width,
-      height,
-    );
-    if (Object.keys(full).length === references.length) return full;
+    const full = await read(bounds.x, bounds.y, bounds.w, bounds.h, false);
 
     // Numeric-only, enlarged overlapping tiles recover small printed labels.
     await worker.setParameters({
       tessedit_pageseg_mode: PSM.SPARSE_TEXT,
       tessedit_char_whitelist: "0123456789.()[]",
     });
-    const tiles: Record<string, Point>[] = [full];
-    const w = Math.ceil(width * 0.56);
-    const h = Math.ceil(height * 0.56);
-    for (const y of [0, height - h]) {
-      for (const x of [0, width - w]) {
-        const words = await read(x, y, w, h, true);
-        tiles.push(markerSuggestions(words, references, width, height));
+    const tiles: Word[][] = [full];
+    const w = Math.ceil(bounds.w * 0.56);
+    const h = Math.ceil(bounds.h * 0.56);
+    for (const y of [bounds.y, bounds.y + bounds.h - h]) {
+      for (const x of [bounds.x, bounds.x + bounds.w - w]) {
+        tiles.push(await read(x, y, w, h, true));
       }
     }
-    return mergeMarkerReads(tiles);
+    return markerSuggestionsAcrossReads(tiles, references, width, height);
   } finally {
     canvas.width = canvas.height = 0;
     await worker.terminate().catch(() => undefined);
