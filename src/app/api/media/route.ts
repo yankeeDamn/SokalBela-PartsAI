@@ -57,9 +57,9 @@ export async function POST(req: Request) {
           const { value, done } = await reader.read();
           if (done) break;
           size += value.byteLength;
-          if (size > 3_000_000) {
+          if (size > 5_000_000) {
             await reader.cancel();
-            throw new Problem(413, "Image exceeds 3 MB");
+            throw new Problem(413, "Image exceeds 5 MB");
           }
           chunks.push(value);
         }
@@ -70,16 +70,23 @@ export async function POST(req: Request) {
           .catch(() => ({ format: "invalid" }));
         if (!["jpeg", "png", "webp"].includes(meta.format ?? ""))
           throw new Problem(415, "Upload JPEG, PNG or WebP");
+        if (("pages" in meta ? (meta.pages ?? 1) : 1) > 1)
+          throw new Problem(415, "Upload a single static image");
         const img = await source
           .rotate()
           .resize({
-            width: 1800,
-            height: 1800,
+            width: 3072,
+            height: 3072,
             fit: "inside",
             withoutEnlargement: true,
           })
-          .webp({ quality: 86 })
+          .webp({ quality: 92 })
           .toBuffer();
+        if (img.length > 3000000)
+          throw new Problem(
+            413,
+            "Optimized image exceeds 3 MB. Export a smaller image.",
+          );
         const thumb = await sharp(img)
           .resize(300, 240, { fit: "inside" })
           .webp()
