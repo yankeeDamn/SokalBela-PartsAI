@@ -74,3 +74,48 @@ export async function readMarkerSuggestions(
     await worker.terminate().catch(() => undefined);
   }
 }
+
+type MarkerMapping = { item: string; points: (Point | null)[] };
+
+export function pendingMarkerSuggestions(
+  mappings: MarkerMapping[],
+  suggestions: Record<string, Point>,
+): string[] {
+  return mappings
+    .filter(
+      (m) =>
+        m.points.length === 1 &&
+        m.points[0] === null &&
+        Object.hasOwn(suggestions, m.item) &&
+        Number.isFinite(suggestions[m.item].x) &&
+        Number.isFinite(suggestions[m.item].y) &&
+        suggestions[m.item].x >= 0 &&
+        suggestions[m.item].x <= 100 &&
+        suggestions[m.item].y >= 0 &&
+        suggestions[m.item].y <= 100,
+    )
+    .map((m) => m.item);
+}
+
+export function applyMarkerSuggestions<T extends MarkerMapping>(
+  mappings: T[],
+  suggestions: Record<string, Point>,
+  accepted: string[],
+): T[] {
+  const eligible = new Set(pendingMarkerSuggestions(mappings, suggestions));
+  const selected = new Set(accepted);
+  return mappings.map((m) =>
+    eligible.has(m.item) && selected.has(m.item)
+      ? { ...m, points: [suggestions[m.item]] }
+      : m,
+  );
+}
+
+export function nextPendingMarker(mappings: MarkerMapping[], start: number) {
+  for (let offset = 0; offset < mappings.length; offset++) {
+    const index = (start + offset) % mappings.length;
+    const marker = mappings[index].points.indexOf(null);
+    if (marker !== -1) return { index, marker };
+  }
+  return null;
+}
