@@ -28,7 +28,10 @@ async function diagramImage(encoded: string, highResolution = false) {
       highResolution &&
       ((meta.width ?? 0) > 4096 || (meta.height ?? 0) > 4096)
     )
-      throw new Problem(400, "Export the diagram at up to 4096 pixels per side");
+      throw new Problem(
+        400,
+        "Export the diagram at up to 4096 pixels per side",
+      );
     if ((meta.pages ?? 1) > 1)
       throw new Problem(400, "Use a single static illustration");
     image = await source.webp({ quality: highResolution ? 94 : 90 }).toBuffer();
