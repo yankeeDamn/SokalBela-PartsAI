@@ -1,7 +1,11 @@
 "use client";
 
 import { useState, type FormEvent, type MouseEvent } from "react";
-import { epcRegion, type EpcDraftData, type EpcItem } from "@/modules/epc/schema";
+import {
+  epcRegion,
+  type EpcDraftData,
+  type EpcItem,
+} from "@/modules/epc/schema";
 
 type Point = EpcItem["points"][number];
 type Mapping = {
@@ -120,15 +124,21 @@ export function EpcImageMapping({
     setMessage("Reading diagram labels locally…");
     setSuggestions({});
     try {
-      const { readMarkerSuggestions } = await import("@/modules/epc/read-markers");
+      const { readMarkerSuggestions } =
+        await import("@/modules/epc/read-markers");
       const result = await readMarkerSuggestions(
         image,
         items.filter((i) => i.points.length === 1).map((i) => i.item),
       );
       setSuggestions(result);
-      setMessage(Object.keys(result).length + " possible marker labels. Review each before accepting.");
+      setMessage(
+        Object.keys(result).length +
+          " possible marker labels. Review each before accepting.",
+      );
     } catch {
-      setMessage("Automatic detection unavailable. You can continue manual mapping.");
+      setMessage(
+        "Automatic detection unavailable. You can continue manual mapping.",
+      );
     } finally {
       setBusy(false);
     }
@@ -140,7 +150,7 @@ export function EpcImageMapping({
     setMappings((old) =>
       old.map((m, i) =>
         i === selected
-          ? { ...m, points: m.points.map((v, j) => j === marker ? p : v) }
+          ? { ...m, points: m.points.map((v, j) => (j === marker ? p : v)) }
           : m,
       ),
     );
@@ -200,20 +210,28 @@ export function EpcImageMapping({
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || !image) return;
-    const finish = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "finish";
+    const finish =
+      (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") ===
+      "finish";
     if (finish && done !== total) {
       setMessage("Place every marker before completing the replacement.");
       return;
     }
     const fields = new FormData(event.currentTarget);
     if (
-      !window.confirm(finish ? "Complete the reviewed replacement privately?" : "Save your private draft and withdraw any customer release?")
+      !window.confirm(
+        finish
+          ? "Complete the reviewed replacement privately?"
+          : "Save your private draft and withdraw any customer release?",
+      )
     )
       return;
     setBusy(true);
     try {
       const body = JSON.stringify({
-        operation: finish ? "finish-replacement-draft" : "save-replacement-draft",
+        operation: finish
+          ? "finish-replacement-draft"
+          : "save-replacement-draft",
         id,
         revision,
         ...(imageChanged ? { image: image.split(",")[1] } : {}),
@@ -238,7 +256,11 @@ export function EpcImageMapping({
       });
       const result = await response.json();
       if (!response.ok) throw Error(result.error ?? "Replacement failed");
-      setMessage(finish ? "Diagram replaced privately. Review before releasing." : "Private draft saved. Resume mapping from this assembly.");
+      setMessage(
+        finish
+          ? "Diagram replaced privately. Review before releasing."
+          : "Private draft saved. Resume mapping from this assembly.",
+      );
       setImage("");
       setMappings([]);
       window.location.reload();
@@ -253,8 +275,8 @@ export function EpcImageMapping({
     <form className="task" onSubmit={save}>
       <p>
         Upload an independently created or authorized illustration. Existing
-        part identities and quantities are preserved. Save your private draft
-        at any stage. Complete and review every marker before customer release.
+        part identities and quantities are preserved. Save your private draft at
+        any stage. Complete and review every marker before customer release.
       </p>
       <fieldset disabled={busy} className="min-w-0">
         <label>
@@ -270,7 +292,13 @@ export function EpcImageMapping({
                 setMessage("Choose an upright PNG, JPEG or WebP up to 5 MB.");
                 return;
               }
-              if (image && !window.confirm("Choose a new image and reset the current marker mapping?")) return;
+              if (
+                image &&
+                !window.confirm(
+                  "Choose a new image and reset the current marker mapping?",
+                )
+              )
+                return;
               const reader = new FileReader();
               reader.onload = () => {
                 setImage(String(reader.result));
@@ -285,7 +313,11 @@ export function EpcImageMapping({
             }}
           />
         </label>
-        {draft && <p>Saved private draft loaded. Continue from your previous mapping.</p>}
+        {draft && (
+          <p>
+            Saved private draft loaded. Continue from your previous mapping.
+          </p>
+        )}
         {image && mapped && (
           <>
             <details>
@@ -322,19 +354,35 @@ export function EpcImageMapping({
               {mappings.filter((m) => m.region).length} regions mapped
             </p>
             <label>
-              <input type="checkbox" checked={advance} onChange={(event) => setAdvance(event.target.checked)} /> Automatically advance to the next component
+              <input
+                type="checkbox"
+                checked={advance}
+                onChange={(event) => setAdvance(event.target.checked)}
+              />{" "}
+              Automatically advance to the next component
             </label>
             <div className="actions">
-              <button type="button" className="button secondary" onClick={() => void detectMarkers()}>
+              <button
+                type="button"
+                className="button secondary"
+                onClick={() => void detectMarkers()}
+              >
                 Suggest numbered markers (OCR)
               </button>
               {mapped && suggestions[mapped.item] && !mapped.points[marker] && (
-                <button type="button" className="button secondary" onClick={acceptSuggestion}>
+                <button
+                  type="button"
+                  className="button secondary"
+                  onClick={acceptSuggestion}
+                >
                   Accept selected label position
                 </button>
               )}
             </div>
-            <p>OCR suggestions mark detected label locations, not exact component geometry. Check each against the illustration before accepting.</p>
+            <p>
+              OCR suggestions mark detected label locations, not exact component
+              geometry. Check each against the illustration before accepting.
+            </p>
             <label>
               Component to map
               <select
@@ -347,7 +395,10 @@ export function EpcImageMapping({
               >
                 {items.map((i, index) => (
                   <option key={i.item} value={index}>
-                    {i.item} · {i.name} · {i.number} · {mappings[index]?.points.every(Boolean) ? "Mapped" : "Pending"}
+                    {i.item} · {i.name} · {i.number} ·{" "}
+                    {mappings[index]?.points.every(Boolean)
+                      ? "Mapped"
+                      : "Pending"}
                   </option>
                 ))}
               </select>
@@ -497,14 +548,25 @@ export function EpcImageMapping({
         )}
         <label>
           Replacement source attribution
-          <input name="source" defaultValue={draft?.source} maxLength={1200} required />
+          <input
+            name="source"
+            defaultValue={draft?.source}
+            maxLength={1200}
+            required
+          />
         </label>
         <label>
           Replacement usage rights
-          <input name="rights" defaultValue={draft?.rights} maxLength={1200} required />
+          <input
+            name="rights"
+            defaultValue={draft?.rights}
+            maxLength={1200}
+            required
+          />
         </label>
         <label>
-          <input type="checkbox" name="confirm" required /> I confirm authorized private use.
+          <input type="checkbox" name="confirm" required /> I confirm authorized
+          private use.
         </label>
         <label>
           Type REPLACE to confirm withdrawal and replacement
@@ -519,7 +581,8 @@ export function EpcImageMapping({
           {busy ? "Saving…" : "Save private draft"}
         </button>
         <label>
-          <input type="checkbox" name="reviewed" /> I reviewed all marker positions for the completed replacement.
+          <input type="checkbox" name="reviewed" /> I reviewed all marker
+          positions for the completed replacement.
         </label>
         <button
           className="button secondary"
@@ -529,7 +592,9 @@ export function EpcImageMapping({
         >
           Complete replacement privately
         </button>
-        {done !== total && <p>{total - done} marker positions remain before completion.</p>}
+        {done !== total && (
+          <p>{total - done} marker positions remain before completion.</p>
+        )}
       </fieldset>
       <output role="status">{message}</output>
     </form>
