@@ -838,7 +838,7 @@ export function EpcImageMapping({
               style={{ padding: 12, border: "1px solid var(--line)" }}
             >
               <strong>
-                {done} of {total} markers placed
+                Mapping progress: {done} / {total}
               </strong>
               <p>
                 {mode === "marker"
