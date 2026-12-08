@@ -14,6 +14,11 @@ import {
   pendingMarkerSuggestions,
 } from "@/modules/epc/read-markers";
 import {
+  applyRegionSuggestions,
+  markersFromRegions,
+  readRegionSuggestions,
+} from "@/modules/epc/read-regions";
+import {
   epcRegion,
   type EpcDraftData,
   type EpcItem,
@@ -43,10 +48,15 @@ export function EpcImageMapping({
   const [imageChanged, setImageChanged] = useState(false);
   const [mappings, setMappings] = useState<Mapping[]>(draft?.mappings ?? []);
   const [advance, setAdvance] = useState(true);
-  const [autoSave, setAutoSave] = useState(false);
+  const [autoSave, setAutoSave] = useState(Boolean(draft));
   const [savedMappings, setSavedMappings] = useState(draft?.mappings ?? []);
   const [currentRevision, setCurrentRevision] = useState(revision);
   const [excluded, setExcluded] = useState<string[]>([]);
+  const [regionSuggestions, setRegionSuggestions] = useState<
+    Record<string, NonNullable<EpcItem["region"]>>
+  >({});
+  const [regionExcluded, setRegionExcluded] = useState<string[]>([]);
+  const [formChange, setFormChange] = useState(0);
   const formRef = useRef<HTMLFormElement>(null);
   const autoSubmitRef = useRef<HTMLButtonElement>(null);
   const dragOrigin = useRef<{ x: number; y: number } | null>(null);
@@ -67,6 +77,12 @@ export function EpcImageMapping({
   const mapped = mappings[selected];
   const pending = pendingMarkerSuggestions(mappings, suggestions);
   const accepted = pending.filter((item) => !excluded.includes(item));
+  const regionPending = mappings
+    .filter((m) => !m.region && Object.hasOwn(regionSuggestions, m.item))
+    .map((m) => m.item);
+  const regionAccepted = regionPending.filter(
+    (item) => !regionExcluded.includes(item),
+  );
 
   useEffect(() => {
     if (
@@ -83,7 +99,7 @@ export function EpcImageMapping({
       if (form?.checkValidity() && submitter) form.requestSubmit(submitter);
     }, 30000);
     return () => window.clearTimeout(timer);
-  }, [autoSave, busy, imageChanged, mappings, savedMappings, draft]);
+  }, [autoSave, busy, imageChanged, mappings, savedMappings, draft, formChange]);
 
   function selectPending(next: Mapping[], start: number) {
     const position = nextPendingMarker(next, start);
@@ -142,10 +158,13 @@ export function EpcImageMapping({
           : m,
       ),
     );
+    setRegionSuggestions({});
     setMessage("Marker moved. Review before saving.");
   }
 
   function resetMapping() {
+    setRegionSuggestions({});
+    setRegionExcluded([]);
     setSuggestions({});
     setExcluded([]);
     setAutoSave(false);
@@ -218,12 +237,79 @@ export function EpcImageMapping({
     }
   }
 
+  async function proposeRegions(labels: Record<string, Point>) {
+    const anchors = mappings.flatMap((m) => {
+      if (m.points.length !== 1) return [];
+      const point = m.points[0] ?? (Object.hasOwn(labels, m.item)
+        ? labels[m.item]
+        : null);
+      return point ? [{ item: m.item, point }] : [];
+    });
+    const result = await readRegionSuggestions(image, anchors);
+    const valid = Object.fromEntries(
+      Object.entries(result).filter(([, region]) =>
+        epcRegion.safeParse(region).success,
+      ),
+    );
+    setRegionSuggestions(valid);
+    setRegionExcluded([]);
+    return mappings.filter(
+      (m) => !m.region && Object.hasOwn(valid, m.item),
+    ).length;
+  }
+
+  async function detectRegions() {
+    if (!image || busy) return;
+    setBusy(true);
+    setRegionSuggestions({});
+    try {
+      const count = await proposeRegions(suggestions);
+      setMode("region");
+      setCorner(null);
+      setMessage(
+        count + " possible crop regions. Review each before accepting.",
+      );
+    } catch {
+      setMessage("Region detection unavailable. Manual regions are optional.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function acceptRegions() {
+    if (!regionAccepted.length) return;
+    if (
+      !window.confirm(
+        "Accept " + regionAccepted.length + " reviewed crop regions?",
+      )
+    )
+      return;
+    setMappings((old) =>
+      applyRegionSuggestions(old, regionSuggestions, regionAccepted),
+    );
+    setRegionSuggestions({});
+    setMessage("Reviewed regions mapped. No separate save is required.");
+  }
+
+  function suggestRegionCenters() {
+    const centers = markersFromRegions(mappings);
+    setSuggestions(centers);
+    setExcluded([]);
+    setMode("marker");
+    setCorner(null);
+    setMessage(
+      Object.keys(centers).length +
+        " possible component-center markers. Review before accepting.",
+    );
+  }
+
   async function detectMarkers() {
     if (!image || busy) return;
     setBusy(true);
-    setMessage("Reading diagram labels locally…");
+    setMessage("Reading diagram labels and crop regions locally…");
     setSuggestions({});
     setExcluded([]);
+    setRegionSuggestions({});
     try {
       const { readMarkerSuggestions } =
         await import("@/modules/epc/read-markers");
@@ -232,9 +318,19 @@ export function EpcImageMapping({
         items.filter((i) => i.points.length === 1).map((i) => i.item),
       );
       setSuggestions(result);
+      setMode("marker");
+      setCorner(null);
+      let regions = 0;
+      try {
+        regions = await proposeRegions(result);
+      } catch {
+        // Marker review is still available when region detection fails.
+      }
       setMessage(
         Object.keys(result).length +
-          " possible marker labels. Review each before accepting.",
+          " possible marker labels and " +
+          regions +
+          " possible crop regions. Review before accepting.",
       );
     } catch {
       setMessage(
@@ -283,6 +379,7 @@ export function EpcImageMapping({
       setMessage("Region mapped. Review before saving.");
       return;
     }
+    setRegionSuggestions({});
     const next = mappings.map((m, i) =>
       i === selected
         ? { ...m, points: m.points.map((v, j) => (j === marker ? p : v)) }
@@ -372,7 +469,12 @@ export function EpcImageMapping({
   }
 
   return (
-    <form ref={formRef} className="task" onSubmit={save}>
+    <form
+      ref={formRef}
+      className="task"
+      onSubmit={save}
+      onChange={() => setFormChange((old) => old + 1)}
+    >
       <p>
         Upload an independently created or authorized illustration. Existing
         part identities and quantities are preserved. Save your private draft at
@@ -453,6 +555,10 @@ export function EpcImageMapping({
               {done} of {total} markers placed ·{" "}
               {mappings.filter((m) => m.region).length} regions mapped
             </p>
+            <p>
+              Only numbered markers are required for completion. Crop regions
+              are optional; save all reviewed positions together.
+            </p>
             <label>
               <input
                 type="checkbox"
@@ -480,9 +586,72 @@ export function EpcImageMapping({
               )}
             </div>
             <p>
-              OCR suggestions mark detected label locations, not exact component
-              geometry. Check each against the illustration before accepting.
+              OCR suggestions locate printed labels. Component-center
+              suggestions use reviewed regions instead. Check all positions.
             </p>
+            <div className="actions">
+              <button
+                type="button"
+                className="button secondary"
+                onClick={() => void detectRegions()}
+              >
+                Suggest component regions
+              </button>
+              <button
+                type="button"
+                className="button secondary"
+                disabled={!Object.keys(markersFromRegions(mappings)).length}
+                onClick={suggestRegionCenters}
+              >
+                Suggest missing markers from mapped regions
+              </button>
+            </div>
+            {regionPending.length > 0 && (
+              <details open>
+                <summary>Review {regionPending.length} crop regions</summary>
+                <p>
+                  These are approximate artwork bounds, not verified component
+                  outlines. Select region mode to see the preview rectangles.
+                  Uncheck incorrect crops.
+                </p>
+                <button
+                  type="button"
+                  className="button secondary"
+                  onClick={() => {
+                    setMode("region");
+                    setCorner(null);
+                  }}
+                >
+                  Preview suggested regions
+                </button>
+                <div style={{ maxHeight: 220, overflowY: "auto" }}>
+                  {regionPending.map((item) => (
+                    <label key={item}>
+                      <input
+                        type="checkbox"
+                        checked={!regionExcluded.includes(item)}
+                        onChange={(event) =>
+                          setRegionExcluded((old) =>
+                            event.target.checked
+                              ? old.filter((v) => v !== item)
+                              : [...old, item],
+                          )
+                        }
+                      />{" "}
+                      Component {item}
+                    </label>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  className="button secondary"
+                  disabled={!regionAccepted.length}
+                  onClick={acceptRegions}
+                >
+                  Accept {regionAccepted.length} reviewed regions
+                </button>
+              </details>
+            )}
             {pending.length > 0 && (
               <details open>
                 <summary>Review {pending.length} suggested positions</summary>
@@ -650,6 +819,26 @@ export function EpcImageMapping({
                       {item}?
                     </span>
                   ))}
+                {mode === "region" &&
+                  regionAccepted.map((item) => {
+                    const region = regionSuggestions[item];
+                    return (
+                      <span
+                        key={item}
+                        className="epc-region"
+                        style={{
+                          left: region.x + "%",
+                          top: region.y + "%",
+                          width: region.width + "%",
+                          height: region.height + "%",
+                          pointerEvents: "none",
+                          borderStyle: "dashed",
+                        }}
+                      >
+                        {item}?
+                      </span>
+                    );
+                  })}
                 {mapped.region && (
                   <span
                     className="epc-region"
@@ -791,7 +980,10 @@ export function EpcImageMapping({
         </button>
         <button ref={autoSubmitRef} type="submit" value="autosave" hidden />
         {done !== total && (
-          <p>{total - done} marker positions remain before completion.</p>
+          <p>
+            {total - done} marker positions remain before completion. Optional
+            regions alone do not count as markers.
+          </p>
         )}
       </fieldset>
       <output role="status">{message}</output>
