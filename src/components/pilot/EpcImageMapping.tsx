@@ -75,6 +75,7 @@ export function EpcImageMapping({
     0,
   );
   const mapped = mappings[selected];
+  const placingMissing = mode === "marker" && mapped?.points[marker] === null;
   const pending = pendingMarkerSuggestions(mappings, suggestions);
   const accepted = pending.filter((item) => !excluded.includes(item));
   const regionPending = mappings
@@ -116,6 +117,15 @@ export function EpcImageMapping({
     setMarker(position.marker);
     setCorner(null);
     setMode("marker");
+  }
+
+  function jumpPending() {
+    const position = nextPendingMarker(mappings, selected);
+    if (!position) return;
+    selectPending(mappings, selected);
+    setMessage(
+      "Click reference " + mappings[position.index].item + " on the image.",
+    );
   }
 
   function applyBulk() {
@@ -355,8 +365,16 @@ export function EpcImageMapping({
   }
 
   function place(event: MouseEvent<HTMLButtonElement>) {
-    if (busy || event.detail === 0 || !mapped) return;
-    const rect = event.currentTarget.getBoundingClientRect();
+    if (busy || !mapped) return;
+    const imageElement =
+      event.currentTarget.parentElement?.querySelector("img");
+    if (!imageElement) return;
+    const rect = imageElement.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    if (event.detail === 0 && event.clientX === 0 && event.clientY === 0) {
+      setMessage("Use your mouse or touch to select a point on the image.");
+      return;
+    }
     const clamp = (n: number) =>
       Math.round(Math.max(0, Math.min(100, n)) * 100) / 100;
     const p = {
@@ -392,6 +410,19 @@ export function EpcImageMapping({
         : m,
     );
     setMappings(next);
+    const placed = next.reduce(
+      (n, m) => n + m.points.filter(Boolean).length,
+      0,
+    );
+    setMessage(
+      "Reference " +
+        mapped.item +
+        " placed. " +
+        placed +
+        " of " +
+        total +
+        " markers mapped.",
+    );
     const remaining = next[selected].points.indexOf(null);
     if (remaining !== -1) setMarker(remaining);
     else if (advance) selectPending(next, selected + 1);
@@ -698,12 +729,13 @@ export function EpcImageMapping({
               type="button"
               className="button secondary"
               disabled={done === total}
-              onClick={() => selectPending(mappings, selected + 1)}
+              onClick={jumpPending}
             >
               Jump to next unplaced marker
             </button>
             <p>
-              Drag a placed marker to correct it, or select and click the image.
+              Click the selected reference on the image. To correct an existing
+              marker, choose its component and placed point first.
             </p>
             <label>
               Component to map
@@ -801,6 +833,22 @@ export function EpcImageMapping({
                   : "Click the first corner of the actual component."}
               </p>
             )}
+            <div
+              role="status"
+              style={{ padding: 12, border: "1px solid var(--line)" }}
+            >
+              <strong>
+                {done} of {total} markers placed
+              </strong>
+              <p>
+                {mode === "marker"
+                  ? (placingMissing ? "Click reference " : "Correct reference ") +
+                    mapped.item +
+                    " — " +
+                    items[selected].name
+                  : "Select two corners for component " + mapped.item}
+              </p>
+            </div>
             <div className="epc-viewport">
               <div className="epc-stage" style={{ width: zoom + "%" }}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -809,6 +857,15 @@ export function EpcImageMapping({
                   type="button"
                   className="epc-position"
                   aria-label="Map position on replacement image"
+                  style={{
+                    width: "100%",
+                    height: "100%",
+                    padding: 0,
+                    margin: 0,
+                    justifySelf: "stretch",
+                    alignSelf: "stretch",
+                    pointerEvents: "auto",
+                  }}
                   onClick={place}
                 />
                 {mode === "marker" &&
@@ -878,7 +935,10 @@ export function EpcImageMapping({
                           style={{
                             left: p.x + "%",
                             top: p.y + "%",
-                            pointerEvents: mode === "marker" ? "auto" : "none",
+                            pointerEvents:
+                              mode === "marker" && !placingMissing
+                                ? "auto"
+                                : "none",
                             touchAction: "none",
                             cursor: "grab",
                           }}
