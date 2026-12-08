@@ -93,9 +93,7 @@ export function EpcImageMapping({
       ctx.drawImage(img, x, y, width, height, 0, 0, width, height);
       const cropped = canvas.toDataURL("image/webp", 0.94);
       if (cropped.length > 6666691)
-        throw Error(
-          "Trimmed image exceeds 5 MB. Export a smaller source.",
-        );
+        throw Error("Trimmed image exceeds 5 MB. Export a smaller source.");
       setImage(cropped);
       resetMapping();
       setTrim({ left: 0, top: 0, right: 0, bottom: 0 });
