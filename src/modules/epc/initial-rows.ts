@@ -38,7 +38,10 @@ export function diagramRows(text: string) {
       quantity: quantity.trim() ? Number(quantity) : null,
       wear: false,
       note,
-      points: [x.trim() ? { x: Number(x), y: Number(y) } : null, ...extraPoints],
+      points: [
+        x.trim() ? { x: Number(x), y: Number(y) } : null,
+        ...extraPoints,
+      ],
     });
   });
   if (new Set(items.map((i) => i.item)).size !== items.length)
