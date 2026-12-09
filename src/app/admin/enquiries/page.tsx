@@ -44,7 +44,9 @@ export default async function Enquiries({
       <Link href={"/admin/?org=" + org.id}>Super Admin portal</Link>
       <h1>Commercial enquiries</h1>
       <AdminNavigation org={org.id} active="enquiries" />
-      <p>Review incoming requests, send a proposal, or close a resolved enquiry.</p>
+      <p>
+        Review incoming requests, send a proposal, or close a resolved enquiry.
+      </p>
       <nav className="management-nav" aria-label="Enquiry status">
         {["requested", "quoted", "closed"].map((s) => (
           <Link
