@@ -222,9 +222,23 @@ test("private EPC links existing parts and rejects other workspaces", async ({
       await expect(
         adminNav.getByRole("link", { name: "Spare parts", exact: true }),
       ).toHaveAttribute("href", "/admin/parts/?org=" + org);
+      const workflow = page.getByRole("navigation", {
+        name: "Catalogue workflow",
+      });
       await expect(
-        page.getByRole("navigation", { name: "Catalogue workflow" }),
-      ).toBeVisible();
+        workflow.getByRole("link", { name: /Create & import/ }),
+      ).toHaveAttribute("href", "#epc-library");
+      await expect(
+        workflow.getByRole("link", { name: /Map & inspect/ }),
+      ).toHaveAttribute("href", "#epc-inspect");
+      await expect(
+        workflow.getByRole("link", { name: /Review & publish/ }),
+      ).toHaveAttribute("href", "#epc-release");
+      await expect(
+        page.getByRole("progressbar", {
+          name: "Component publication eligibility",
+        }),
+      ).toHaveAttribute("max", "2");
       await expect(
         page.getByRole("link", { name: "Review publication blockers" }),
       ).toHaveAttribute("href", "#epc-release");
