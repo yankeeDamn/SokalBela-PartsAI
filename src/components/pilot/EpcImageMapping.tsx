@@ -52,6 +52,7 @@ export function EpcImageMapping({
   const [savedMappings, setSavedMappings] = useState(draft?.mappings ?? []);
   const [currentRevision, setCurrentRevision] = useState(revision);
   const [excluded, setExcluded] = useState<string[]>([]);
+  const [ignoreTable, setIgnoreTable] = useState(true);
   const [regionSuggestions, setRegionSuggestions] = useState<
     Record<string, NonNullable<EpcItem["region"]>>
   >({});
@@ -336,10 +337,17 @@ export function EpcImageMapping({
     try {
       const { readMarkerSuggestions } =
         await import("@/modules/epc/read-markers");
+      let tableCells = 0;
       const result = await readMarkerSuggestions(
         image,
-        items.filter((i) => i.points.length === 1).map((i) => i.item),
+        mappings
+          .filter((m) => m.points.length === 1 && m.points[0] === null)
+          .map((m) => m.item),
         scanMargins,
+        ignoreTable,
+        (count) => {
+          tableCells = count;
+        },
       );
       setSuggestions(result);
       setMode("marker");
@@ -354,7 +362,9 @@ export function EpcImageMapping({
         Object.keys(result).length +
           " possible marker labels and " +
           regions +
-          " possible crop regions. Review before accepting.",
+          " possible crop regions. " +
+          tableCells +
+          " likely table cells ignored. Review before accepting.",
       );
     } catch (error) {
       setMessage(
@@ -637,11 +647,28 @@ export function EpcImageMapping({
                       setScanMargins((old) => ({ ...old, [side]: value }));
                       setSuggestions({});
                       setExcluded([]);
+                      setRegionSuggestions({});
+                      setRegionExcluded([]);
                     }}
                   />
                 </label>
               ))}
             </details>
+            <label>
+              <input
+                type="checkbox"
+                checked={ignoreTable}
+                disabled={busy}
+                onChange={(event) => {
+                  setIgnoreTable(event.target.checked);
+                  setSuggestions({});
+                  setExcluded([]);
+                  setRegionSuggestions({});
+                  setRegionExcluded([]);
+                }}
+              />{" "}
+              Ignore likely parts-table reference cells
+            </label>
             <div className="actions">
               <button
                 type="button"
