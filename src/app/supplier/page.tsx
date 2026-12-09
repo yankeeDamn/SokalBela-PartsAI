@@ -76,6 +76,13 @@ export default async function SupplierPortal({
               ? "Evidence submitted for review"
               : "Business evidence needed"}
         </p>
+        {!summary.verified && (
+          <p>
+            Stock can be prepared before approval, but unverified suppliers
+            are excluded from verified supplier discovery and quotation
+            eligibility. Submit genuine business evidence for review.
+          </p>
+        )}
         {role === "owner" && (
           <Link href={section("supplier-verification")}>
             {summary.submitted
@@ -96,6 +103,20 @@ export default async function SupplierPortal({
           </article>
         ))}
       </section>
+      {Number(summary.listings) === 0 && (
+        <section className="workspace-panel">
+          <h2>No stock listings yet</h2>
+          <p>
+            Choose a published part, then enter its actual available quantity
+            and unit price. A verified profile alone does not indicate stock.
+          </p>
+          {["owner", "inventory"].includes(role) && (
+            <Link className="button primary" href={section("stock")}>
+              Add genuine stock
+            </Link>
+          )}
+        </section>
+      )}
       <h2>Supplier tasks</h2>
       <PortalLinks
         links={[
