@@ -13,9 +13,14 @@ export const dynamic = "force-dynamic";
 export default async function EpcPage({
   searchParams,
 }: {
-  searchParams: Promise<{ org?: string; assembly?: string; preview?: string }>;
+  searchParams: Promise<{
+    org?: string;
+    assembly?: string;
+    preview?: string;
+    step?: string;
+  }>;
 }) {
-  const { org: requested, assembly, preview } = await searchParams;
+  const { org: requested, assembly, preview, step } = await searchParams;
   const session = await portalSession("admin", requested);
   if (!session?.org) redirect("/admin/");
   const { org, user } = session;
@@ -32,20 +37,129 @@ export default async function EpcPage({
     group.push(entry.item);
     readinessGroups.set(entry.reason, group);
   }
+  const base = "/admin/epc/" + scope;
+  const assemblyUrl = selected ? base + "&assembly=" + selected.id : base;
+  const exactCount = selected?.links.filter((l) => l.part).length ?? 0;
+  const total = selected?.items.length ?? 0;
+  const status = selected?.archived
+    ? "Archived"
+    : selected?.draft
+      ? "Mapping draft"
+      : selected?.published
+        ? "Customer-visible"
+        : "Private assembly";
+  const next = !selected
+    ? {
+        title: "Create or open an assembly",
+        detail: "Use a source PDF or image, or open a saved assembly below.",
+        href: base + "&step=build#epc-build",
+        action: "Start diagram builder",
+      }
+    : selected.archived
+      ? {
+          title: "This assembly is archived",
+          detail: "Restore it to continue editing, or delete it permanently.",
+          href: "#epc-manage",
+          action: "Manage archived assembly",
+        }
+      : selected.draft
+        ? {
+            title: "Continue mapping your replacement diagram",
+            detail: "Review every marker before completing the private draft.",
+            href: assemblyUrl + "&step=map#epc-map",
+            action: "Continue mapping",
+          }
+        : exactCount < total || eligibleCount < total
+          ? {
+              title: "Review components that need attention",
+              detail: "Resolve exact matches, publication status and rights. Do not guess missing part numbers.",
+              href: "#epc-release",
+              action: "Review publication blockers",
+            }
+          : selected.published
+            ? {
+                title: "Check your customer catalogue",
+                detail: "Open the customer view to verify the released diagram.",
+                href: "/assemblies/" + selected.id + "/",
+                action: "View customer catalogue",
+              }
+            : {
+                title: "Review before publishing",
+                detail: "Check the diagram, all markers and display permission.",
+                href: "#epc-release",
+                action: "Review and publish",
+              };
   return (
-    <main id="main" className="content management-page portal-page">
+    <main id="main" className="content management-page portal-page epc-studio">
       <header className="portal-hero">
         <p className="kicker">Automotive master database</p>
         <h1>Electronic Parts Catalogue Studio</h1>
         <p>
-          Import assembly diagrams, inspect components and map existing spare
-          parts in a private workspace.
+          Create an interactive assembly, check component matches and release
+          only reviewed catalogue content.
         </p>
         <Link className="button secondary" href={"/admin/" + scope}>
           Back to Super Admin
         </Link>
       </header>
-      <details className="workspace-panel">
+      <section className="workspace-panel phase-m-next">
+        <div>
+          <p className="kicker">Recommended next step</p>
+          <h2>{next.title}</h2>
+          <p>{next.detail}</p>
+        </div>
+        <Link className="button primary" href={next.href}>
+          {next.action}
+        </Link>
+      </section>
+      <nav className="phase-m-steps" aria-label="Catalogue workflow">
+        <Link href={base + "&step=build#epc-build"}>1. Create assembly</Link>
+        <Link href="#epc-library">2. Open assembly</Link>
+        {selected && !selected.archived && (
+          <>
+            <Link href={assemblyUrl + "&step=map#epc-map"}>
+              3. Map or replace diagram
+            </Link>
+            <Link href="#epc-release">4. Review and release</Link>
+          </>
+        )}
+      </nav>
+      {selected && (
+        <section className="workspace-panel phase-m-summary">
+          <div className="phase-m-heading">
+            <h2>{selected.title}</h2>
+            <span className="phase-m-pill">{status}</span>
+          </div>
+          <div className="phase-m-metrics">
+            {[
+              [total, "Components"],
+              [exactCount, "Exact matches"],
+              [eligibleCount, "Eligible"],
+              [total - eligibleCount, "Need attention"],
+            ].map(([value, label]) => (
+              <div key={label}>
+                <strong>{value}</strong>
+                <span>{label}</span>
+              </div>
+            ))}
+          </div>
+          <div className="actions">
+            {!selected.archived && !selected.draft && (
+              <Link className="button secondary" href="#epc-inspect">
+                Inspect diagram and hotspots
+              </Link>
+            )}
+            <Link className="button secondary" href="#epc-manage">
+              Manage selected catalogue
+            </Link>
+          </div>
+        </section>
+      )}
+      <details
+        className="workspace-panel phase-m-entry"
+        id="epc-import"
+        open={step === "import" || undefined}
+      >
         <summary>Import assembly diagram</summary>
         <p>
           Use a JSON package with an embedded image and source component
@@ -54,13 +168,26 @@ export default async function EpcPage({
         </p>
         <EpcUpload org={org.id} manufacturers={data.manufacturers} />
       </details>
-      <details className="workspace-panel">
+      <details
+        className="workspace-panel phase-m-entry"
+        id="epc-build"
+        open={step === "build" || undefined}
+      >
         <summary>Build original interactive diagram</summary>
+        <p>
+          Start with a manufacturer PDF or image and a component list. Review
+          suggested positions before saving a private assembly.
+        </p>
         <OriginalDiagram org={org.id} manufacturers={data.manufacturers} />
       </details>
-      <section className="workspace-panel">
-        <h2>Assembly library</h2>
-        {!data.assemblies.length && <p>No assemblies yet.</p>}
+      <section className="workspace-panel" id="epc-library">
+        <div className="phase-m-heading">
+          <h2>Assembly library</h2>
+          <span className="phase-m-pill">{data.assemblies.length} saved</span>
+        </div>
+        {!data.assemblies.length && (
+          <p>No assemblies yet. Start with the diagram builder above.</p>
+        )}
         {data.assemblies.map((a) => (
           <article key={a.id}>
             <h3>{a.title}</h3>
@@ -68,14 +195,18 @@ export default async function EpcPage({
               {a.manufacturer} ·{" "}
               {a.archived ? "Archived" : a.published ? "Released" : "Private"}
             </p>
-            <Link href={"/admin/epc/" + scope + "&assembly=" + a.id}>
-              Open assembly
+            <Link
+              className="button secondary"
+              aria-current={a.id === selected?.id ? "page" : undefined}
+              href={base + "&assembly=" + a.id}
+            >
+              {a.id === selected?.id ? "Selected assembly" : "Open assembly"}
             </Link>
           </article>
         ))}
       </section>
       {selected && (
-        <section className="workspace-panel">
+        <section className="workspace-panel phase-m-management" id="epc-manage">
           <h2>Manage catalogue</h2>
           <p>{selected.title}</p>
           <p>
@@ -148,7 +279,11 @@ export default async function EpcPage({
         </section>
       )}
       {selected && !selected.archived && (
-        <details className="workspace-panel" open={Boolean(selected.draft)}>
+        <details
+          className="workspace-panel"
+          id="epc-map"
+          open={Boolean(selected.draft) || step === "map"}
+        >
           <summary>Replace diagram and map components</summary>
           {selected.replacementReady && selected.draftReady ? (
             <EpcImageMapping
@@ -165,7 +300,7 @@ export default async function EpcPage({
         </details>
       )}
       {selected && !selected.archived && (
-        <section className="workspace-panel">
+        <section className="workspace-panel" id="epc-release">
           <h2>Customer catalogue release</h2>
           <p>
             Only eligible published master parts are linked publicly. Review all
@@ -206,10 +341,19 @@ export default async function EpcPage({
                   Number(a === "Eligible") - Number(b === "Eligible"),
               )
               .map(([reason, references]) => (
-                <details key={reason} open={reason !== "Eligible"}>
+                <details
+                  key={reason}
+                  className="phase-m-readiness"
+                  open={false}
+                >
                   <summary>
                     {reason} ({references.length})
                   </summary>
+                  <p>
+                    {reason === "Eligible"
+                      ? "These components meet the current master part eligibility checks."
+                      : "Review the affected master records before releasing these components."}
+                  </p>
                   {references.map((reference) => {
                     const item = selected.items.find(
                       (i) => i.item === reference,
@@ -222,7 +366,7 @@ export default async function EpcPage({
                         <strong>
                           {reference} · {item?.number} · {item?.name}
                         </strong>
-                        {part && (
+                        {part ? (
                           <p>
                             <Link
                               href={
@@ -230,6 +374,12 @@ export default async function EpcPage({
                               }
                             >
                               Review master part and permission
+                            </Link>
+                          </p>
+                        ) : (
+                          <p>
+                            <Link href={"/admin/parts/" + scope}>
+                              Search master parts
                             </Link>
                           </p>
                         )}
@@ -329,7 +479,9 @@ export default async function EpcPage({
         </section>
       )}
       {selected && !selected.draft && (
-        <EpcViewer key={selected.id} org={org.id} assembly={selected} />
+        <div id="epc-inspect">
+          <EpcViewer key={selected.id} org={org.id} assembly={selected} />
+        </div>
       )}
     </main>
   );
