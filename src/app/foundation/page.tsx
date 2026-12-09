@@ -44,12 +44,15 @@ export default async function FoundationCentre({
     (active.kind === "supplier" &&
       ["owner", "inventory"].includes(active.role));
   return (
-    <main id="main" className="content management-page">
-      <p className="kicker">Foundation centres</p>
-      <h1>Automotive data centre</h1>
-      <p>
-        {active.name} · {active.role}
-      </p>
+    <main id="main" className="content management-page phase-m-admin">
+      <header className="portal-hero">
+        <p className="kicker">Foundation centres</p>
+        <h1>Automotive data centre</h1>
+        <p>
+          {active.name} · {active.role}
+        </p>
+        <p>Choose a tool below to manage existing catalogue data and evidence.</p>
+      </header>
       <nav className="actions" aria-label="Organization selection">
         {all.map((org) => (
           <Link key={org.id} href={"/foundation/?org=" + org.id}>
