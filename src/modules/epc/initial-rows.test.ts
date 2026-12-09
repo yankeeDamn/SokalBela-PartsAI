@@ -6,6 +6,7 @@ import {
   pdfComponentCandidates,
   spreadsheetDiagramRows,
 } from "./initial-rows";
+import { pdfTableText } from "./pdf-table-text";
 
 describe("initial assembly rows", () => {
   it("allows incomplete rows but blocks creation until all positions exist", () => {
@@ -58,5 +59,49 @@ describe("PDF component candidates", () => {
     expect(result.rows).toBe("1\tAX-001\tWheel hub");
     expect(result.unmatched).toHaveLength(4);
     expect(diagramRows(result.rows)[0].points).toEqual([null]);
+  });
+});
+
+describe("positioned PDF table rows", () => {
+  it("recovers explicit column gaps and retains quantity during mapping", () => {
+    const cell = (text: string, x: number, width: number) => ({
+      text,
+      x,
+      y: 100,
+      width,
+      height: 10,
+    });
+    const text = pdfTableText([
+      cell("3", 300, 5),
+      cell("hub", 180, 15),
+      cell("00123", 60, 25),
+      cell("Wheel", 150, 25),
+      cell("1.1", 10, 15),
+    ]);
+    expect(text).toBe("1.1\t00123\tWheel hub\t3");
+    const result = pdfComponentCandidates(text);
+    expect(result.unmatched).toEqual([]);
+    const items = completedDiagramRows(
+      applyInitialSuggestions(result.rows, { "1.1": { x: 20, y: 40 } }),
+    );
+    expect(items[0]).toMatchObject({
+      item: "1.1",
+      number: "00123",
+      name: "Wheel hub",
+      quantity: 3,
+    });
+  });
+
+  it("rejects uncertain quantities and adjacent table columns", () => {
+    const result = pdfComponentCandidates(
+      [
+        "1\tA001\tHub\t2-3",
+        "2\tA002\tSeal\t0",
+        "3\tA003\tBearing\t2\t4\tA004\tDrum\t1",
+        "5\tA005\tWasher",
+      ].join("\n"),
+    );
+    expect(result.unmatched).toHaveLength(3);
+    expect(diagramRows(result.rows)[0].quantity).toBeNull();
   });
 });
