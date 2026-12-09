@@ -270,7 +270,12 @@ export function EpcImageMapping({
         m.points[0] ?? (Object.hasOwn(labels, m.item) ? labels[m.item] : null);
       return point ? [{ item: m.item, point }] : [];
     });
-    const result = await readRegionSuggestions(image, anchors, regionMode);
+    const result = await readRegionSuggestions(
+      image,
+      anchors,
+      regionMode,
+      scanMargins,
+    );
     const valid = Object.fromEntries(
       Object.entries(result).filter(
         ([, region]) => epcRegion.safeParse(region).success,
