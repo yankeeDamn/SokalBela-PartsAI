@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AdminNavigation } from "@/components/pilot/AdminNavigation";
 import { redirect } from "next/navigation";
 import { PartEditor } from "@/components/pilot/PartEditor";
 import { Media } from "@/components/pilot/Media";
@@ -53,7 +54,10 @@ export default async function PartsCentre({
       "org_admin",
     ].includes(org.role);
   return (
-    <main id="main" className="content management-page portal-page">
+    <main
+      id="main"
+      className="content management-page portal-page phase-m-admin"
+    >
       <header className="portal-hero">
         <p className="kicker">Automotive master database</p>
         <h1>Spare Parts Management</h1>
@@ -73,6 +77,7 @@ export default async function PartsCentre({
           </Link>
         </div>
       </header>
+      <AdminNavigation org={org.id} active="parts" />
       <section className="dashboard-metrics" aria-label="Catalogue summary">
         {[
           ["All parts", data.counts.reduce((sum, c) => sum + c.n, 0)],
@@ -94,8 +99,17 @@ export default async function PartsCentre({
           </article>
         ))}
       </section>
-      <details className="workspace-panel">
+      <nav className="phase-m-steps" aria-label="Part management steps">
+        <a href="#find-parts">Find existing parts</a>
+        <a href="#add-part">Create a draft</a>
+        {selected && <a href="#selected-part">Review selected part</a>}
+        <Link href={"/operations/" + scope + "&section=review#review"}>
+          Review queue
+        </Link>
+      </nav>
+      <details className="workspace-panel" id="add-part">
         <summary>Add spare part</summary>
+        <p>Search for the exact part number first to avoid duplicate records.</p>
         {data.manufacturers.length && data.categories.length ? (
           <PartEditor
             org={org.id}
@@ -114,7 +128,7 @@ export default async function PartsCentre({
         )}
       </details>
       {selected && (
-        <section className="workspace-panel">
+        <section className="workspace-panel" id="selected-part">
           <h2>{selected.name}</h2>
           <p>
             {selected.original_number} · {selected.manufacturer} ·{" "}
@@ -198,7 +212,7 @@ export default async function PartsCentre({
           </div>
         </section>
       )}
-      <section className="workspace-panel">
+      <section className="workspace-panel" id="find-parts">
         <h2>Find spare parts</h2>
         <form className="task" action="/admin/parts/">
           <input type="hidden" name="org" value={org.id} />
@@ -273,7 +287,12 @@ export default async function PartsCentre({
               {part.original_number} · {part.manufacturer} · {part.category} ·{" "}
               {part.state.replaceAll("_", " ")}
             </p>
-            <Link href={href(filters.page, part.id)}>Open part details</Link>
+            <Link
+              className="button secondary"
+              href={href(filters.page, part.id) + "#selected-part"}
+            >
+              Open part details
+            </Link>
           </article>
         ))}
         {data.total > 30 && (
