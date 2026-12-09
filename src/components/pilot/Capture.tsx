@@ -362,7 +362,9 @@ export function Capture({
         />
       </label>
       {file && <p>Selected photo: {file.name}</p>}
-      <p className="customer-tag">2. Read markings or barcode</p>
+      <p className="customer-tag" id="capture-barcode">
+        2. Read markings or barcode
+      </p>
       <div className="actions">
         <button
           type="button"
