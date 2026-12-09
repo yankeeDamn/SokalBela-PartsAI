@@ -64,12 +64,16 @@ export default async function AdminPortal({
           }
         : {
             title: "Check catalogue publication readiness",
-            detail: "Open an assembly to review its markers, master matches and display rights.",
+            detail:
+              "Open an assembly to review its markers, master matches and display rights.",
             href: epc,
             action: "Open catalogue studio",
           };
   return (
-    <main className="content management-page portal-page phase-m-admin" id="main">
+    <main
+      className="content management-page portal-page phase-m-admin"
+      id="main"
+    >
       <header className="portal-hero">
         <p className="kicker">Platform administration</p>
         <h1>Super Admin portal</h1>
