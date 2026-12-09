@@ -215,7 +215,7 @@ test("private EPC links existing parts and rejects other workspaces", async ({
       );
       const pdfPage = await context.newPage();
       await pdfPage.setContent(
-        '<style>@page{size:600px 220px;margin:0}section{break-after:page}</style><section>TABLE PAGE ONE</section><section>TABLE PAGE TWO</section>',
+        "<style>@page{size:600px 220px;margin:0}section{break-after:page}</style><section>TABLE PAGE ONE</section><section>TABLE PAGE TWO</section>",
       );
       const pdf = await pdfPage.pdf({ preferCSSPageSize: true });
       await pdfPage.close();
