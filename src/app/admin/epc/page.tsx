@@ -79,7 +79,8 @@ export default async function EpcPage({
           }
         : exactCount < total || eligibleCount < total
           ? {
-              title: "Review components that need attention",
+              title:
+                "Review " + (total - eligibleCount) + " components needing attention",
               detail:
                 "Resolve exact matches, publication status and rights. Do not guess missing part numbers.",
               href: "#epc-release",
@@ -124,16 +125,30 @@ export default async function EpcPage({
           {next.action}
         </Link>
       </section>
-      <nav className="phase-m-steps" aria-label="Catalogue workflow">
-        <Link href={base + "&step=build#epc-build"}>1. Create assembly</Link>
-        <Link href={base + "&step=import#epc-import"}>Import mapped JSON</Link>
-        <Link href="#epc-library">2. Open assembly</Link>
+      <nav className="epc-work-areas" aria-label="Catalogue workflow">
+        <a href="#epc-library">
+          <span>01</span>
+          <strong>Create &amp; import</strong>
+          <small>Choose a saved assembly or add a source diagram.</small>
+        </a>
         {selected && !selected.archived && (
           <>
-            <Link href={assemblyUrl + "&step=map#epc-map"}>
-              3. Map or replace diagram
+            <Link
+              href={
+                selected.draft
+                  ? assemblyUrl + "&step=map#epc-map"
+                  : "#epc-inspect"
+              }
+            >
+              <span>02</span>
+              <strong>Map &amp; inspect</strong>
+              <small>Check positions and master part matches.</small>
             </Link>
-            <Link href="#epc-release">4. Review and release</Link>
+            <a href="#epc-release">
+              <span>03</span>
+              <strong>Review &amp; publish</strong>
+              <small>{total - eligibleCount} components need attention.</small>
+            </a>
           </>
         )}
       </nav>
@@ -162,12 +177,56 @@ export default async function EpcPage({
                 Inspect diagram and hotspots
               </Link>
             )}
+            {selected.published && !selected.draft && !selected.archived && (
+              <Link
+                className="button primary"
+                href={"/assemblies/" + selected.id + "/"}
+              >
+                Open customer catalogue
+              </Link>
+            )}
             <Link className="button secondary" href="#epc-manage">
               Manage selected catalogue
             </Link>
           </div>
         </section>
       )}
+      <section className="workspace-panel" id="epc-library">
+        <div className="phase-m-heading">
+          <h2>1. Create &amp; import · Assembly library</h2>
+          <span className="phase-m-pill">{data.assemblies.length} saved</span>
+        </div>
+        {!data.assemblies.length && (
+          <p>No assemblies yet. Start with the diagram builder below.</p>
+        )}
+        <div className="actions">
+          <Link className="button primary" href={base + "&step=build#epc-build"}>
+            Build from PDF or image
+          </Link>
+          <Link
+            className="button secondary"
+            href={base + "&step=import#epc-import"}
+          >
+            Import mapped JSON
+          </Link>
+        </div>
+        {data.assemblies.map((a) => (
+          <article key={a.id}>
+            <h3>{a.title}</h3>
+            <p>
+              {a.manufacturer} ·{" "}
+              {a.archived ? "Archived" : a.published ? "Released" : "Private"}
+            </p>
+            <Link
+              className="button secondary"
+              aria-current={a.id === selected?.id ? "page" : undefined}
+              href={base + "&assembly=" + a.id}
+            >
+              {a.id === selected?.id ? "Selected assembly" : "Open assembly"}
+            </Link>
+          </article>
+        ))}
+      </section>
       <details
         className="workspace-panel phase-m-entry"
         id="epc-import"
@@ -193,31 +252,6 @@ export default async function EpcPage({
         </p>
         <OriginalDiagram org={org.id} manufacturers={data.manufacturers} />
       </details>
-      <section className="workspace-panel" id="epc-library">
-        <div className="phase-m-heading">
-          <h2>Assembly library</h2>
-          <span className="phase-m-pill">{data.assemblies.length} saved</span>
-        </div>
-        {!data.assemblies.length && (
-          <p>No assemblies yet. Start with the diagram builder above.</p>
-        )}
-        {data.assemblies.map((a) => (
-          <article key={a.id}>
-            <h3>{a.title}</h3>
-            <p>
-              {a.manufacturer} ·{" "}
-              {a.archived ? "Archived" : a.published ? "Released" : "Private"}
-            </p>
-            <Link
-              className="button secondary"
-              aria-current={a.id === selected?.id ? "page" : undefined}
-              href={base + "&assembly=" + a.id}
-            >
-              {a.id === selected?.id ? "Selected assembly" : "Open assembly"}
-            </Link>
-          </article>
-        ))}
-      </section>
       {selected && !selected.archived && (
         <details
           className="workspace-panel"
@@ -239,8 +273,15 @@ export default async function EpcPage({
           )}
         </details>
       )}
+      {selected && !selected.draft && (
+        <div id="epc-inspect">
+          <p className="kicker">2. Map &amp; inspect</p>
+          <EpcViewer key={selected.id} org={org.id} assembly={selected} />
+        </div>
+      )}
       {selected && !selected.archived && (
         <section className="workspace-panel" id="epc-release">
+          <p className="kicker">3. Review &amp; publish</p>
           <h2>Customer catalogue release</h2>
           <p>
             Only eligible published master parts are linked publicly. Review all
@@ -248,12 +289,23 @@ export default async function EpcPage({
             image and component data before release. This is not an independent
             fitment approval.
           </p>
-          <p>
-            {eligibleCount} eligible component entries out of{" "}
-            {selected.items.length}. {selected.items.length - eligibleCount}{" "}
-            require attention. Display rights and mappings still require manual
-            confirmation.
-          </p>
+          <div className="epc-release-progress">
+            <p>
+              <strong>
+                {eligibleCount} of {total} eligible
+              </strong>{" "}
+              · {total - eligibleCount} require attention
+            </p>
+            <progress
+              aria-label="Component publication eligibility"
+              value={eligibleCount}
+              max={Math.max(1, total)}
+            />
+            <small>
+              Eligibility is not confirmation of a complete customer release.
+            </small>
+          </div>
+          <p>Display rights and mappings still require manual confirmation.</p>
           {selected.draft ? (
             <p role="status">
               Replacement draft saved. Complete every marker and review the
@@ -330,17 +382,12 @@ export default async function EpcPage({
               Customer release is blocked while a replacement draft is pending.
             </p>
           ) : selected.published ? (
-            <>
-              <Link href={"/assemblies/" + selected.id + "/"}>
-                Open customer assembly
-              </Link>
-              <Task
-                title="Withdraw customer assembly"
-                op="epc"
-                org={org.id}
-                fixed={{ operation: "unpublish", id: selected.id }}
-              />
-            </>
+            <Link
+              className="button primary"
+              href={"/assemblies/" + selected.id + "/"}
+            >
+              Open customer assembly
+            </Link>
           ) : eligibleCount === 0 ? (
             <p role="status">
               Resolve at least one master part before release.
@@ -414,15 +461,25 @@ export default async function EpcPage({
           />
         </section>
       )}
-      {selected && !selected.draft && (
-        <div id="epc-inspect">
-          <EpcViewer key={selected.id} org={org.id} assembly={selected} />
-        </div>
-      )}
       {selected && (
         <section className="workspace-panel phase-m-management" id="epc-manage">
           <h2>Manage catalogue</h2>
           <p>{selected.title}</p>
+          {selected.published && !selected.archived && !selected.draft && (
+            <details className="epc-danger-actions">
+              <summary>Withdraw customer release</summary>
+              <p>
+                This removes customer access to the released assembly. It does
+                not delete the master parts or the private catalogue.
+              </p>
+              <Task
+                title="Withdraw customer assembly"
+                op="epc"
+                org={org.id}
+                fixed={{ operation: "unpublish", id: selected.id }}
+              />
+            </details>
+          )}
           <p>
             Archive before deleting. Permanent deletion removes only this
             assembly diagram, its component mappings and replacement draft.
