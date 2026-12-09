@@ -1,4 +1,5 @@
 import type { EpcItem } from "./schema";
+import { markerScanBounds, type ScanMargins } from "./read-markers";
 
 type Point = EpcItem["points"][number];
 type Region = NonNullable<EpcItem["region"]>;
@@ -17,6 +18,7 @@ export function suggestRegions(
   height: number,
   anchors: Anchor[],
   mode: "dark" | "color" = "dark",
+  margins: ScanMargins = { left: 0, top: 0, right: 0, bottom: 0 },
 ): Record<string, Region> {
   const result: Record<string, Region> = Object.create(null);
   const size = width * height;
@@ -30,8 +32,18 @@ export function suggestRegions(
   )
     return result;
 
+  const bounds = markerScanBounds(width, height, margins);
   const mask = new Uint8Array(size);
   for (let i = 0; i < size; i++) {
+    const x = i % width;
+    const y = Math.floor(i / width);
+    if (
+      x < bounds.x ||
+      x >= bounds.x + bounds.w ||
+      y < bounds.y ||
+      y >= bounds.y + bounds.h
+    )
+      continue;
     const j = i * 4;
     const r = pixels[j];
     const g = pixels[j + 1];
@@ -76,7 +88,12 @@ export function suggestRegions(
     const w = ((right - left + 1) / width) * 100;
     const h = ((bottom - top + 1) / height) * 100;
     if (w < 2.5 || h < 2.5 || w > 55 || h > 55 || end < 35) continue;
-    if (left === 0 || top === 0 || right === width - 1 || bottom === height - 1)
+    if (
+      left <= bounds.x ||
+      top <= bounds.y ||
+      right >= bounds.x + bounds.w - 1 ||
+      bottom >= bounds.y + bounds.h - 1
+    )
       continue;
     // Reject thin connected leader-line networks and mostly empty boxes.
     const area = (right - left + 1) * (bottom - top + 1);
@@ -92,7 +109,15 @@ export function suggestRegions(
 
   const claims = new Map<number, string[]>();
   for (const { item, point } of anchors) {
-    if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) continue;
+    if (
+      !Number.isFinite(point.x) ||
+      !Number.isFinite(point.y) ||
+      point.x < margins.left ||
+      point.x > 100 - margins.right ||
+      point.y < margins.top ||
+      point.y > 100 - margins.bottom
+    )
+      continue;
     const ranked = candidates
       .map((r, index) => ({
         index,
@@ -117,6 +142,7 @@ export async function readRegionSuggestions(
   image: string,
   anchors: Anchor[],
   mode: "dark" | "color" = "dark",
+  margins: ScanMargins = { left: 0, top: 0, right: 0, bottom: 0 },
 ): Promise<Record<string, Region>> {
   const img = new Image();
   img.src = image;
@@ -135,7 +161,14 @@ export async function readRegionSuggestions(
     if (!ctx) throw Error("Image processing unavailable");
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
     const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-    return suggestRegions(pixels, canvas.width, canvas.height, anchors, mode);
+    return suggestRegions(
+      pixels,
+      canvas.width,
+      canvas.height,
+      anchors,
+      mode,
+      margins,
+    );
   } finally {
     canvas.width = canvas.height = 0;
   }
