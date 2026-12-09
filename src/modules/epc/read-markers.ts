@@ -107,6 +107,76 @@ export function markerSuggestionsAcrossReads(
   return result;
 }
 
+// Separate spatial occurrences of a printed label. Each proposed occurrence
+// needs independent OCR-pass corroboration. Never resolve an ambiguous cluster
+// by silently choosing its strongest member.
+export function repeatedMarkerCandidates(
+  passes: Word[][],
+  references: string[],
+  width: number,
+  height: number,
+): Record<string, Point[]> {
+  const result: Record<string, Point[]> = {};
+  if (width <= 0 || height <= 0) return result;
+  for (const reference of references) {
+    if (!/^\d+(?:\.\d+)*$/.test(reference)) continue;
+    const observations = passes
+      .flatMap((words, pass) =>
+        words
+          .filter((w) => normalizeMarkerLabel(w.text) === reference)
+          .map((w) => ({
+            pass,
+            confidence: w.confidence,
+            x: ((w.bbox.x0 + w.bbox.x1) / 2 / width) * 100,
+            y: ((w.bbox.y0 + w.bbox.y1) / 2 / height) * 100,
+          })),
+      )
+      .filter(
+        (p) =>
+          Number.isFinite(p.x) &&
+          Number.isFinite(p.y) &&
+          p.x >= 0 &&
+          p.x <= 100 &&
+          p.y >= 0 &&
+          p.y <= 100,
+      )
+      .sort((a, b) => b.confidence - a.confidence);
+    const groups: (typeof observations)[] = [];
+    let ambiguous = false;
+    for (const point of observations) {
+      const nearby = groups.filter((group) =>
+        group.some((p) => Math.hypot(p.x - point.x, p.y - point.y) <= 1.5),
+      );
+      if (
+        nearby.length > 1 ||
+        nearby.some((group) =>
+          group.some((p) => Math.hypot(p.x - point.x, p.y - point.y) > 1.5),
+        )
+      ) {
+        ambiguous = true;
+        break;
+      }
+      if (nearby.length) nearby[0].push(point);
+      else groups.push([point]);
+    }
+    if (
+      ambiguous ||
+      groups.length < 2 ||
+      groups.length > 10 ||
+      groups.some(
+        (group) =>
+          new Set(group.filter((p) => p.confidence >= 75).map((p) => p.pass))
+            .size < 2,
+      )
+    )
+      continue;
+    result[reference] = groups
+      .map(([best]) => ({ x: best.x, y: best.y }))
+      .sort((a, b) => a.y - b.y || a.x - b.x);
+  }
+  return result;
+}
+
 // Recognize repeated, aligned item-number cells next to a part number and
 // description. Exclude only corroborated table cells, not a guessed page area.
 export function tableReferenceCells(
@@ -221,6 +291,7 @@ export async function readMarkerSuggestions(
   margins: ScanMargins = { left: 0, top: 0, right: 0, bottom: 0 },
   ignoreTable = true,
   onTableCells?: (count: number) => void,
+  onRepeated?: (candidates: Record<string, Point[]>) => void,
 ) {
   const img = new Image();
   img.src = image;
@@ -305,6 +376,10 @@ export async function readMarkerSuggestions(
       ? excludeTableReferences(tiles, width, height)
       : { cells: 0, passes: tiles };
     onTableCells?.(filtered.cells);
+    if (onRepeated)
+      onRepeated(
+        repeatedMarkerCandidates(filtered.passes, references, width, height),
+      );
     return markerSuggestionsAcrossReads(
       filtered.passes,
       references,
