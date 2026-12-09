@@ -99,6 +99,24 @@ export default async function PartsCentre({
           </article>
         ))}
       </section>
+      {data.unreviewedPublished > 0 && (
+        <section className="workspace-panel">
+          <h2>Published identities without independent review</h2>
+          <p>
+            {data.unreviewedPublished} published records do not have an
+            independent reviewer recorded. Direct Super Admin publication is
+            not independent verification of identity, fitment or images.
+          </p>
+          <Link
+            className="button secondary"
+            href={
+              "/admin/parts/" + scope + "&state=published&review=not_recorded"
+            }
+          >
+            Review these published identities
+          </Link>
+        </section>
+      )}
       <nav className="phase-m-steps" aria-label="Part management steps">
         <a href="#find-parts">Find existing parts</a>
         <a href="#add-part">Create a draft</a>
@@ -137,6 +155,13 @@ export default async function PartsCentre({
             {selected.category} · {selected.state.replaceAll("_", " ")}
           </p>
           <Link href={href(filters.page)}>Close part details</Link>
+          {selected.state === "published" && (
+            <p>
+              {selected.reviewer && selected.reviewer !== selected.contributor
+                ? "Independent identity review recorded"
+                : "Independent identity review not recorded"}
+            </p>
+          )}
           <p>Source: {selected.source}</p>
           <p>Display permission: {selected.permission}</p>
           <p>Aliases: {selected.aliases || "None"}</p>
@@ -260,6 +285,16 @@ export default async function PartsCentre({
               ))}
             </select>
           </label>
+          <label>
+            Published identity review
+            <select name="review" defaultValue={filters.review}>
+              <option value="">Any review status</option>
+              <option value="independent">Independent review recorded</option>
+              <option value="not_recorded">
+                Independent review not recorded
+              </option>
+            </select>
+          </label>
           <button className="button primary">Apply filters</button>
           <Link href={"/admin/parts/" + scope}>Clear filters</Link>
         </form>
@@ -289,6 +324,13 @@ export default async function PartsCentre({
               {part.original_number} · {part.manufacturer} · {part.category} ·{" "}
               {part.state.replaceAll("_", " ")}
             </p>
+            {part.state === "published" && (
+              <p>
+                {part.independently_reviewed
+                  ? "Independent identity review recorded"
+                  : "Independent identity review not recorded"}
+              </p>
+            )}
             <Link
               className="button secondary"
               href={href(filters.page, part.id) + "#selected-part"}
