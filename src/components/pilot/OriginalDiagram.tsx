@@ -33,7 +33,14 @@ export function OriginalDiagram({
     Record<string, { x: number; y: number }>
   >({});
   const [excluded, setExcluded] = useState<string[]>([]);
+  const [ignoreTable, setIgnoreTable] = useState(true);
   const [manualItem, setManualItem] = useState("");
+  const [scanMargins, setScanMargins] = useState({
+    left: 0,
+    top: 0,
+    right: 0,
+    bottom: 0,
+  });
   const [cropMode, setCropMode] = useState<"dark" | "color">("dark");
   const [cropSuggestions, setCropSuggestions] = useState<
     Record<string, NonNullable<EpcItem["region"]>>
@@ -124,6 +131,10 @@ export function OriginalDiagram({
       setReviewed(false);
       setSuggestions({});
       setExcluded([]);
+      setCropSuggestions({});
+      setReviewedCrops({});
+      setCropExcluded([]);
+      setScanMargins({ left: 0, top: 0, right: 0, bottom: 0 });
       setSourceReference(pdfFile.name + " / diagram page " + pdfPage);
       setMessage("Loaded PDF page " + pdfPage + " of " + result.pages + ".");
     } catch (error) {
@@ -172,11 +183,22 @@ export function OriginalDiagram({
       if (!missing.length) throw Error("All rows already have positions.");
       const { readMarkerSuggestions } =
         await import("@/modules/epc/read-markers");
-      const result = await readMarkerSuggestions(image, missing);
+      let tableCells = 0;
+      const result = await readMarkerSuggestions(
+        image,
+        missing,
+        scanMargins,
+        ignoreTable,
+        (count) => {
+          tableCells = count;
+        },
+      );
       setSuggestions(result);
       setMessage(
         Object.keys(result).length +
-          " suggested positions. Review the diagram before accepting.",
+          " suggested positions. " +
+          tableCells +
+          " likely table cells ignored. Review the diagram before accepting.",
       );
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Scan failed");
@@ -402,6 +424,10 @@ export function OriginalDiagram({
             setReviewed(false);
             setSuggestions({});
             setExcluded([]);
+            setCropSuggestions({});
+            setReviewedCrops({});
+            setCropExcluded([]);
+            setScanMargins({ left: 0, top: 0, right: 0, bottom: 0 });
             const file = event.target.files?.[0];
             if (!file || file.size > 5000000) {
               setMessage("Choose an upright PNG, JPEG or WebP up to 5 MB.");
@@ -532,6 +558,44 @@ export function OriginalDiagram({
           Click the matching reference on the image above.
         </label>
       )}
+      <details>
+        <summary>Limit OCR to diagram area (optional)</summary>
+        <p>Exclude table edges without changing the source image.</p>
+        {(["left", "top", "right", "bottom"] as const).map((side) => (
+          <label key={side}>
+            Ignore {side} edge (%)
+            <input
+              type="number"
+              min={0}
+              max={90}
+              step={1}
+              disabled={busy}
+              value={scanMargins[side]}
+              onChange={(event) => {
+                setScanMargins((old) => ({
+                  ...old,
+                  [side]: Math.max(0, Math.min(90, Number(event.target.value))),
+                }));
+                setSuggestions({});
+                setExcluded([]);
+              }}
+            />
+          </label>
+        ))}
+      </details>
+      <label>
+        <input
+          type="checkbox"
+          checked={ignoreTable}
+          disabled={busy}
+          onChange={(event) => {
+            setIgnoreTable(event.target.checked);
+            setSuggestions({});
+            setExcluded([]);
+          }}
+        />{" "}
+        Ignore likely parts-table reference cells
+      </label>
       <button
         type="button"
         className="button secondary"
