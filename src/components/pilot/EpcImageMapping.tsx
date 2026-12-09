@@ -10,6 +10,8 @@ import {
 } from "react";
 import {
   applyMarkerSuggestions,
+  applyRepeatedMarkers,
+  pendingRepeatedMarkers,
   nextPendingMarker,
   pendingMarkerSuggestions,
 } from "@/modules/epc/read-markers";
@@ -63,6 +65,8 @@ export function EpcImageMapping({
   const autoSubmitRef = useRef<HTMLButtonElement>(null);
   const dragOrigin = useRef<{ x: number; y: number } | null>(null);
   const [suggestions, setSuggestions] = useState<Record<string, Point>>({});
+  const [repeated, setRepeated] = useState<Record<string, Point[]>>({});
+  const [repeatChecked, setRepeatChecked] = useState<string[]>([]);
   const [selected, setSelected] = useState(0);
   const [marker, setMarker] = useState(0);
   const [mode, setMode] = useState<"marker" | "region">("marker");
@@ -85,6 +89,10 @@ export function EpcImageMapping({
   const mapped = mappings[selected];
   const placingMissing = mode === "marker" && mapped?.points[marker] === null;
   const pending = pendingMarkerSuggestions(mappings, suggestions);
+  const repeatedPending = pendingRepeatedMarkers(mappings, repeated);
+  const repeatedAccepted = repeatedPending.filter((item) =>
+    repeatChecked.includes(item),
+  );
   const accepted = pending.filter((item) => !excluded.includes(item));
   const regionPending = mappings
     .filter((m) => !m.region && Object.hasOwn(regionSuggestions, m.item))
@@ -192,6 +200,8 @@ export function EpcImageMapping({
     setRegionSuggestions({});
     setRegionExcluded([]);
     setSuggestions({});
+    setRepeated({});
+    setRepeatChecked([]);
     setExcluded([]);
     setAutoSave(false);
     setMappings(
@@ -337,23 +347,30 @@ export function EpcImageMapping({
     setBusy(true);
     setMessage("Scanning labels, including enlarged numeric tiles…");
     setSuggestions({});
+    setRepeated({});
+    setRepeatChecked([]);
     setExcluded([]);
     setRegionSuggestions({});
     try {
       const { readMarkerSuggestions } =
         await import("@/modules/epc/read-markers");
       let tableCells = 0;
+      let repeats: Record<string, Point[]> = {};
       const result = await readMarkerSuggestions(
         image,
         mappings
-          .filter((m) => m.points.length === 1 && m.points[0] === null)
+          .filter((m) => m.points.every((p) => p === null))
           .map((m) => m.item),
         scanMargins,
         ignoreTable,
         (count) => {
           tableCells = count;
         },
+        (candidates) => {
+          repeats = candidates;
+        },
       );
+      setRepeated(repeats);
       setSuggestions(result);
       setMode("marker");
       setCorner(null);
@@ -365,7 +382,9 @@ export function EpcImageMapping({
       }
       setMessage(
         Object.keys(result).length +
-          " possible marker labels and " +
+          " possible unique marker labels, " +
+          pendingRepeatedMarkers(mappings, repeats).length +
+          " repeated groups and " +
           regions +
           " possible crop regions. " +
           tableCells +
@@ -651,6 +670,8 @@ export function EpcImageMapping({
                       );
                       setScanMargins((old) => ({ ...old, [side]: value }));
                       setSuggestions({});
+                      setRepeated({});
+                      setRepeatChecked([]);
                       setExcluded([]);
                       setRegionSuggestions({});
                       setRegionExcluded([]);
@@ -667,6 +688,8 @@ export function EpcImageMapping({
                 onChange={(event) => {
                   setIgnoreTable(event.target.checked);
                   setSuggestions({});
+                  setRepeated({});
+                  setRepeatChecked([]);
                   setExcluded([]);
                   setRegionSuggestions({});
                   setRegionExcluded([]);
@@ -794,6 +817,83 @@ export function EpcImageMapping({
               </details>
             )}
             {message && <p aria-live="polite">{message}</p>}
+            {repeatedPending.length > 0 && (
+              <details open>
+                <summary>Review repeated label groups</summary>
+                <p>
+                  Check every preview in a group. Only wholly unmapped
+                  components with matching marker counts can be accepted.
+                </p>
+                {repeatedPending.map((item) => (
+                  <fieldset key={item}>
+                    <legend>
+                      Reference {item} · {repeated[item].length} positions
+                    </legend>
+                    {repeated[item].map((point, index) => (
+                      <svg
+                        key={index}
+                        role="img"
+                        aria-label={
+                          "Repeated label " + item + " position " + (index + 1)
+                        }
+                        viewBox={`${Math.max(0, Math.min(88, point.x - 6))} ${Math.max(0, Math.min(88, point.y - 6))} 12 12`}
+                        style={{ width: 100, height: 100 }}
+                      >
+                        <image
+                          href={image}
+                          width={100}
+                          height={100}
+                          preserveAspectRatio="none"
+                        />
+                        <circle
+                          cx={point.x}
+                          cy={point.y}
+                          r={1.4}
+                          fill="none"
+                          stroke="#2563eb"
+                          strokeWidth={0.3}
+                        />
+                      </svg>
+                    ))}
+                    <label>
+                      <input
+                        type="checkbox"
+                        disabled={busy}
+                        checked={repeatChecked.includes(item)}
+                        onChange={(event) =>
+                          setRepeatChecked((old) =>
+                            event.target.checked
+                              ? [...old, item]
+                              : old.filter((value) => value !== item),
+                          )
+                        }
+                      />{" "}
+                      I reviewed all positions for reference {item}
+                    </label>
+                  </fieldset>
+                ))}
+                <button
+                  type="button"
+                  className="button secondary"
+                  disabled={busy || !repeatedAccepted.length}
+                  onClick={() => {
+                    const next = applyRepeatedMarkers(
+                      mappings,
+                      repeated,
+                      repeatedAccepted,
+                    );
+                    setMappings(next);
+                    setRepeatChecked([]);
+                    setMessage(
+                      "Reviewed groups mapped. Existing positions kept.",
+                    );
+                    selectPending(next, selected);
+                  }}
+                >
+                  Accept reviewed repeated groups
+                </button>
+              </details>
+            )}
             {pending.length > 0 && (
               <details open>
                 <summary>Review {pending.length} suggested positions</summary>
