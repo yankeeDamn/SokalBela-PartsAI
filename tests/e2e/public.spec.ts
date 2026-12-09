@@ -100,6 +100,15 @@ test("opens the customer camera workflow from the homepage", async ({
   page,
 }) => {
   await page.goto("/");
+  await expect(
+    page.getByRole("link", { name: "Open published catalogue" }),
+  ).toHaveAttribute("href", "/discover/");
+  await page.getByRole("link", { name: "Read barcode", exact: true }).click();
+  await expect(page.locator("#capture-barcode")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Read barcode" }),
+  ).toBeDisabled();
+  await page.goto("/");
   await page.getByRole("link", { name: "Identify with a photo" }).click();
   await expect(page.locator("#camera")).toHaveAttribute("open", "");
   await expect(page.getByRole("button", { name: "Open camera" })).toBeVisible();
