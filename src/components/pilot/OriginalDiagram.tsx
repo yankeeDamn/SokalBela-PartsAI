@@ -220,6 +220,7 @@ export function OriginalDiagram({
         image,
         items.map((item) => ({ item: item.item, point: item.points[0] })),
         cropMode,
+        scanMargins,
       );
       const valid = Object.fromEntries(
         Object.entries(result).filter(
@@ -578,6 +579,8 @@ export function OriginalDiagram({
                 }));
                 setSuggestions({});
                 setExcluded([]);
+                setCropSuggestions({});
+                setCropExcluded([]);
               }}
             />
           </label>
