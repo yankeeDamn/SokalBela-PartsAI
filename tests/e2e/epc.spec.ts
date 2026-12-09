@@ -214,6 +214,12 @@ test("private EPC links existing parts and rejects other workspaces", async ({
         }),
       ).toBeVisible();
       await expect(
+        page.getByRole("navigation", { name: "Catalogue workflow" }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("link", { name: "Review publication blockers" }),
+      ).toHaveAttribute("href", "#epc-release");
+      await expect(
         page.getByText("2 component entries · 2 exact matches · Pick list: 0"),
       ).toBeVisible();
       await page
@@ -792,6 +798,10 @@ test("replacement draft saves zero markers and resumes privately", async ({
     try {
       const page = await context.newPage();
       await page.goto("/admin/epc/?org=" + org + "&assembly=" + id);
+      await expect(
+        page.getByRole("link", { name: "Continue mapping", exact: true }),
+      ).toHaveAttribute("href", /step=map#epc-map$/);
+      await expect(page.locator("#epc-map")).toHaveAttribute("open", "");
       await expect(page.getByText(/Saved private draft loaded/)).toBeVisible();
       await expect(page.getByText(/1 of 2 markers placed/)).toBeVisible();
       await expect(
