@@ -697,13 +697,15 @@ export function OriginalDiagram({
         <details open className="workspace-panel">
           <summary>Review repeated reference positions</summary>
           <p>
-            Select only labels that genuinely identify the same component.
-            Each accepted position becomes a separate marker, not a new part.
+            Select only labels that genuinely identify the same component. Each
+            accepted position becomes a separate marker, not a new part.
             Quantities are not used to infer marker counts.
           </p>
           {Object.entries(repeated).map(([item, points]) => (
             <fieldset key={item}>
-              <legend>Reference {item} · {points.length} candidates</legend>
+              <legend>
+                Reference {item} · {points.length} candidates
+              </legend>
               {points.map((point, index) => {
                 const key = item + ":" + index;
                 return (
