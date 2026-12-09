@@ -18,14 +18,14 @@ export function pdfTableText(cells: PdfTextCell[]) {
       c.height > 0 &&
       !/[\r\n\t]/.test(c.text),
   );
+  if (valid.length !== cells.length) return "";
   const lines: PdfTextCell[][] = [];
   for (const cell of valid.sort((a, b) => a.y - b.y || a.x - b.x)) {
     const line = lines.at(-1);
     const anchor = line?.[0];
     if (
       anchor &&
-      Math.abs(anchor.y - cell.y) <=
-        Math.min(anchor.height, cell.height) * 0.25
+      Math.abs(anchor.y - cell.y) <= Math.min(anchor.height, cell.height) * 0.25
     )
       line.push(cell);
     else lines.push([cell]);
@@ -39,7 +39,9 @@ export function pdfTableText(cells: PdfTextCell[]) {
         if (previous) {
           const gap = cell.x - previous.x - previous.width;
           if (gap < -Math.min(cell.height, previous.height) * 0.2)
-            return ordered.map((c) => c.text).join(" ");
+            return ordered
+              .map((c) => c.text.trim().replace(/\s+/g, " "))
+              .join(" ");
           // Only well separated cells are marked as columns. A word gap
           // remains a space within the original description.
           text +=
