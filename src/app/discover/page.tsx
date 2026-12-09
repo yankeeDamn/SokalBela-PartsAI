@@ -40,10 +40,14 @@ export default async function Discovery({
     new URLSearchParams({ q, brand, category, offset: String(start) }) +
     "#results";
   return (
-    <main id="main" className="content management-page customer-journey">
+    <main id="main" className="content management-page customer-journey phase-m-customer">
       <header className="catalogue-finder">
         <div>
+          <p className="kicker">Intelligent parts discovery</p>
           <h1>Find a spare part</h1>
+          <p className="customer-lead">
+            Search published identities by number, name or known alias.
+          </p>
           <form action="/discover/" className="finder-form">
             <label htmlFor="part-query">Part number, name or alias</label>
             <div className="finder-row">
@@ -53,7 +57,7 @@ export default async function Discovery({
                 type="search"
                 defaultValue={q}
                 maxLength={160}
-                placeholder="e.g. wheel bearing"
+                placeholder="Part number or name, e.g. wheel bearing"
               />
               <button className="button primary">Find parts</button>
             </div>
@@ -80,8 +84,12 @@ export default async function Discovery({
           </form>
         </div>
         <aside>
+          <p className="kicker">Visual search / OCR</p>
           <h2>Have a part in hand?</h2>
-          <p>Read the printed marking or barcode from a photo.</p>
+          <p>
+            Use your camera or upload a photo to read a printed marking or
+            barcode. Confirm the text before searching.
+          </p>
           <Link
             className="button secondary"
             href={
@@ -108,11 +116,18 @@ export default async function Discovery({
           </Link>
         )}
       </div>
+      <p className="customer-trust">
+        {records.length} results on this page
+        {q ? " · Search: " + q : ""}. Check technical evidence before ordering.
+      </p>
       {records.length > 0 ? (
         <div className="part-results">
           {records.map((part) => (
             <article className="part-result" key={part.id}>
-              <p className="part-number">{part.original_number}</p>
+              <div className="customer-card-heading">
+                <p className="part-number">{part.original_number}</p>
+                <span className="customer-tag">Published</span>
+              </div>
               <h3>
                 <Link href={"/discover/" + part.id + "/"}>{part.name}</Link>
               </h3>
@@ -124,12 +139,18 @@ export default async function Discovery({
                   ? "Independently reviewed identity"
                   : "Independent identity review not recorded"}
               </p>
-              {q && <small>{part.match}</small>}
-              <div className="actions">
+              {q && <small className="customer-tag">{part.match}</small>}
+              <div className="actions customer-result-actions">
+                <Link
+                  className="button primary"
+                  href={"/discover/" + part.id + "/"}
+                >
+                  View part details
+                </Link>
                 {assemblies.get(part.id)?.map((assembly) => (
                   <Link
                     key={assembly.id}
-                    className="button primary"
+                    className="button secondary"
                     href={"/assemblies/" + assembly.id + "/?part=" + part.id}
                   >
                     View 2D catalogue · {assembly.title}
@@ -137,12 +158,6 @@ export default async function Discovery({
                 ))}
                 <Link
                   className="button secondary"
-                  href={"/discover/" + part.id + "/"}
-                >
-                  View part details
-                </Link>
-                <Link
-                  className="text-link"
                   href={"/suppliers/?part=" + part.id}
                 >
                   Find verified suppliers
