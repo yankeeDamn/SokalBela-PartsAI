@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AdminNavigation } from "@/components/pilot/AdminNavigation";
 import { PortalEntry, PortalLinks } from "@/components/pilot/PortalEntry";
 import { portalData, portalSession } from "@/server/portals";
 export const dynamic = "force-dynamic";
@@ -107,6 +108,7 @@ export default async function AdminPortal({
         ))}
         <Link href={"/workspace/" + scope}>Workspace settings</Link>
       </nav>
+      <AdminNavigation org={org.id} active="overview" />
       <section className="workspace-panel phase-m-next">
         <div>
           <p className="kicker">Recommended next step</p>
