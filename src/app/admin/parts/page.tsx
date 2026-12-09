@@ -109,7 +109,9 @@ export default async function PartsCentre({
       </nav>
       <details className="workspace-panel" id="add-part">
         <summary>Add spare part</summary>
-        <p>Search for the exact part number first to avoid duplicate records.</p>
+        <p>
+          Search for the exact part number first to avoid duplicate records.
+        </p>
         {data.manufacturers.length && data.categories.length ? (
           <PartEditor
             org={org.id}
