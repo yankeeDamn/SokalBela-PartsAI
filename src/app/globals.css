@@ -2094,3 +2094,82 @@ figcaption {
     flex: 1 1 100%;
   }
 }
+
+/* Phase M: consistent navigation and controls for existing admin modules. */
+.admin-module-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px;
+  margin-block: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.admin-module-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  color: var(--ink);
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.admin-module-nav a:hover,
+.admin-module-nav a:focus-visible {
+  border-color: var(--sky);
+}
+.admin-module-nav a[aria-current="page"] {
+  background: #173b65;
+  color: #d8ecff;
+  border-color: #4b80ba;
+}
+.phase-m-admin .portal-hero {
+  border-color: #39587e;
+  border-radius: 18px;
+  background:
+    radial-gradient(ellipse at 90% 0%, #23548b55, transparent 65%),
+    linear-gradient(130deg, #0b1729, #132c4b);
+}
+.phase-m-admin .button,
+.epc-studio .button {
+  min-height: 44px;
+  white-space: normal;
+  text-align: center;
+  border-radius: 10px;
+}
+.phase-m-admin .dashboard-modules a {
+  min-height: 108px;
+  border-radius: 14px;
+}
+.phase-m-admin .dashboard-modules a:hover {
+  border-color: var(--sky);
+}
+.phase-m-admin .task :is(input, select, textarea),
+.epc-studio .task :is(input, select, textarea) {
+  min-width: 0;
+  max-width: 100%;
+}
+.phase-m-admin .workspace-panel summary {
+  cursor: pointer;
+}
+.phase-m-admin .workspace-panel[id] {
+  scroll-margin-top: 100px;
+}
+.phase-m-admin :is(a, button, input, select, textarea):focus-visible,
+.epc-studio :is(a, button, input, select, textarea):focus-visible {
+  outline: 2px solid #93c5fd;
+  outline-offset: 3px;
+}
+@media (max-width: 640px) {
+  .admin-module-nav {
+    padding: 8px;
+    gap: 4px;
+  }
+  .admin-module-nav a {
+    flex: 1 1 125px;
+  }
+}
