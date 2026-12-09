@@ -79,20 +79,23 @@ export default async function EpcPage({
         : exactCount < total || eligibleCount < total
           ? {
               title: "Review components that need attention",
-              detail: "Resolve exact matches, publication status and rights. Do not guess missing part numbers.",
+              detail:
+                "Resolve exact matches, publication status and rights. Do not guess missing part numbers.",
               href: "#epc-release",
               action: "Review publication blockers",
             }
           : selected.published
             ? {
                 title: "Check your customer catalogue",
-                detail: "Open the customer view to verify the released diagram.",
+                detail:
+                  "Open the customer view to verify the released diagram.",
                 href: "/assemblies/" + selected.id + "/",
                 action: "View customer catalogue",
               }
             : {
                 title: "Review before publishing",
-                detail: "Check the diagram, all markers and display permission.",
+                detail:
+                  "Check the diagram, all markers and display permission.",
                 href: "#epc-release",
                 action: "Review and publish",
               };
@@ -276,10 +279,7 @@ export default async function EpcPage({
                   Number(a === "Eligible") - Number(b === "Eligible"),
               )
               .map(([reason, references]) => (
-                <details
-                  key={reason}
-                  className="phase-m-readiness"
-                >
+                <details key={reason} className="phase-m-readiness">
                   <summary>
                     {reason} ({references.length})
                   </summary>
