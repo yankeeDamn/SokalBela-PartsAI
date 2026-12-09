@@ -136,7 +136,13 @@ test("private EPC links existing parts and rejects other workspaces", async ({
         )
       ).status(),
     ).toBe(413);
+    const imageStart = Date.now();
     const hdId = (await success(admin.c, hdPath, hdPayload, org)).id;
+    console.log(
+      "EPC HD image upload and processing: " +
+        (Date.now() - imageStart) +
+        " ms",
+    );
     const hdStored = (
       await db.query(
         "SELECT image,published_at FROM epc_assemblies WHERE id=$1",
