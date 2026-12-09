@@ -769,10 +769,20 @@ export function OriginalDiagram({
                     )
                     .filter(([, points]) => points.length),
                 );
-                changeRows(applyInitialSuggestions(rows, {}, chosen));
-                setMessage(
-                  "Reviewed repeated positions applied. Rescan remaining references.",
+                setRows(applyInitialSuggestions(rows, {}, chosen));
+                setReviewed(false);
+                setRepeated((old) =>
+                  Object.fromEntries(
+                    Object.entries(old).filter(
+                      ([item]) => !Object.hasOwn(chosen, item),
+                    ),
+                  ),
                 );
+                setRepeatChecked([]);
+                setCropSuggestions({});
+                setReviewedCrops({});
+                setCropExcluded([]);
+                setMessage("Reviewed repeated positions applied.");
               } catch (error) {
                 setMessage(
                   error instanceof Error ? error.message : "Invalid positions",
@@ -811,7 +821,7 @@ export function OriginalDiagram({
             disabled={busy || !accepted.length}
             onClick={() => {
               try {
-                changeRows(
+                setRows(
                   applyInitialSuggestions(
                     rows,
                     Object.fromEntries(
@@ -819,6 +829,12 @@ export function OriginalDiagram({
                     ),
                   ),
                 );
+                setReviewed(false);
+                setSuggestions({});
+                setExcluded([]);
+                setCropSuggestions({});
+                setReviewedCrops({});
+                setCropExcluded([]);
                 setMessage(
                   "Reviewed suggestions applied. Complete missing rows.",
                 );
