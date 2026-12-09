@@ -20,7 +20,7 @@ Passed refers to the named check and environment only.
 - **Partially working:** authentication, role navigation, RBAC and tenant isolation; disposable tests passed, live role acceptance not performed.
 - **Partially working:** manufacturer/category/master-part management, CSV/XLSX and PDF digitisation; baseline browser coverage, real import and source comparison outstanding.
 - **Partially working:** EPC marker edits, draft resume, exact matching, optional crops, public projection, archive/restore/delete; disposable tests passed, real hotspot/crop identities not certified.
-- **Failed:** independent-review evidence completeness for current published parts. All 32 have a review date and permission reference but no assigned reviewer; no review rows exist. Do not infer rights or independent verification from the published flag. No records altered or withdrawn.
+- **Failed:** independent-review evidence completeness for current published parts. All 32 have a review date and permission reference but no assigned reviewer; no review rows exist. A subsequent read-only audit confirmed all 32 have an admin-direct-publish audit event, consistent with the explicitly approved direct identity publication path. This is not unexplained corruption or proof of independent verification. No records altered or withdrawn.
 - **Partially working:** public search, comparison, camera/OCR/barcode, supplier directory, public layout, image library, data studio, independent claims, enquiries and PWA; automated coverage exists, practical device and live user validation outstanding.
 - **Blocked:** real supplier stock, quotation, award and order journey. Disposable procurement regression passed; genuine stock and transactions absent. Do not create artificial business records on staging.
 - **Blocked:** hosted latency and authenticated browser testing. Direct hostname resolution failed in the local execution environment.
@@ -41,3 +41,9 @@ A separate user-supplied two-page 18T mechanical suspension PDF was inspected pr
 - Perform private source-to-row and marker/crop comparisons before release, including remarks, repeated labels and conflicting printed references.
 - Use genuine supplier stock to exercise RFQ, quotation, GST and order lifecycle. Record actual outcomes, device timings and failures.
 - Do not sign off Phase M.4 until these gaps are resolved.
+
+## Verification and supplier readiness increment
+
+- Existing parts inventory now distinguishes published identities with and without independent review recorded. The filter follows the public identity status semantics; it is not a new verification decision.
+- Supplier pages distinguish a verified profile from actual stock. Existing stock entry and quotation permissions are unchanged.
+- No genuine supplier listings or independent reviews were created. Real acceptance still requires authorized source evidence and actual supplier data.
