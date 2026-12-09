@@ -49,12 +49,19 @@ export default async function EpcPage({
         ? "Customer-visible"
         : "Private assembly";
   const next = !selected
-    ? {
-        title: "Create or open an assembly",
-        detail: "Use a source PDF or image, or open a saved assembly below.",
-        href: base + "&step=build#epc-build",
-        action: "Start diagram builder",
-      }
+    ? data.assemblies.length
+      ? {
+          title: "Open a saved assembly",
+          detail: "Select an assembly in the library to review its status.",
+          href: "#epc-library",
+          action: "Open assembly library",
+        }
+      : {
+          title: "Create your first assembly",
+          detail: "Start with a source PDF or image and a component list.",
+          href: base + "&step=build#epc-build",
+          action: "Start diagram builder",
+        }
     : selected.archived
       ? {
           title: "This assembly is archived",
@@ -114,6 +121,7 @@ export default async function EpcPage({
       </section>
       <nav className="phase-m-steps" aria-label="Catalogue workflow">
         <Link href={base + "&step=build#epc-build"}>1. Create assembly</Link>
+        <Link href={base + "&step=import#epc-import"}>Import mapped JSON</Link>
         <Link href="#epc-library">2. Open assembly</Link>
         {selected && !selected.archived && (
           <>
@@ -205,79 +213,6 @@ export default async function EpcPage({
           </article>
         ))}
       </section>
-      {selected && (
-        <section className="workspace-panel phase-m-management" id="epc-manage">
-          <h2>Manage catalogue</h2>
-          <p>{selected.title}</p>
-          <p>
-            Archive before deleting. Permanent deletion removes only this
-            assembly diagram, its component mappings and replacement draft.
-            Master parts and other catalogues are preserved.
-          </p>
-          {!selected.archived && !selected.draft && (
-            <Task
-              title="Archive selected catalogue"
-              op="epc"
-              org={org.id}
-              fixed={{ operation: "archive", id: selected.id }}
-            />
-          )}
-          {selected.archived && selected.deletionReady && (
-            <Task
-              key={selected.revision}
-              title="Permanently delete catalogue"
-              op="epc"
-              org={org.id}
-              fixed={{
-                operation: "delete-archived",
-                id: selected.id,
-                revision: selected.revision,
-              }}
-              fields={[
-                { key: "confirmation", label: "Type DELETE to confirm" },
-              ]}
-            />
-          )}
-          {!selected.deletionReady && (
-            <p>Permanent deletion requires database migration 016.</p>
-          )}
-        </section>
-      )}
-      {selected?.draft && (
-        <section className="workspace-panel">
-          <h2>Manage saved replacement draft</h2>
-          <p>
-            Archive to keep this draft for later, or discard only the
-            replacement image and mapping progress. The original assembly and
-            master parts are preserved. Discard does not republish the original.
-          </p>
-          <Task
-            title={selected.archived ? "Restore assembly" : "Archive assembly"}
-            op="epc"
-            org={org.id}
-            fixed={{
-              operation: selected.archived ? "restore" : "archive",
-              id: selected.id,
-            }}
-          />
-          {!selected.archived && (
-            <Task
-              key={selected.revision}
-              title="Discard replacement draft"
-              op="epc"
-              org={org.id}
-              fixed={{
-                operation: "discard-replacement-draft",
-                id: selected.id,
-                revision: selected.revision,
-              }}
-              fields={[
-                { key: "confirmation", label: "Type DISCARD to confirm" },
-              ]}
-            />
-          )}
-        </section>
-      )}
       {selected && !selected.archived && (
         <details
           className="workspace-panel"
@@ -344,7 +279,6 @@ export default async function EpcPage({
                 <details
                   key={reason}
                   className="phase-m-readiness"
-                  open={false}
                 >
                   <summary>
                     {reason} ({references.length})
@@ -482,6 +416,87 @@ export default async function EpcPage({
         <div id="epc-inspect">
           <EpcViewer key={selected.id} org={org.id} assembly={selected} />
         </div>
+      )}
+      {selected && (
+        <section className="workspace-panel phase-m-management" id="epc-manage">
+          <h2>Manage catalogue</h2>
+          <p>{selected.title}</p>
+          <p>
+            Archive before deleting. Permanent deletion removes only this
+            assembly diagram, its component mappings and replacement draft.
+            Master parts and other catalogues are preserved.
+          </p>
+          {selected.archived && !selected.draft && (
+            <Task
+              title="Restore selected catalogue"
+              op="epc"
+              org={org.id}
+              fixed={{ operation: "restore", id: selected.id }}
+            />
+          )}
+          {!selected.archived && !selected.draft && (
+            <Task
+              title="Archive selected catalogue"
+              op="epc"
+              org={org.id}
+              fixed={{ operation: "archive", id: selected.id }}
+            />
+          )}
+          {selected.archived && selected.deletionReady && (
+            <Task
+              key={selected.revision}
+              title="Permanently delete catalogue"
+              op="epc"
+              org={org.id}
+              fixed={{
+                operation: "delete-archived",
+                id: selected.id,
+                revision: selected.revision,
+              }}
+              fields={[
+                { key: "confirmation", label: "Type DELETE to confirm" },
+              ]}
+            />
+          )}
+          {!selected.deletionReady && (
+            <p>Permanent deletion requires database migration 016.</p>
+          )}
+        </section>
+      )}
+      {selected?.draft && (
+        <section className="workspace-panel">
+          <h2>Manage saved replacement draft</h2>
+          <p>
+            Archive to keep this draft for later, or discard only the
+            replacement image and mapping progress. The original assembly and
+            master parts are preserved. Discard does not republish the original.
+          </p>
+          <Task
+            title={selected.archived ? "Restore assembly" : "Archive assembly"}
+            op="epc"
+            org={org.id}
+            fixed={{
+              operation: selected.archived ? "restore" : "archive",
+              id: selected.id,
+            }}
+          />
+          {!selected.archived && (
+            <Task
+              key={selected.revision}
+              title="Discard replacement draft"
+              op="epc"
+              org={org.id}
+              fixed={{
+                operation: "discard-replacement-draft",
+                id: selected.id,
+                revision: selected.revision,
+              }}
+              fields={[
+                { key: "confirmation", label: "Type DISCARD to confirm" },
+              ]}
+            />
+          )}
+        </section>
       )}
     </main>
   );
