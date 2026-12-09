@@ -37,7 +37,7 @@ export default async function ImportCatalogue({
     };
   });
   return (
-    <main className="content management-page" id="main">
+    <main className="content management-page phase-m-admin" id="main">
       <Link
         href={
           (org.kind === "supplier" ? "/supplier/" : "/workspace/") +
@@ -52,8 +52,15 @@ export default async function ImportCatalogue({
         {org.name} · Choose an authorized source, check the extracted rows and
         queue drafts for independent review.
       </p>
+      <nav className="phase-m-steps" aria-label="Catalogue import workflow">
+        <a href="#import-source">1. Choose source and review rows</a>
+        <a href="#import-next">2. Process drafts</a>
+        <Link href={"/operations/?org=" + org.id + "&section=review#review"}>
+          3. Independent review
+        </Link>
+      </nav>
       {!format && (
-        <section className="workspace-panel">
+        <section className="workspace-panel" id="import-source">
           <h2>Upload a source file</h2>
           <p>
             Choose a spreadsheet, PDF or photo. You can check the extracted
@@ -77,26 +84,34 @@ export default async function ImportCatalogue({
         </nav>
       </details>
       {format && (
-        <section key={org.id + format} className="workspace-panel">
+        <section
+          key={org.id + format}
+          className="workspace-panel"
+          id="import-source"
+        >
           <h2>{formats[format as keyof typeof formats]}</h2>
           {format === "spreadsheet" && <Importer org={org.id} />}
           {format === "pdf" && <BulkDigitise org={org.id} {...options} />}
           {format === "image" && <Digitise org={org.id} {...options} />}
         </section>
       )}
-      <section className="workspace-panel">
-        <h2>After upload</h2>
+      <section className="workspace-panel" id="import-next">
+        <h2>After upload — what to do next</h2>
         <p>
           Process the queued rows, correct any failures, then submit the
           resulting drafts for review.
         </p>
         <div className="actions">
           <Link
+            className="button primary"
             href={"/operations/?org=" + org.id + "&section=imports#imports"}
           >
             Open draft processing queue
           </Link>
-          <Link href={"/operations/?org=" + org.id + "&section=review#review"}>
+          <Link
+            className="button secondary"
+            href={"/operations/?org=" + org.id + "&section=review#review"}
+          >
             Open catalogue review
           </Link>
         </div>
