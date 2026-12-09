@@ -360,7 +360,13 @@ export function OriginalDiagram({
             min={1}
             value={tablePage}
             disabled={busy}
-            onChange={(event) => setTablePage(event.target.value)}
+            onChange={(event) => {
+              setTablePage(event.target.value);
+              setPdfText("");
+              setMessage(
+                "Extract the selected table page before importing rows.",
+              );
+            }}
           />
         </label>
         <button
