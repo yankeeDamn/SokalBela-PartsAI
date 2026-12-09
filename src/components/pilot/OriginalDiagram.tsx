@@ -152,15 +152,16 @@ export function OriginalDiagram({
     try {
       const { readSourcePage, textLimit } =
         await import("@/modules/digitisation/read-source");
-      const result = await readSourcePage(pdfFile, Number(tablePage));
-      setPdfText(result.text.slice(0, textLimit));
+      const result = await readSourcePage(pdfFile, Number(tablePage), true);
+      if (result.text.length > textLimit)
+        throw Error("Table text exceeds the review limit.");
+      setPdfText(result.text);
       setMessage(
         "Read table page " +
           tablePage +
           " of " +
           result.pages +
-          ". Review the extracted text before importing rows." +
-          (result.text.length > textLimit ? " Text limit reached." : ""),
+          ". Review the extracted text before importing rows.",
       );
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "PDF read failed");
@@ -521,12 +522,14 @@ export function OriginalDiagram({
         />
       </label>
       <p>
-        Spreadsheet headers: item, part_number, name, optionally x and y. Format
-        identifiers as text to preserve leading zeros. Import replaces the
+        Spreadsheet headers: item, part_number, name, optionally x and y, then
+        quantity. Format identifiers as text to preserve leading zeros. Import
+        replaces the
         editable rows below, not saved assemblies.
       </p>
       <label>
-        Component rows (tab separated: item, part number, name, X%, Y%)
+        Component rows (tab separated: item, part number, name, X%, Y%,
+        optional quantity)
         <textarea
           required
           value={rows}
@@ -535,7 +538,10 @@ export function OriginalDiagram({
           rows={6}
         />
       </label>
-      <p>Leave both coordinates blank to suggest missing positions.</p>
+      <p>
+        Leave both coordinates blank to suggest missing positions. Leave
+        quantity blank if not stated by the source.
+      </p>
       {previewRows.length > 0 && (
         <p>
           {previewRows.length - missingRows.length} of {previewRows.length}{" "}
