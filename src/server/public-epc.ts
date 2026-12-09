@@ -17,14 +17,27 @@ async function ready() {
   return Boolean(r.rows[0].ready);
 }
 
+type RelatedAssembly = { id: string; title: string; manufacturer: string };
+
+export async function relatedAssembliesBatch(ids: string[]) {
+  const unique = [...new Set(ids.map((id) => uuid.parse(id)))];
+  const byPart = new Map<string, RelatedAssembly[]>(
+    unique.map((id) => [id, []]),
+  );
+  if (!unique.length || !(await ready())) return byPart;
+  const result = await pool().query<RelatedAssembly & { part_id: string }>(
+    `SELECT requested.part_id, a.id, a.title, a.manufacturer
+       FROM unnest($1::uuid[]) AS requested(part_id)
+       CROSS JOIN LATERAL public.epc_related_assemblies(requested.part_id) a`,
+    [unique],
+  );
+  for (const { part_id, ...assembly } of result.rows)
+    byPart.get(part_id)?.push(assembly);
+  return byPart;
+}
+
 export async function relatedAssemblies(id: string) {
-  if (!(await ready())) return [];
-  return (
-    await pool().query<{ id: string; title: string; manufacturer: string }>(
-      "SELECT * FROM public.epc_related_assemblies($1)",
-      [uuid.parse(id)],
-    )
-  ).rows;
+  return (await relatedAssembliesBatch([id])).get(id) ?? [];
 }
 
 export async function customerAssembly(id: string) {
