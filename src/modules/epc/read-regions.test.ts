@@ -57,6 +57,29 @@ describe("region suggestions", () => {
     ).toEqual({ "1": { x: 10, y: 30, width: 20, height: 20 } });
   });
 
+  it("excludes outside artwork and rejects crops clipped by scan margins", () => {
+    const anchors = [
+      { item: "1", point: { x: 20, y: 40 } },
+      { item: "2", point: { x: 70, y: 40 } },
+    ];
+    expect(
+      suggestRegions(diagram(), 100, 100, anchors, "dark", {
+        left: 0,
+        top: 0,
+        right: 45,
+        bottom: 0,
+      }),
+    ).toEqual({ "1": { x: 10, y: 30, width: 20, height: 20 } });
+    expect(
+      suggestRegions(diagram(), 100, 100, anchors, "dark", {
+        left: 15,
+        top: 0,
+        right: 0,
+        bottom: 0,
+      }),
+    ).toEqual({ "2": { x: 60, y: 30, width: 20, height: 20 } });
+  });
+
   it("does not assign the same artwork to multiple references", () => {
     expect(
       suggestRegions(diagram(), 100, 100, [
