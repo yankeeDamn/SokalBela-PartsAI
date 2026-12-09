@@ -160,7 +160,9 @@ export default async function Studio({
       {data.admin && (
         <details className="workspace-panel" id="dataset-versions">
           <summary>Versioned datasets</summary>
-          <p>Include only approved annotation tasks and documented guidelines.</p>
+          <p>
+            Include only approved annotation tasks and documented guidelines.
+          </p>
           {task("dataset", "Create dataset version", [
             field("name", "Dataset name"),
             field("version", "Positive version number"),
