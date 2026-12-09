@@ -436,7 +436,9 @@ export function pendingRepeatedMarkers(
 ): string[] {
   return mappings
     .filter((m) => {
-      const points = Object.hasOwn(candidates, m.item) ? candidates[m.item] : [];
+      const points = Object.hasOwn(candidates, m.item)
+        ? candidates[m.item]
+        : [];
       return (
         m.points.length > 1 &&
         m.points.length <= 10 &&
