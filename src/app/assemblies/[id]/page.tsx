@@ -20,7 +20,10 @@ export default async function AssemblyPage({
   if (!a) notFound();
   const anchor = a.items.find((i) => i.part_id === part)?.part_id;
   return (
-    <main id="main" className="content customer-journey portal-page phase-m-customer customer-assembly">
+    <main
+      id="main"
+      className="content customer-journey portal-page phase-m-customer customer-assembly"
+    >
       <Link
         className="text-link"
         href={anchor ? "/discover/" + anchor + "/" : "/discover/"}
