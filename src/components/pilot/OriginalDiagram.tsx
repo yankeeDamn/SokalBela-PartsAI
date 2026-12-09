@@ -33,6 +33,10 @@ export function OriginalDiagram({
   const [suggestions, setSuggestions] = useState<
     Record<string, { x: number; y: number }>
   >({});
+  const [repeated, setRepeated] = useState<
+    Record<string, { x: number; y: number }[]>
+  >({});
+  const [repeatChecked, setRepeatChecked] = useState<string[]>([]);
   const [excluded, setExcluded] = useState<string[]>([]);
   const [ignoreTable, setIgnoreTable] = useState(true);
   const [manualItem, setManualItem] = useState("");
@@ -75,6 +79,8 @@ export function OriginalDiagram({
     setRows(value);
     setReviewed(false);
     setSuggestions({});
+    setRepeated({});
+    setRepeatChecked([]);
     setExcluded([]);
     setCropSuggestions({});
     setReviewedCrops({});
@@ -139,6 +145,8 @@ export function OriginalDiagram({
       setImage(result.image);
       setReviewed(false);
       setSuggestions({});
+      setRepeated({});
+      setRepeatChecked([]);
       setExcluded([]);
       setCropSuggestions({});
       setReviewedCrops({});
@@ -185,6 +193,8 @@ export function OriginalDiagram({
     setBusy(true);
     setReviewed(false);
     setSuggestions({});
+    setRepeated({});
+    setRepeatChecked([]);
     setExcluded([]);
     setMessage("Scanning printed reference labels…");
     try {
@@ -195,6 +205,7 @@ export function OriginalDiagram({
       const { readMarkerSuggestions } =
         await import("@/modules/epc/read-markers");
       let tableCells = 0;
+      let repeats: typeof repeated = {};
       const result = await readMarkerSuggestions(
         image,
         missing,
@@ -203,11 +214,17 @@ export function OriginalDiagram({
         (count) => {
           tableCells = count;
         },
+        (candidates) => {
+          repeats = candidates;
+        },
       );
+      setRepeated(repeats);
       setSuggestions(result);
       setMessage(
         Object.keys(result).length +
-          " suggested positions. " +
+          " unique suggestions; " +
+          Object.keys(repeats).length +
+          " repeated references to inspect. " +
           tableCells +
           " likely table cells ignored. Review the diagram before accepting.",
       );
@@ -229,7 +246,9 @@ export function OriginalDiagram({
         await import("@/modules/epc/read-regions");
       const result = await readRegionSuggestions(
         image,
-        items.map((item) => ({ item: item.item, point: item.points[0] })),
+        items
+          .filter((item) => item.points.length === 1)
+          .map((item) => ({ item: item.item, point: item.points[0] })),
         cropMode,
         scanMargins,
       );
@@ -461,6 +480,8 @@ export function OriginalDiagram({
             setImage("");
             setReviewed(false);
             setSuggestions({});
+            setRepeated({});
+            setRepeatChecked([]);
             setExcluded([]);
             setCropSuggestions({});
             setReviewedCrops({});
@@ -519,7 +540,7 @@ export function OriginalDiagram({
               point
                 ? [
                     <span
-                      key={item.item}
+                      key={item.item + ":" + point.x + ":" + point.y}
                       className="epc-marker"
                       style={{
                         left: point.x + "%",
@@ -564,7 +585,7 @@ export function OriginalDiagram({
       </p>
       <label>
         Component rows (tab separated: item, part number, name, X%, Y%, optional
-        quantity, private note)
+        quantity, private note, optional additional marker JSON)
         <textarea
           required
           value={rows}
@@ -580,7 +601,12 @@ export function OriginalDiagram({
       {previewRows.length > 0 && (
         <p>
           {previewRows.length - missingRows.length} of {previewRows.length}{" "}
-          markers placed.
+          references placed.{" "}
+          {previewRows.reduce(
+            (n, item) => n + item.points.filter(Boolean).length,
+            0,
+          )}{" "}
+          total markers.
         </p>
       )}
       {conflictingNumbers.length > 0 && (
@@ -634,6 +660,8 @@ export function OriginalDiagram({
                   [side]: Math.max(0, Math.min(90, Number(event.target.value))),
                 }));
                 setSuggestions({});
+                setRepeated({});
+                setRepeatChecked([]);
                 setExcluded([]);
                 setCropSuggestions({});
                 setCropExcluded([]);
@@ -650,6 +678,8 @@ export function OriginalDiagram({
           onChange={(event) => {
             setIgnoreTable(event.target.checked);
             setSuggestions({});
+            setRepeated({});
+            setRepeatChecked([]);
             setExcluded([]);
           }}
         />{" "}
@@ -663,6 +693,97 @@ export function OriginalDiagram({
       >
         Suggest missing initial markers (OCR)
       </button>
+      {Object.keys(repeated).length > 0 && (
+        <details open className="workspace-panel">
+          <summary>Review repeated reference positions</summary>
+          <p>
+            Select only labels that genuinely identify the same component.
+            Each accepted position becomes a separate marker, not a new part.
+            Quantities are not used to infer marker counts.
+          </p>
+          {Object.entries(repeated).map(([item, points]) => (
+            <fieldset key={item}>
+              <legend>Reference {item} · {points.length} candidates</legend>
+              {points.map((point, index) => {
+                const key = item + ":" + index;
+                return (
+                  <label key={key}>
+                    <input
+                      type="checkbox"
+                      disabled={busy}
+                      checked={repeatChecked.includes(key)}
+                      onChange={(event) =>
+                        setRepeatChecked((old) =>
+                          event.target.checked
+                            ? [...old, key]
+                            : old.filter((value) => value !== key),
+                        )
+                      }
+                    />{" "}
+                    Position {index + 1}: {point.x.toFixed(1)}%,{" "}
+                    {point.y.toFixed(1)}%
+                    <svg
+                      role="img"
+                      aria-label={
+                        "Repeated label " + item + " position " + (index + 1)
+                      }
+                      viewBox={`${Math.max(0, Math.min(88, point.x - 6))} ${Math.max(0, Math.min(88, point.y - 6))} 12 12`}
+                      style={{ width: 100, height: 100 }}
+                    >
+                      <image
+                        href={image}
+                        width={100}
+                        height={100}
+                        preserveAspectRatio="none"
+                      />
+                      <circle
+                        cx={point.x}
+                        cy={point.y}
+                        r={1.4}
+                        fill="none"
+                        stroke="#2563eb"
+                        strokeWidth={0.3}
+                      />
+                    </svg>
+                  </label>
+                );
+              })}
+            </fieldset>
+          ))}
+          <button
+            type="button"
+            className="button secondary"
+            disabled={busy || !repeatChecked.length}
+            onClick={() => {
+              try {
+                const chosen = Object.fromEntries(
+                  Object.entries(repeated)
+                    .map(
+                      ([item, points]) =>
+                        [
+                          item,
+                          points.filter((_, index) =>
+                            repeatChecked.includes(item + ":" + index),
+                          ),
+                        ] as const,
+                    )
+                    .filter(([, points]) => points.length),
+                );
+                changeRows(applyInitialSuggestions(rows, {}, chosen));
+                setMessage(
+                  "Reviewed repeated positions applied. Rescan remaining references.",
+                );
+              } catch (error) {
+                setMessage(
+                  error instanceof Error ? error.message : "Invalid positions",
+                );
+              }
+            }}
+          >
+            Apply reviewed repeated positions
+          </button>
+        </details>
+      )}
       {Object.keys(suggestions).length > 0 && (
         <details open>
           <summary>
