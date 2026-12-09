@@ -472,7 +472,9 @@ export function EpcViewer({
         {pick.length}
       </p>
       {!visible.length && (
-        <p role="status">No matching components. Clear the search or filters.</p>
+        <p role="status">
+          No matching components. Clear the search or filters.
+        </p>
       )}
       <div className="epc-table">
         {visible.map((i) => (
