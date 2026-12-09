@@ -104,8 +104,8 @@ export default async function PartsCentre({
           <h2>Published identities without independent review</h2>
           <p>
             {data.unreviewedPublished} published records do not have an
-            independent reviewer recorded. Direct Super Admin publication is
-            not independent verification of identity, fitment or images.
+            independent reviewer recorded. Direct Super Admin publication is not
+            independent verification of identity, fitment or images.
           </p>
           <Link
             className="button secondary"
