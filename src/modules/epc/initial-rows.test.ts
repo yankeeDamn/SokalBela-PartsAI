@@ -177,14 +177,22 @@ describe("initial repeated marker review", () => {
 
   it("rejects out-of-range and excessive marker coordinates", () => {
     expect(() =>
-      applyInitialSuggestions("1\t0012\tBolt", {}, {
-        "1": [{ x: 101, y: 20 }],
-      }),
+      applyInitialSuggestions(
+        "1\t0012\tBolt",
+        {},
+        {
+          "1": [{ x: 101, y: 20 }],
+        },
+      ),
     ).toThrow();
     expect(() =>
-      applyInitialSuggestions("1\t0012\tBolt", {}, {
-        "1": Array.from({ length: 11 }, (_, x) => ({ x, y: 5 })),
-      }),
+      applyInitialSuggestions(
+        "1\t0012\tBolt",
+        {},
+        {
+          "1": Array.from({ length: 11 }, (_, x) => ({ x, y: 5 })),
+        },
+      ),
     ).toThrow();
   });
 });
