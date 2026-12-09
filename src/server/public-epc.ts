@@ -28,7 +28,8 @@ export async function relatedAssembliesBatch(ids: string[]) {
   const result = await pool().query<RelatedAssembly & { part_id: string }>(
     `SELECT requested.part_id, a.id, a.title, a.manufacturer
        FROM unnest($1::uuid[]) AS requested(part_id)
-       CROSS JOIN LATERAL public.epc_related_assemblies(requested.part_id) a`,
+       CROSS JOIN LATERAL public.epc_related_assemblies(requested.part_id) a
+       ORDER BY requested.part_id, a.title, a.id`,
     [unique],
   );
   for (const { part_id, ...assembly } of result.rows)
