@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   applyMarkerSuggestions,
+  applyRepeatedMarkers,
+  pendingRepeatedMarkers,
+  repeatedMarkerCandidates,
   excludeTableReferences,
   tableReferenceCells,
   markerSuggestions,
@@ -191,5 +194,72 @@ describe("parts-table reference filtering", () => {
     expect(
       markerSuggestionsAcrossReads(filtered.passes, ["1"], 800, 800),
     ).toEqual({});
+  });
+});
+
+describe("repeated marker candidates", () => {
+  const word = (x: number, confidence = 95) => ({
+    text: "4",
+    confidence,
+    bbox: { x0: x, y0: 20, x1: x + 2, y1: 22 },
+  });
+
+  it("retains separately corroborated occurrences without changing unique suggestions", () => {
+    const passes = [
+      [word(10), word(70)],
+      [word(10.2), word(70.3)],
+    ];
+    expect(markerSuggestionsAcrossReads(passes, ["4"], 100, 100)).toEqual({});
+    expect(repeatedMarkerCandidates(passes, ["4"], 100, 100)).toEqual({
+      "4": [
+        { x: 11, y: 21 },
+        { x: 71, y: 21 },
+      ],
+    });
+  });
+
+  it("rejects uncorroborated or weak additional locations", () => {
+    expect(
+      repeatedMarkerCandidates(
+        [[word(10), word(70)], [word(10), word(70, 40)]],
+        ["4"],
+        100,
+        100,
+      ),
+    ).toEqual({});
+    expect(
+      repeatedMarkerCandidates(
+        [[word(10), word(70)], [word(10), word(70), word(40)]],
+        ["4"],
+        100,
+        100,
+      ),
+    ).toEqual({});
+  });
+
+  it("fills only explicitly accepted wholly empty matching groups", () => {
+    const points = [
+      { x: 11, y: 21 },
+      { x: 71, y: 21 },
+    ];
+    const mappings = [
+      { item: "1", points: [null, null] },
+      { item: "2", points: [points[0], null] },
+      { item: "3", points: [null] },
+      { item: "4", points: [null, null] },
+      { item: "5", points: [null, null] },
+    ];
+    const candidates = {
+      "1": points,
+      "2": points,
+      "3": points,
+      "4": points,
+      "5": [points[0], points[0]],
+    };
+    expect(pendingRepeatedMarkers(mappings, candidates)).toEqual(["1", "4"]);
+    const next = applyRepeatedMarkers(mappings, candidates, ["1", "2", "5"]);
+    expect(next[0].points).toEqual(points);
+    expect(next.slice(1)).toEqual(mappings.slice(1));
+    expect(mappings[0].points).toEqual([null, null]);
   });
 });
