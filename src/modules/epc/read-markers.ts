@@ -428,6 +428,52 @@ export function applyMarkerSuggestions<T extends MarkerMapping>(
   );
 }
 
+// Replacement drafts retain the original number of marker slots. A repeated
+// group is eligible only if every slot is empty and the counts match.
+export function pendingRepeatedMarkers(
+  mappings: MarkerMapping[],
+  candidates: Record<string, Point[]>,
+): string[] {
+  return mappings
+    .filter((m) => {
+      const points = Object.hasOwn(candidates, m.item) ? candidates[m.item] : [];
+      return (
+        m.points.length > 1 &&
+        m.points.length <= 10 &&
+        m.points.every((p) => p === null) &&
+        points.length === m.points.length &&
+        points.every(
+          (p, index) =>
+            Number.isFinite(p.x) &&
+            Number.isFinite(p.y) &&
+            p.x >= 0 &&
+            p.x <= 100 &&
+            p.y >= 0 &&
+            p.y <= 100 &&
+            points.every(
+              (q, other) =>
+                other === index || Math.hypot(p.x - q.x, p.y - q.y) > 1.5,
+            ),
+        )
+      );
+    })
+    .map((m) => m.item);
+}
+
+export function applyRepeatedMarkers<T extends MarkerMapping>(
+  mappings: T[],
+  candidates: Record<string, Point[]>,
+  accepted: string[],
+): T[] {
+  const eligible = new Set(pendingRepeatedMarkers(mappings, candidates));
+  const selected = new Set(accepted);
+  return mappings.map((m) =>
+    eligible.has(m.item) && selected.has(m.item)
+      ? { ...m, points: candidates[m.item].map((p) => ({ ...p })) }
+      : m,
+  );
+}
+
 export function nextPendingMarker(mappings: MarkerMapping[], start: number) {
   for (let offset = 0; offset < mappings.length; offset++) {
     const index = (start + offset) % mappings.length;
