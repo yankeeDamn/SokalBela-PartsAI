@@ -124,6 +124,7 @@ export function EpcViewer({
   const selected = items.find((i) => i.item === selection) ?? items[0];
   const link = assembly.links.find((l) => l.item === selected.item);
   const part = link?.part;
+  const linksByItem = new Map(assembly.links.map((l) => [l.item, l]));
   const visible = items.filter(
     (i) =>
       (!wearOnly || i.wear) &&
@@ -175,6 +176,7 @@ export function EpcViewer({
       <div className="actions flex-wrap">
         <button
           className="button secondary"
+          aria-label="Zoom out"
           onClick={() => setZoom(Math.max(100, zoom - 25))}
         >
           −
@@ -182,6 +184,7 @@ export function EpcViewer({
         <span>{zoom}%</span>
         <button
           className="button secondary"
+          aria-label="Zoom in"
           onClick={() => setZoom(Math.min(250, zoom + 25))}
         >
           +
@@ -197,7 +200,7 @@ export function EpcViewer({
         </button>
         {!assembly.archived && (
           <button
-            className="button secondary"
+            className={"button " + (editing ? "secondary" : "primary")}
             disabled={busy}
             onClick={() => {
               if (editing) {
@@ -213,6 +216,12 @@ export function EpcViewer({
           </button>
         )}
       </div>
+      {!editing && (
+        <p>
+          Select a numbered marker or a component below to inspect its master
+          record. Use Edit hotspots only to correct marker positions.
+        </p>
+      )}
       {editing && (
         <p>
           Choose a component and marker, then click the diagram to reposition
@@ -290,6 +299,7 @@ export function EpcViewer({
           </div>
         </div>
         <aside className="epc-inspector">
+          <p className="kicker">Selected component</p>
           <h3>
             Item {selected.item} · {selected.name}
           </h3>
@@ -420,6 +430,7 @@ export function EpcViewer({
           )}
         </aside>
       </div>
+      <h3>Find components in this assembly</h3>
       <div className="task">
         <label>
           Mapping status
@@ -460,6 +471,9 @@ export function EpcViewer({
         {assembly.links.filter((l) => l.part).length} exact matches · Pick list:{" "}
         {pick.length}
       </p>
+      {!visible.length && (
+        <p role="status">No matching components. Clear the search or filters.</p>
+      )}
       <div className="epc-table">
         {visible.map((i) => (
           <button
@@ -473,6 +487,13 @@ export function EpcViewer({
             </strong>
             <span>
               {i.number || "No confirmed number"} · Qty {i.quantity ?? "—"}
+            </span>
+            <span className="phase-m-pill">
+              {linksByItem.get(i.item)?.ambiguous
+                ? "Ambiguous"
+                : linksByItem.get(i.item)?.part
+                  ? "Exact match"
+                  : "Unmatched"}
             </span>
           </button>
         ))}
