@@ -207,6 +207,39 @@ test("private EPC links existing parts and rejects other workspaces", async ({
       expect(await otherLibrary.text()).not.toContain(
         "Original fixture artwork",
       );
+      const pdfPage = await context.newPage();
+      await pdfPage.setContent(
+        '<style>@page{size:600px 220px;margin:0}section{break-after:page}</style><section>TABLE PAGE ONE</section><section>TABLE PAGE TWO</section>',
+      );
+      const pdf = await pdfPage.pdf({ preferCSSPageSize: true });
+      await pdfPage.close();
+      await page.goto("/admin/epc/?org=" + org + "&step=build");
+      const builder = page.locator("#epc-build");
+      await builder.getByText("Use a manufacturer PDF catalogue").click();
+      await builder.getByLabel("PDF catalogue", { exact: true }).setInputFiles({
+        name: "disposable-table.pdf",
+        mimeType: "application/pdf",
+        buffer: pdf,
+      });
+      const extract = builder.getByRole("button", {
+        name: "Extract PDF table text",
+      });
+      const extracted = builder.getByLabel(/Extracted source text/);
+      const started = Date.now();
+      await extract.click();
+      await expect(extracted).toHaveValue(/TABLE PAGE ONE/);
+      console.log(
+        "EPC selectable PDF extraction: " + (Date.now() - started) + " ms",
+      );
+      await builder.getByLabel("Parts table page").fill("2");
+      await expect(extracted).toHaveCount(0);
+      await expect(
+        builder.getByRole("button", {
+          name: "Suggest component rows from extracted text",
+        }),
+      ).toHaveCount(0);
+      await extract.click();
+      await expect(extracted).toHaveValue(/TABLE PAGE TWO/);
       await page.goto("/admin/epc/?org=" + org + "&assembly=" + id);
       await expect(
         page.getByRole("heading", {
