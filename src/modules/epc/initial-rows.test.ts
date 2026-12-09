@@ -105,3 +105,49 @@ describe("positioned PDF table rows", () => {
     expect(diagramRows(result.rows)[0].quantity).toBeNull();
   });
 });
+
+describe("explicit remarks columns", () => {
+  it("preserves printed notes without mixing them into component names", () => {
+    const result = pdfComponentCandidates(
+      [
+        "Sr. No.\tDrg./Part No.\tPart Description\tQty./Mono Kit\tRemarks",
+        "1\t00012\tBolt\t2\tFor bracket assembly",
+        "2\t00013\tSeal\t1",
+      ].join("\n"),
+    );
+    expect(result.unmatched).toEqual([]);
+    const mapped = applyInitialSuggestions(result.rows, {
+      "1": { x: 20, y: 30 },
+      "2": { x: 40, y: 50 },
+    });
+    expect(completedDiagramRows(mapped)[0]).toMatchObject({
+      item: "1",
+      number: "00012",
+      name: "Bolt",
+      quantity: 2,
+      note: "For bracket assembly",
+    });
+    expect(completedDiagramRows(mapped)[1].note).toBe("");
+  });
+
+  it("does not interpret unknown extra columns or wrapped text as remarks", () => {
+    const result = pdfComponentCandidates(
+      [
+        "1\tA001\tBolt\t2\tunknown",
+        "2\tA002\t3",
+        "Continuation of a description",
+      ].join("\n"),
+    );
+    expect(result.rows).toBe("");
+    expect(result.unmatched).toHaveLength(3);
+  });
+
+  it("retains a private note even if quantity is unknown", () => {
+    const text = "1\t0012\tHub\t\t\t\tCheck source";
+    expect(
+      completedDiagramRows(
+        applyInitialSuggestions(text, { "1": { x: 5, y: 5 } }),
+      )[0],
+    ).toMatchObject({ quantity: null, note: "Check source" });
+  });
+});
