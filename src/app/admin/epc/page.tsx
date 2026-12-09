@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AdminNavigation } from "@/components/pilot/AdminNavigation";
 import { redirect } from "next/navigation";
 import { portalSession, portalData } from "@/server/portals";
 import { epcData } from "@/server/epc";
@@ -112,6 +113,7 @@ export default async function EpcPage({
           Back to Super Admin
         </Link>
       </header>
+      <AdminNavigation org={org.id} active="epc" />
       <section className="workspace-panel phase-m-next">
         <div>
           <p className="kicker">Recommended next step</p>
