@@ -66,7 +66,7 @@ export default async function Workspace({
   const buyerRoles = ["owner", "advisor", "procurement", "fleet_manager"];
   const orgs = (
     await pool().query(
-      "SELECT o.id,o.name,o.kind,m.role FROM organizations o JOIN organization_memberships m ON m.org_id=o.id WHERE m.user_id=$1 ORDER BY o.name",
+      "SELECT o.id,o.name,o.kind,o.verified,m.role FROM organizations o JOIN organization_memberships m ON m.org_id=o.id WHERE m.user_id=$1 ORDER BY o.name",
       [user.id],
     )
   ).rows;
@@ -281,6 +281,17 @@ export default async function Workspace({
               id="stock"
               open={p.section === "stock" || undefined}
             >
+              <p>
+                Select a published part. Saving an existing part updates its
+                current stock and price; it does not add a duplicate listing.
+              </p>
+              {!orgs.find((o) => o.id === org)?.verified && (
+                <p>
+                  Supplier approval is required for verified discovery and
+                  quotations. You can prepare genuine stock before approval.
+                </p>
+              )}
+              {!data.listings.length && <p>No stock listings saved yet.</p>}
               {task(
                 "listing",
                 "Save listing",
