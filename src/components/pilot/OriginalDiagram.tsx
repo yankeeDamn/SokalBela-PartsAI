@@ -527,8 +527,8 @@ export function OriginalDiagram({
         replaces the editable rows below, not saved assemblies.
       </p>
       <label>
-        Component rows (tab separated: item, part number, name, X%, Y%,
-        optional quantity)
+        Component rows (tab separated: item, part number, name, X%, Y%, optional
+        quantity)
         <textarea
           required
           value={rows}
