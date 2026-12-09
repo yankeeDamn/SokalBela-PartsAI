@@ -75,7 +75,9 @@ export function spreadsheetDiagramRows(grid: unknown[][]) {
     ![3, 5, 6].includes(headers.length) ||
     headers.some((header, index) => header !== expected[index])
   )
-    throw Error("Use headers item, part_number, name, optionally x and y, then quantity.");
+    throw Error(
+      "Use headers item, part_number, name, optionally x and y, then quantity.",
+    );
   const text = grid
     .slice(1)
     .map((row) => {
