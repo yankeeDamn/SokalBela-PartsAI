@@ -2173,3 +2173,136 @@ figcaption {
     flex: 1 1 125px;
   }
 }
+
+/* Phase M round 2: live discovery and concise EPC working areas. */
+.phase-m-home .hero-layout {
+  gap: clamp(20px, 4vw, 56px);
+}
+.phase-m-home .home-part-search input {
+  min-height: 54px;
+  border-color: #5278a3;
+  border-radius: 12px;
+}
+.phase-m-home .home-part-search .button,
+.phase-m-home .home-discovery-actions .button {
+  min-height: 46px;
+  border-radius: 10px;
+  white-space: normal;
+}
+.phase-m-home .home-discovery-actions {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.home-search-note {
+  max-width: 58ch;
+  margin-block: 12px 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+.home-component-study {
+  border-color: #4b739c;
+  border-radius: 18px;
+  box-shadow: 0 16px 48px #0004;
+}
+.home-component-study img {
+  animation: phase-m-bearing-float 8s ease-in-out infinite;
+}
+@keyframes phase-m-bearing-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+.home-discovery {
+  padding-block: clamp(24px, 4vw, 48px);
+}
+.home-discovery > p:not(.kicker) {
+  color: var(--muted);
+  margin-block: 10px;
+}
+.home-discovery-grid,
+.epc-work-areas {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-block: 16px;
+}
+.home-discovery-grid > a,
+.epc-work-areas > a {
+  min-width: 0;
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: linear-gradient(135deg, var(--surface), var(--panel));
+  color: var(--ink);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.home-discovery-grid > a:hover,
+.epc-work-areas > a:hover {
+  border-color: var(--sky);
+}
+.home-discovery-grid > a > span:last-child,
+.epc-work-areas small {
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+.epc-work-areas > a > span {
+  font-size: 0.8rem;
+  color: var(--link);
+  font-weight: 700;
+}
+.epc-release-progress {
+  display: grid;
+  gap: 8px;
+  margin-block: 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.epc-release-progress progress {
+  width: 100%;
+  height: 12px;
+  accent-color: #56b89b;
+}
+.epc-release-progress small {
+  color: var(--muted);
+}
+.epc-danger-actions {
+  border: 1px solid #a45e69;
+  border-radius: 10px;
+  padding: 12px;
+  margin-block: 12px;
+}
+.epc-danger-actions summary {
+  color: #fca5a5;
+}
+.epc-danger-actions .button.primary {
+  background: #7f1d1d;
+  border-color: #fca5a5;
+  color: #fff;
+}
+.epc-danger-actions .button.primary:hover:not(:disabled) {
+  background: #991b1b;
+}
+#capture-barcode {
+  scroll-margin-top: 100px;
+}
+@media (max-width: 800px) {
+  .phase-m-home .hero-layout,
+  .home-discovery-grid,
+  .epc-work-areas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .phase-m-home .home-part-search .button,
+  .phase-m-home .home-discovery-actions .button {
+    flex: 1 1 145px;
+  }
+}
