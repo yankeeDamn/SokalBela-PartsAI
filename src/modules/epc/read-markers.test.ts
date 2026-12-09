@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   applyMarkerSuggestions,
+  excludeTableReferences,
+  tableReferenceCells,
   markerSuggestions,
   markerSuggestionsAcrossReads,
   markerScanBounds,
@@ -137,5 +139,57 @@ describe("OCR scan area and cross-pass ambiguity", () => {
         100,
       ),
     ).toEqual({ "2": { x: 26, y: 31 } });
+  });
+});
+
+describe("parts-table reference filtering", () => {
+  const word = (text: string, x: number, y: number, w = 12) => ({
+    text,
+    confidence: 95,
+    bbox: { x0: x, y0: y, x1: x + w, y1: y + 10 },
+  });
+  const table = [1, 2, 3, 4, 5].flatMap((n) => [
+    word(String(n), 40, 550 + n * 25),
+    word("AX-00" + n, 80, 550 + n * 25, 45),
+    word("Bearing", 160, 550 + n * 25, 55),
+  ]);
+
+  it("ignores repeated table cells while keeping diagram labels", () => {
+    const diagram = [word("1", 400, 120), word("2", 300, 250)];
+    const filtered = excludeTableReferences(
+      [[...diagram, ...table], [word("1", 42, 576)]],
+      800,
+      800,
+    );
+    expect(filtered.cells).toBe(5);
+    const result = markerSuggestionsAcrossReads(
+      filtered.passes,
+      ["1", "2", "3"],
+      800,
+      800,
+    );
+    expect(Object.keys(result)).toEqual(["1", "2"]);
+    expect(result["1"].x).toBeCloseTo(50.75);
+    expect(result["1"].y).toBeCloseTo(15.625);
+    expect(result["2"].x).toBeCloseTo(38.25);
+    expect(result["2"].y).toBeCloseTo(31.875);
+  });
+
+  it("does not remove isolated label clusters without aligned table evidence", () => {
+    const isolated = table.slice(0, 9);
+    expect(tableReferenceCells(isolated, 800, 800)).toEqual([]);
+    const filtered = excludeTableReferences([isolated], 800, 800);
+    expect(filtered.passes).toEqual([isolated]);
+  });
+
+  it("does not resolve two genuine conflicting diagram positions", () => {
+    const filtered = excludeTableReferences(
+      [[...table, word("1", 300, 100), word("1", 450, 200)]],
+      800,
+      800,
+    );
+    expect(
+      markerSuggestionsAcrossReads(filtered.passes, ["1"], 800, 800),
+    ).toEqual({});
   });
 });
