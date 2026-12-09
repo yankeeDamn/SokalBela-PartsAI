@@ -203,7 +203,9 @@ test("parts centre preserves private drafts and independent review", async ({
         .getByLabel("Published identity review")
         .selectOption("independent");
       await page.getByRole("button", { name: "Apply filters" }).click();
-      await expect(page.getByText("No parts match these filters.")).toBeVisible();
+      await expect(
+        page.getByText("No parts match these filters."),
+      ).toBeVisible();
       await page
         .getByLabel("Published identity review")
         .selectOption("not_recorded");
