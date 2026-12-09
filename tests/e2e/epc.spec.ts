@@ -413,6 +413,12 @@ test("private EPC links existing parts and rejects other workspaces", async ({
     });
     try {
       const page = await customer.newPage();
+      await page.goto("/discover/?q=" + encodeURIComponent(number));
+      await expect(
+        page.getByRole("link", {
+          name: "View 2D catalogue · Private fixture diagram",
+        }),
+      ).toHaveAttribute("href", publicPath + "?part=" + part);
       await page.goto("/discover/" + part + "/");
       await page.getByRole("link", { name: "View complete assembly" }).click();
       await expect(
