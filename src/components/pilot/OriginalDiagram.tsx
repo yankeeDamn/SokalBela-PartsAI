@@ -374,7 +374,7 @@ export function OriginalDiagram({
             onChange={(event) => {
               setTablePage(event.target.value);
               setPdfText("");
-    setUnmatchedLines([]);
+              setUnmatchedLines([]);
               setMessage(
                 "Extract the selected table page before importing rows.",
               );
