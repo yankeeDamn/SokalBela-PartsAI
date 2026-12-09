@@ -92,8 +92,43 @@ export function CustomerEpc({
     URL.revokeObjectURL(url);
   }
   return (
-    <section className="workspace-panel epc-panel">
-      <div className="actions flex-wrap">
+    <section className="workspace-panel epc-panel customer-component-panel">
+      <div className="customer-card-heading">
+        <div>
+          <p className="kicker">Interactive component explorer</p>
+          <h2>Explore the assembly</h2>
+        </div>
+        <span className="customer-tag">{items.length} components</span>
+      </div>
+      <h3>Find a component by number or name</h3>
+      <div className="task customer-component-search">
+        <label>
+          Search components
+          <input
+            type="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Item, part number or name"
+          />
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={wearOnly}
+            onChange={(e) => setWearOnly(e.target.checked)}
+          />{" "}
+          Wear and tear only
+        </label>
+      </div>
+      <p>
+        {visible.length} {preview ? "preview" : "published"} component entries
+      </p>
+      {!visible.length && (
+        <p className="customer-empty-state">
+          No matching components. Clear your search or filters.
+        </p>
+      )}
+      <div className="actions flex-wrap customer-viewer-toolbar">
         <button
           className="button secondary"
           aria-label="Zoom out"
@@ -101,7 +136,7 @@ export function CustomerEpc({
         >
           −
         </button>
-        <span>{zoom}%</span>
+        <span className="customer-tag">{zoom}%</span>
         <button
           className="button secondary"
           aria-label="Zoom in"
@@ -224,6 +259,7 @@ export function CustomerEpc({
           aria-label="Selected component"
           ref={inspectorRef}
         >
+          <p className="kicker">Selected component / {part.item}</p>
           <h3>
             {part.item} · {part.name}
           </h3>
@@ -352,28 +388,6 @@ export function CustomerEpc({
           </button>
         </aside>
       </div>
-      <div className="task">
-        <label>
-          Search components
-          <input
-            type="search"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Item, part number or name"
-          />
-        </label>
-        <label>
-          <input
-            type="checkbox"
-            checked={wearOnly}
-            onChange={(e) => setWearOnly(e.target.checked)}
-          />{" "}
-          Wear and tear only
-        </label>
-      </div>
-      <p>
-        {visible.length} {preview ? "preview" : "published"} component entries
-      </p>
       <div className="epc-table">
         {visible.map((i) => (
           <button
@@ -383,6 +397,9 @@ export function CustomerEpc({
             onClick={() => {
               setSelected(i.item);
               setPointIndex(0);
+              if (window.matchMedia("(max-width: 800px)").matches) {
+                inspectorRef.current?.scrollIntoView({ block: "nearest" });
+              }
             }}
           >
             <strong>
@@ -390,6 +407,9 @@ export function CustomerEpc({
             </strong>
             <span>
               {i.number} · Qty {i.quantity ?? "—"}
+            </span>
+            <span className="customer-tag">
+              {selected === i.item ? "Selected" : "Inspect component"}
             </span>
           </button>
         ))}
