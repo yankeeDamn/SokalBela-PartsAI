@@ -104,29 +104,62 @@ export default function Home() {
         </div>
       </div>
       {live && (
-        <section className="content home-discovery" aria-label="Live catalogue">
+        <section
+          className="content home-discovery pilot-section"
+          aria-label="Live catalogue"
+        >
           <p className="kicker">Published catalogue</p>
           <h2>Explore real parts and assemblies</h2>
           <p>
             Search published records, inspect related interactive 2D diagrams
             and check supplier-reported availability.
           </p>
-          <div className="home-discovery-grid">
-            <Link href="/discover/">
-              <span className="kicker">01 / DISCOVER</span>
-              <strong>Open published catalogue</strong>
-              <span>Search part numbers, names and manufacturers.</span>
-            </Link>
-            <Link href="/discover/?camera=1#camera">
-              <span className="kicker">02 / IDENTIFY</span>
-              <strong>Scan a marking</strong>
-              <span>Use a photo, OCR or barcode to find candidates.</span>
-            </Link>
-            <Link href="/suppliers/">
-              <span className="kicker">03 / SOURCE</span>
-              <strong>Explore suppliers</strong>
-              <span>Check verified businesses and reported availability.</span>
-            </Link>
+          <div
+            className="home-discovery-grid"
+            style={{
+              display: "grid",
+              gridTemplateColumns:
+                "repeat(auto-fit, minmax(min(100%, 220px), 1fr))",
+              gap: 12,
+              marginBlock: 20,
+            }}
+          >
+            <article className="workspace-panel" style={{ margin: 0 }}>
+              <p className="kicker">01 / DISCOVER</p>
+              <h3>Open published catalogue</h3>
+              <p>Search part numbers, names and manufacturers.</p>
+              <Link
+                className="button secondary"
+                href="/discover/"
+                style={{ marginTop: 12, minHeight: 44 }}
+              >
+                Open published catalogue
+              </Link>
+            </article>
+            <article className="workspace-panel" style={{ margin: 0 }}>
+              <p className="kicker">02 / IDENTIFY</p>
+              <h3>Scan a marking</h3>
+              <p>Use a photo, OCR or barcode to find candidates.</p>
+              <Link
+                className="button secondary"
+                href="/discover/?camera=1#camera"
+                style={{ marginTop: 12, minHeight: 44 }}
+              >
+                Scan a marking
+              </Link>
+            </article>
+            <article className="workspace-panel" style={{ margin: 0 }}>
+              <p className="kicker">03 / SOURCE</p>
+              <h3>Explore suppliers</h3>
+              <p>Check verified businesses and reported availability.</p>
+              <Link
+                className="button secondary"
+                href="/suppliers/"
+                style={{ marginTop: 12, minHeight: 44 }}
+              >
+                Explore suppliers
+              </Link>
+            </article>
           </div>
         </section>
       )}
