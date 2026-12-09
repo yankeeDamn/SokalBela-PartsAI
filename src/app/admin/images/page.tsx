@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AdminNavigation } from "@/components/pilot/AdminNavigation";
 import { redirect } from "next/navigation";
 import { portalData, portalSession } from "@/server/portals";
 
@@ -57,7 +58,10 @@ export default async function ImageLibrary({
     new URLSearchParams({ org: org.id, q, status, page: String(next) });
 
   return (
-    <main id="main" className="content management-page portal-page">
+    <main
+      id="main"
+      className="content management-page portal-page phase-m-admin"
+    >
       <header className="portal-hero">
         <p className="kicker">Automotive master database</p>
         <h1>Technical Image Library</h1>
@@ -75,7 +79,10 @@ export default async function ImageLibrary({
           </Link>
         </div>
       </header>
+      <AdminNavigation org={org.id} active="images" />
       <section className="workspace-panel">
+        <h2>Find and review images</h2>
+        <p>Search by part number or filter by approval status.</p>
         <form className="task" action="/admin/images/">
           <input type="hidden" name="org" value={org.id} />
           <label>
@@ -92,6 +99,7 @@ export default async function ImageLibrary({
           </label>
           <button className="button primary">Apply filters</button>
         </form>
+        <p>{Math.min(images.length, 24)} images on this page</p>
         {!images.length && <p>No images match these filters.</p>}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {images.slice(0, 24).map((image) => (
@@ -115,7 +123,10 @@ export default async function ImageLibrary({
               {image.illustrative && <p>Illustrative image</p>}
               <p>Source: {image.attribution}</p>
               <p>Licence: {image.licence}</p>
-              <Link href={"/admin/parts/" + scope + "&part=" + image.part_id}>
+              <Link
+                className="button secondary"
+                href={"/admin/parts/" + scope + "&part=" + image.part_id}
+              >
                 Open part and evidence
               </Link>
             </article>
