@@ -107,6 +107,87 @@ export function markerSuggestionsAcrossReads(
   return result;
 }
 
+// Recognize repeated, aligned item-number cells next to a part number and
+// description. Exclude only corroborated table cells, not a guessed page area.
+export function tableReferenceCells(
+  words: Word[],
+  width: number,
+  height: number,
+) {
+  const rows: { item: Word; part: Word }[] = [];
+  if (width <= 0 || height <= 0 || words.length > 10000) return [];
+  const readable = words.filter(
+    (w) =>
+      w.confidence >= 65 &&
+      Object.values(w.bbox).every(Number.isFinite) &&
+      w.bbox.x1 > w.bbox.x0 &&
+      w.bbox.y1 > w.bbox.y0,
+  );
+  const centerY = (w: Word) => (w.bbox.y0 + w.bbox.y1) / 2;
+  for (const item of readable) {
+    if (!/^\d+(?:\.\d+)*$/.test(item.text.trim())) continue;
+    const h = item.bbox.y1 - item.bbox.y0;
+    if (h > height * 0.035) continue;
+    const neighbors = readable
+      .filter(
+        (w) =>
+          w.bbox.x0 >= item.bbox.x1 &&
+          w.bbox.x0 - item.bbox.x1 <= width * 0.3 &&
+          Math.abs(centerY(w) - centerY(item)) <= h * 0.5,
+      )
+      .sort((a, b) => a.bbox.x0 - b.bbox.x0);
+    const [part, description] = neighbors;
+    if (
+      part &&
+      description &&
+      /^[A-Za-z0-9][A-Za-z0-9./_-]*$/.test(part.text) &&
+      /\d/.test(part.text) &&
+      /[A-Za-z]{2}/.test(description.text)
+    )
+      rows.push({ item, part });
+  }
+  return rows
+    .filter(({ item, part }) => {
+      const aligned = rows.filter(
+        (r) =>
+          Math.abs(r.item.bbox.x0 - item.bbox.x0) <= width * 0.012 &&
+          Math.abs(r.part.bbox.x0 - part.bbox.x0) <= width * 0.02 &&
+          Math.abs(centerY(r.item) - centerY(item)) <= height * 0.2,
+      );
+      const distinct = new Set(
+        aligned.map((r) =>
+          Math.round(centerY(r.item) / Math.max(1, height * 0.003)),
+        ),
+      );
+      return distinct.size >= 4;
+    })
+    .map(({ item }) => item.bbox);
+}
+
+export function excludeTableReferences(
+  passes: Word[][],
+  width: number,
+  height: number,
+) {
+  const cells = tableReferenceCells(passes[0] ?? [], width, height);
+  return {
+    cells: cells.length,
+    passes: passes.map((words) =>
+      words.filter((word) => {
+        const x = (word.bbox.x0 + word.bbox.x1) / 2;
+        const y = (word.bbox.y0 + word.bbox.y1) / 2;
+        return !cells.some(
+          (box) =>
+            x >= box.x0 - width * 0.003 &&
+            x <= box.x1 + width * 0.003 &&
+            y >= box.y0 - height * 0.002 &&
+            y <= box.y1 + height * 0.002,
+        );
+      }),
+    ),
+  };
+}
+
 export type ScanMargins = {
   left: number;
   top: number;
@@ -138,6 +219,8 @@ export async function readMarkerSuggestions(
   image: string,
   references: string[],
   margins: ScanMargins = { left: 0, top: 0, right: 0, bottom: 0 },
+  ignoreTable = true,
+  onTableCells?: (count: number) => void,
 ) {
   const img = new Image();
   img.src = image;
@@ -218,7 +301,16 @@ export async function readMarkerSuggestions(
         tiles.push(await read(x, y, w, h, true));
       }
     }
-    return markerSuggestionsAcrossReads(tiles, references, width, height);
+    const filtered = ignoreTable
+      ? excludeTableReferences(tiles, width, height)
+      : { cells: 0, passes: tiles };
+    onTableCells?.(filtered.cells);
+    return markerSuggestionsAcrossReads(
+      filtered.passes,
+      references,
+      width,
+      height,
+    );
   } finally {
     canvas.width = canvas.height = 0;
     await worker.terminate().catch(() => undefined);
