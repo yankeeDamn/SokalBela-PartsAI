@@ -213,6 +213,15 @@ test("private EPC links existing parts and rejects other workspaces", async ({
           name: "Electronic Parts Catalogue Studio",
         }),
       ).toBeVisible();
+      const adminNav = page.getByRole("navigation", {
+        name: "Super Admin tools",
+      });
+      await expect(
+        adminNav.getByRole("link", { name: "EPC Studio" }),
+      ).toHaveAttribute("aria-current", "page");
+      await expect(
+        adminNav.getByRole("link", { name: "Spare parts", exact: true }),
+      ).toHaveAttribute("href", "/admin/parts/?org=" + org);
       await expect(
         page.getByRole("navigation", { name: "Catalogue workflow" }),
       ).toBeVisible();
