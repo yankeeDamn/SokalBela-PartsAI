@@ -221,7 +221,10 @@ describe("repeated marker candidates", () => {
   it("rejects uncorroborated or weak additional locations", () => {
     expect(
       repeatedMarkerCandidates(
-        [[word(10), word(70)], [word(10), word(70, 40)]],
+        [
+          [word(10), word(70)],
+          [word(10), word(70, 40)],
+        ],
         ["4"],
         100,
         100,
@@ -229,7 +232,10 @@ describe("repeated marker candidates", () => {
     ).toEqual({});
     expect(
       repeatedMarkerCandidates(
-        [[word(10), word(70)], [word(10), word(70), word(40)]],
+        [
+          [word(10), word(70)],
+          [word(10), word(70), word(40)],
+        ],
         ["4"],
         100,
         100,
