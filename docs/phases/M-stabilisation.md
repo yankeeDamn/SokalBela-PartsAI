@@ -27,23 +27,23 @@ exists but practical validation is outstanding. Blocked means an essential
 test prerequisite is unavailable. No confirmed functional failure is claimed
 without reproduction.
 
-| Existing service | Initial status | Evidence / outstanding validation |
-| --- | --- | --- |
-| Build, types, migrations | Passed | Baseline CI and migration 016 ledger |
-| Authentication and RBAC | Partially working | Baseline CI; live sign-in and role-by-role checks pending |
-| Tenant isolation | Partially working | Baseline tenancy and procurement E2E; staging acceptance pending |
-| Customer and admin navigation | Partially working | Baseline account-navigation tests; live usability pending |
-| Part search and comparison | Partially working | Baseline discovery and search drill; hosted accuracy and latency pending |
-| Camera, OCR and barcode | Partially working | Manual capture workflow covered; physical camera, real markings and device barcode support unverified |
-| Master data and part review | Partially working | Baseline category, manufacturer, parts and evidence tests; actual data review pending |
-| CSV and XLSX import | Partially working | Existing import validation; authorized files need practical checks |
-| PDF digitisation | Partially working | Existing extraction tests; real table layouts and OCR accuracy pending |
-| EPC mapping, cropping, publish | Partially working | Baseline EPC tests; actual diagram accuracy pending |
-| EPC archive, restore, delete | Partially working | Baseline deletion E2E and migration 016; no live catalogue deleted |
-| Supplier directory | Partially working | Baseline supplier tests; three verified businesses, no stock listings |
-| Stock, RFQs, quotes and orders | Blocked | Baseline disposable procurement E2E passed; live stock and transactions absent |
-| Commercial enquiries and image library | Partially working | Baseline commercial and evidence coverage; live role acceptance pending |
-| Hosted performance and mobile | Blocked | No direct HTTP/browser probe; physical device and warm/cold latency pending |
+| Existing service                       | Initial status    | Evidence / outstanding validation                                                                     |
+| -------------------------------------- | ----------------- | ----------------------------------------------------------------------------------------------------- |
+| Build, types, migrations               | Passed            | Baseline CI and migration 016 ledger                                                                  |
+| Authentication and RBAC                | Partially working | Baseline CI; live sign-in and role-by-role checks pending                                             |
+| Tenant isolation                       | Partially working | Baseline tenancy and procurement E2E; staging acceptance pending                                      |
+| Customer and admin navigation          | Partially working | Baseline account-navigation tests; live usability pending                                             |
+| Part search and comparison             | Partially working | Baseline discovery and search drill; hosted accuracy and latency pending                              |
+| Camera, OCR and barcode                | Partially working | Manual capture workflow covered; physical camera, real markings and device barcode support unverified |
+| Master data and part review            | Partially working | Baseline category, manufacturer, parts and evidence tests; actual data review pending                 |
+| CSV and XLSX import                    | Partially working | Existing import validation; authorized files need practical checks                                    |
+| PDF digitisation                       | Partially working | Existing extraction tests; real table layouts and OCR accuracy pending                                |
+| EPC mapping, cropping, publish         | Partially working | Baseline EPC tests; actual diagram accuracy pending                                                   |
+| EPC archive, restore, delete           | Partially working | Baseline deletion E2E and migration 016; no live catalogue deleted                                    |
+| Supplier directory                     | Partially working | Baseline supplier tests; three verified businesses, no stock listings                                 |
+| Stock, RFQs, quotes and orders         | Blocked           | Baseline disposable procurement E2E passed; live stock and transactions absent                        |
+| Commercial enquiries and image library | Partially working | Baseline commercial and evidence coverage; live role acceptance pending                               |
+| Hosted performance and mobile          | Blocked           | No direct HTTP/browser probe; physical device and warm/cold latency pending                           |
 
 ## Initial repair increment
 
