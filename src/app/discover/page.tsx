@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Capture } from "@/components/pilot/Capture";
 import { search, uuid } from "@/server/catalogue";
-import { relatedAssemblies } from "@/server/public-epc";
+import { relatedAssembliesBatch } from "@/server/public-epc";
 import { pool } from "@/server/db";
 
 export const dynamic = "force-dynamic";
@@ -27,13 +27,7 @@ export default async function Discovery({
       "SELECT id,name FROM categories WHERE archived_at IS NULL ORDER BY name,id",
     ),
   ]);
-  const assemblies = new Map(
-    await Promise.all(
-      records.map(
-        async (part) => [part.id, await relatedAssemblies(part.id)] as const,
-      ),
-    ),
-  );
+  const assemblies = await relatedAssembliesBatch(records.map((p) => p.id));
   const filtered = Boolean(q || brand || category);
   const pageLink = (start: number) =>
     "/discover/?" +
