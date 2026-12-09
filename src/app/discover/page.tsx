@@ -40,7 +40,10 @@ export default async function Discovery({
     new URLSearchParams({ q, brand, category, offset: String(start) }) +
     "#results";
   return (
-    <main id="main" className="content management-page customer-journey phase-m-customer">
+    <main
+      id="main"
+      className="content management-page customer-journey phase-m-customer"
+    >
       <header className="catalogue-finder">
         <div>
           <p className="kicker">Intelligent parts discovery</p>
