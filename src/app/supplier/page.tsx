@@ -78,9 +78,9 @@ export default async function SupplierPortal({
         </p>
         {!summary.verified && (
           <p>
-            Stock can be prepared before approval, but unverified suppliers
-            are excluded from verified supplier discovery and quotation
-            eligibility. Submit genuine business evidence for review.
+            Stock can be prepared before approval, but unverified suppliers are
+            excluded from verified supplier discovery and quotation eligibility.
+            Submit genuine business evidence for review.
           </p>
         )}
         {role === "owner" && (
