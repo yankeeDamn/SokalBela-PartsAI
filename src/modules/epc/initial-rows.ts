@@ -10,16 +10,18 @@ export function diagramRows(text: string) {
     throw Error("Enter between 1 and 250 component rows.");
   const items = lines.map((line, index) => {
     const columns = line.split("\t");
-    if (columns.length < 3 || columns.length > 5)
+    if (columns.length < 3 || columns.length > 6)
       throw Error("Check tab-separated columns in row " + (index + 1));
-    const [item, number, name, x = "", y = ""] = columns;
+    const [item, number, name, x = "", y = "", quantity = ""] = columns;
+    if (quantity.trim() && !/^\d+$/.test(quantity.trim()))
+      throw Error("Enter a whole quantity in row " + (index + 1));
     if (Boolean(x.trim()) !== Boolean(y.trim()))
       throw Error("Enter both coordinates or neither in row " + (index + 1));
     return draftItem.parse({
       item,
       number,
       name,
-      quantity: null,
+      quantity: quantity.trim() ? Number(quantity) : null,
       wear: false,
       points: [x.trim() ? { x: Number(x), y: Number(y) } : null],
     });
@@ -54,13 +56,14 @@ export function applyInitialSuggestions(
         item.name,
         point?.x ?? "",
         point?.y ?? "",
+        ...(item.quantity === null ? [] : [item.quantity]),
       ].join("\t");
     })
     .join("\n");
 }
 
 export function spreadsheetDiagramRows(grid: unknown[][]) {
-  const expected = ["item", "part_number", "name", "x", "y"];
+  const expected = ["item", "part_number", "name", "x", "y", "quantity"];
   if (grid.length < 2 || grid.length > 251)
     throw Error("Use one header row and 1–250 component rows.");
   const headers = grid[0].map((cell) =>
@@ -69,10 +72,10 @@ export function spreadsheetDiagramRows(grid: unknown[][]) {
       .toLowerCase(),
   );
   if (
-    (headers.length !== 3 && headers.length !== 5) ||
+    ![3, 5, 6].includes(headers.length) ||
     headers.some((header, index) => header !== expected[index])
   )
-    throw Error("Use headers item, part_number, name, optionally x and y.");
+    throw Error("Use headers item, part_number, name, optionally x and y, then quantity.");
   const text = grid
     .slice(1)
     .map((row) => {
@@ -104,9 +107,10 @@ export function pdfComponentCandidates(text: string) {
     const line = raw.trim();
     if (!line) continue;
     const columns = line.split(/\t+| {2,}/);
-    const [item, number, name] = columns;
+    const [item, number, name, quantity] = columns;
     if (
-      columns.length !== 3 ||
+      ![3, 4].includes(columns.length) ||
+      (columns.length === 4 && !/^\d+$/.test(quantity)) ||
       !/^\d+(?:\.\d+)*$/.test(item) ||
       !/^[A-Za-z0-9][A-Za-z0-9./_-]*$/.test(number) ||
       !/\d/.test(number) ||
@@ -115,7 +119,12 @@ export function pdfComponentCandidates(text: string) {
       unmatched.push(line);
       continue;
     }
-    const row = [item, number, name].join("\t");
+    const row = [
+      item,
+      number,
+      name,
+      ...(quantity ? ["", "", quantity] : []),
+    ].join("\t");
     try {
       diagramRows(row);
       candidates.push({ item, row });
