@@ -24,6 +24,7 @@ export function OriginalDiagram({
   const [pdfPage, setPdfPage] = useState("1");
   const [tablePage, setTablePage] = useState("1");
   const [pdfText, setPdfText] = useState("");
+  const [unmatchedLines, setUnmatchedLines] = useState<string[]>([]);
   const [sourceReference, setSourceReference] = useState("");
   const [rows, setRows] = useState("");
   const [message, setMessage] = useState("");
@@ -55,6 +56,14 @@ export function OriginalDiagram({
   } catch {
     // The editable text may be incomplete while typing.
   }
+  const numberGroups = new Map<string, typeof previewRows>();
+  for (const item of previewRows) {
+    const key = item.number.toLowerCase();
+    if (key) numberGroups.set(key, [...(numberGroups.get(key) ?? []), item]);
+  }
+  const conflictingNumbers = [...numberGroups.values()].filter(
+    (group) => new Set(group.map((item) => item.name.toLowerCase())).size > 1,
+  );
   const missingRows = previewRows.filter((item) => item.points[0] === null);
   const target =
     missingRows.find((item) => item.item === manualItem) ?? missingRows[0];
@@ -148,6 +157,7 @@ export function OriginalDiagram({
     if (!pdfFile || busy) return;
     setBusy(true);
     setPdfText("");
+    setUnmatchedLines([]);
     setMessage("");
     try {
       const { readSourcePage, textLimit } =
@@ -332,6 +342,7 @@ export function OriginalDiagram({
             onChange={(event) => {
               setPdfFile(event.target.files?.[0] ?? null);
               setPdfText("");
+              setUnmatchedLines([]);
             }}
           />
         </label>
@@ -363,6 +374,7 @@ export function OriginalDiagram({
             onChange={(event) => {
               setTablePage(event.target.value);
               setPdfText("");
+    setUnmatchedLines([]);
               setMessage(
                 "Extract the selected table page before importing rows.",
               );
@@ -391,6 +403,7 @@ export function OriginalDiagram({
                 try {
                   const result = pdfComponentCandidates(pdfText);
                   if (result.rows) changeRows(result.rows);
+                  setUnmatchedLines(result.unmatched);
                   setMessage(
                     "Review suggested rows against the source. " +
                       result.unmatched.length +
@@ -405,6 +418,23 @@ export function OriginalDiagram({
             >
               Suggest component rows from extracted text
             </button>
+            {unmatchedLines.length > 0 && (
+              <details open>
+                <summary>
+                  Review {unmatchedLines.length} unmatched source lines
+                </summary>
+                <p>
+                  Compare these lines with the original table. Add or correct
+                  rows below; do not guess missing cells.
+                </p>
+                <textarea
+                  aria-label="Unmatched source lines"
+                  readOnly
+                  value={unmatchedLines.join("\n")}
+                  rows={5}
+                />
+              </details>
+            )}
             <p>
               Clear the editable component list first if you want to replace it.
               Check every row against the manufacturer source.
@@ -529,12 +559,12 @@ export function OriginalDiagram({
       </label>
       <p>
         Spreadsheet headers: item, part_number, name, optionally x and y, then
-        quantity. Format identifiers as text to preserve leading zeros. Import
-        replaces the editable rows below, not saved assemblies.
+        quantity and note. Format identifiers as text to preserve leading
+        zeros. Import replaces editable rows below, not saved assemblies.
       </p>
       <label>
         Component rows (tab separated: item, part number, name, X%, Y%, optional
-        quantity)
+        quantity, private note)
         <textarea
           required
           value={rows}
@@ -545,13 +575,28 @@ export function OriginalDiagram({
       </label>
       <p>
         Leave both coordinates blank to suggest missing positions. Leave
-        quantity blank if not stated by the source.
+        quantity blank if not stated by the source. Notes stay private.
       </p>
       {previewRows.length > 0 && (
         <p>
           {previewRows.length - missingRows.length} of {previewRows.length}{" "}
           markers placed.
         </p>
+      )}
+      {conflictingNumbers.length > 0 && (
+        <details open className="workspace-panel">
+          <summary>Review repeated part numbers with different names</summary>
+          <p>
+            Compare these references against the original source. Do not merge
+            them or invent a replacement number.
+          </p>
+          {conflictingNumbers.map((group) => (
+            <p key={group[0].number}>
+              {group[0].number}:{" "}
+              {group.map((item) => item.item + " — " + item.name).join("; ")}
+            </p>
+          ))}
+        </details>
       )}
       {image && target && (
         <label>
