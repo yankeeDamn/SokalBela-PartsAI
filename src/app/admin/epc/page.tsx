@@ -80,7 +80,9 @@ export default async function EpcPage({
         : exactCount < total || eligibleCount < total
           ? {
               title:
-                "Review " + (total - eligibleCount) + " components needing attention",
+                "Review " +
+                (total - eligibleCount) +
+                " components needing attention",
               detail:
                 "Resolve exact matches, publication status and rights. Do not guess missing part numbers.",
               href: "#epc-release",
@@ -200,7 +202,10 @@ export default async function EpcPage({
           <p>No assemblies yet. Start with the diagram builder below.</p>
         )}
         <div className="actions">
-          <Link className="button primary" href={base + "&step=build#epc-build"}>
+          <Link
+            className="button primary"
+            href={base + "&step=build#epc-build"}
+          >
             Build from PDF or image
           </Link>
           <Link
