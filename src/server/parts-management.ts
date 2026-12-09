@@ -29,10 +29,7 @@ const filters = z.object({
     .union([z.enum(partStates), z.literal("")])
     .catch("")
     .default(""),
-  review: z
-    .enum(["", "independent", "not_recorded"])
-    .catch("")
-    .default(""),
+  review: z.enum(["", "independent", "not_recorded"]).catch("").default(""),
   page: z.coerce.number().int().min(0).max(10000).catch(0).default(0),
   part: z
     .union([uuid, z.literal("")])
