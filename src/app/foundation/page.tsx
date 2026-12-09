@@ -51,7 +51,9 @@ export default async function FoundationCentre({
         <p>
           {active.name} · {active.role}
         </p>
-        <p>Choose a tool below to manage existing catalogue data and evidence.</p>
+        <p>
+          Choose a tool below to manage existing catalogue data and evidence.
+        </p>
       </header>
       <nav className="actions" aria-label="Organization selection">
         {all.map((org) => (
