@@ -39,7 +39,7 @@ jobs:
         if: failure() && steps.formatting.outcome == 'failure'
         run: |
           npm run format
-          git diff -- src tests
+          git diff -- src tests docs
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
