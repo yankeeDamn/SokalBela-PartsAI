@@ -151,3 +151,40 @@ describe("explicit remarks columns", () => {
     ).toMatchObject({ quantity: null, note: "Check source" });
   });
 });
+
+describe("initial repeated marker review", () => {
+  it("preserves multiple reviewed coordinates, quantities and private notes", () => {
+    const points = [
+      { x: 10, y: 20 },
+      { x: 60, y: 70 },
+    ];
+    const rows = "1\t0012\tBolt\t\t\t8\tCheck source\n2\t0013\tSeal";
+    const mapped = applyInitialSuggestions(rows, {}, { "1": points });
+    const completed = completedDiagramRows(
+      applyInitialSuggestions(
+        mapped,
+        { "2": { x: 25, y: 30 } },
+        { "1": [{ x: 99, y: 99 }] },
+      ),
+    );
+    expect(completed[0]).toMatchObject({
+      points,
+      quantity: 8,
+      note: "Check source",
+    });
+    expect(completed[1].points).toEqual([{ x: 25, y: 30 }]);
+  });
+
+  it("rejects out-of-range and excessive marker coordinates", () => {
+    expect(() =>
+      applyInitialSuggestions("1\t0012\tBolt", {}, {
+        "1": [{ x: 101, y: 20 }],
+      }),
+    ).toThrow();
+    expect(() =>
+      applyInitialSuggestions("1\t0012\tBolt", {}, {
+        "1": Array.from({ length: 11 }, (_, x) => ({ x, y: 5 })),
+      }),
+    ).toThrow();
+  });
+});
