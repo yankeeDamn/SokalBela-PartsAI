@@ -5,7 +5,7 @@ import { Catalogue } from "@/components/Catalogue";
 export default function Home() {
   const live = process.env.NEXT_PUBLIC_PILOT_ONLY !== "1";
   return (
-    <main id="main">
+    <main id="main" className="phase-m-home">
       <section className="hero">
         <div className="content hero-layout">
           <div className="hero-copy">
@@ -40,7 +40,7 @@ export default function Home() {
                 </div>
               </form>
             )}
-            <div className="actions">
+            <div className="actions home-discovery-actions">
               {live && (
                 <Link
                   className="button secondary"
@@ -50,17 +50,31 @@ export default function Home() {
                 </Link>
               )}
               {live ? (
-                <Link className="text-link" href="/suppliers/">
-                  Browse verified suppliers →
-                </Link>
+                <>
+                  <Link
+                    className="button secondary"
+                    href="/discover/?camera=1#capture-barcode"
+                  >
+                    Read barcode
+                  </Link>
+                  <Link className="text-link" href="/suppliers/">
+                    Browse verified suppliers →
+                  </Link>
+                </>
               ) : (
                 <Link className="button secondary" href="/pilot/demo/">
                   Request a Business Demo
                 </Link>
               )}
             </div>
+            {live && (
+              <p className="home-search-note">
+                Photo and barcode search read markings. Confirm the extracted
+                text and check the catalogue evidence before ordering.
+              </p>
+            )}
           </div>
-          <figure className="plate">
+          <figure className="plate home-component-study">
             <div className="plate-caption">
               <span>Component study</span>
               <span>Wheel end</span>
@@ -89,17 +103,33 @@ export default function Home() {
           <strong>Industrial components</strong>
         </div>
       </div>
-      <div className="content sample-entry">
-        <a className="text-link" href="#search">
-          Explore sample parts
-        </a>
-        {live && (
-          <Link className="text-link" href="/discover/">
-            Open published catalogue
-          </Link>
-        )}
-      </div>
-      <Catalogue />
+      {live && (
+        <section className="content home-discovery" aria-label="Live catalogue">
+          <p className="kicker">Published catalogue</p>
+          <h2>Explore real parts and assemblies</h2>
+          <p>
+            Search published records, inspect related interactive 2D diagrams
+            and check supplier-reported availability.
+          </p>
+          <div className="home-discovery-grid">
+            <Link href="/discover/">
+              <span className="kicker">01 / DISCOVER</span>
+              <strong>Open published catalogue</strong>
+              <span>Search part numbers, names and manufacturers.</span>
+            </Link>
+            <Link href="/discover/?camera=1#camera">
+              <span className="kicker">02 / IDENTIFY</span>
+              <strong>Scan a marking</strong>
+              <span>Use a photo, OCR or barcode to find candidates.</span>
+            </Link>
+            <Link href="/suppliers/">
+              <span className="kicker">03 / SOURCE</span>
+              <strong>Explore suppliers</strong>
+              <span>Check verified businesses and reported availability.</span>
+            </Link>
+          </div>
+        </section>
+      )}
       <section id="workflow" className="workflow">
         <div className="content">
           <p className="kicker">How the pilot works</p>
@@ -134,6 +164,15 @@ export default function Home() {
           </div>
         </div>
       </section>
+      <div className="content sample-entry">
+        <a className="text-link" href="#search">
+          Explore sample parts
+        </a>
+        {live && (
+          <span className="muted">Optional demonstration — not live stock</span>
+        )}
+      </div>
+      <Catalogue />
       <section className="content pilot-section">
         <p className="kicker">Pilot enquiries</p>
         <h2>Bring your business into the pilot</h2>
