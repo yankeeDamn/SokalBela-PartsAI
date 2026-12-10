@@ -10,6 +10,7 @@ type Assembly = {
   id: string;
   title: string;
   revision: string;
+  imageSha256: string;
   source: string;
   rights: string;
   archived: boolean;
@@ -260,6 +261,7 @@ export function EpcViewer({
           org={org}
           id={assembly.id}
           revision={assembly.revision}
+          imageSha256={assembly.imageSha256}
           image={assembly.image}
           items={savedItems}
           initialItem={selected.item}
