@@ -89,7 +89,6 @@ describe("region suggestions", () => {
     ).toEqual({});
   });
 
-
   it("proposes smaller isolated shapes only in detail mode", () => {
     const size = 200;
     const pixels = new Uint8ClampedArray(size * size * 4).fill(255);
