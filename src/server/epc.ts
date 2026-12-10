@@ -10,6 +10,7 @@ import {
   type EpcMedia,
 } from "@/modules/epc/schema";
 import { note, requirePublicPermission, uuid } from "./catalogue";
+import { createEpcMasters, epcMasterCandidates } from "./epc-master";
 import { audit, platform, Problem, type Context } from "./db";
 
 async function diagramImage(encoded: string, highResolution = false) {
@@ -180,6 +181,7 @@ export async function epcAction(
       "import",
       "edit",
       "save-component-regions",
+      "create-master-drafts",
       "archive",
       "restore",
       "publish",
@@ -239,6 +241,7 @@ export async function epcAction(
     await audit(ctx, "epc-import-private", r.rows[0].id);
     return r.rows[0];
   }
+  if (op === "create-master-drafts") return createEpcMasters(ctx, fields);
   const id = uuid.parse(fields.id);
   if (op === "save-component-regions") {
     const revision = z.string().min(1).max(100).parse(fields.revision);
@@ -583,6 +586,11 @@ export async function epcData(ctx: Context, requested?: string) {
       imageSha256: String(selected.image_sha256),
       manufacturerId: String(selected.manufacturer_id),
       categories,
+      masterCandidates: await epcMasterCandidates(
+        ctx,
+        String(selected.manufacturer_id),
+        items,
+      ),
       replacementReady,
       draftReady,
       deletionReady,
