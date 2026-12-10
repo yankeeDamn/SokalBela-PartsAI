@@ -380,9 +380,18 @@ export default async function Workspace({
                   {r.quantity} units · {r.region} · {r.status} ·{" "}
                   {r.requirements}
                 </p>
+                {r.quote_deadline && (
+                  <p>
+                    Quotation deadline:{" "}
+                    {new Date(r.quote_deadline).toISOString().slice(0, 10)}
+                    {!r.quoting_open && " · Closed to new quotations"}
+                  </p>
+                )}
                 {supplier &&
                   ["owner", "sales"].includes(data.role) &&
                   ["open", "quoted"].includes(r.status) &&
+                  r.quoting_open &&
+                  orgs.find((o) => o.id === org)?.verified &&
                   task(
                     "quote",
                     "Submit quotation",
@@ -440,15 +449,24 @@ export default async function Workspace({
                         {q.supplier_name} · {price(q.total_paise)} total
                       </strong>
                       <p>
-                        {price(q.unit_paise)} per unit · GST {q.tax_bps / 100}%
-                        · freight {price(q.shipping_paise)} · {q.delivery_days}{" "}
+                        {price(q.unit_paise)} per unit · Discount{" "}
+                        {q.discount_bps / 100}% · GST {q.tax_bps / 100}% · freight{" "}
+                        {price(q.shipping_paise)} · {q.delivery_days}{" "}
                         days · valid through{" "}
                         {new Date(q.valid_until).toISOString().slice(0, 10)}
                       </p>
                       <p>
                         Warranty: {q.warranty}. Payment: {q.terms}.
                       </p>
+                      <p>
+                        {q.requested_quantity} requested · {q.available_quantity}{" "}
+                        offered
+                      </p>
+                      {!q.within_validity && <p>Quotation expired</p>}
+                      {!q.supplier_verified && <p>Supplier approval required</p>}
                       {!supplier &&
+                        q.within_validity &&
+                        q.supplier_verified &&
                         ["open", "quoted"].includes(r.status) &&
                         [
                           "owner",
@@ -470,9 +488,14 @@ export default async function Workspace({
             {!data.orders.length && <p>No purchase orders yet.</p>}
             {data.orders.map((o) => (
               <article key={o.id}>
-                <strong>{o.id}</strong>
-                <p>{o.status} · Supplier-direct payment</p>
+                <h3>{o.part_name}</h3>
+                <p>{o.quantity} requested units · {o.status}</p>
+                <p>Order reference: {o.id}</p>
+                <p>Supplier-direct payment</p>
                 {(supplier
+                  ? ["owner", "sales"].includes(data.role)
+                  : buyerRoles.includes(data.role)) &&
+                  (supplier
                   ? {
                       confirmed: ["processing"],
                       processing: ["dispatched"],
