@@ -96,14 +96,14 @@ export function BulkReview({
           ...(step === "under_review" ? { reviewer } : {}),
           entries: chosen.map((r) => ({
             id: r.id,
-            ...(step === "verified"
-              ? { evidence: evidence[r.id].trim() }
-              : {}),
+            ...(step === "verified" ? { evidence: evidence[r.id].trim() } : {}),
           })),
         },
         org,
       );
-      setMessage(result.count + " master records updated to " + result.state + ".");
+      setMessage(
+        result.count + " master records updated to " + result.state + ".",
+      );
       setSelected([]);
       setConfirmed(false);
       setEvidence({});
@@ -181,7 +181,9 @@ export function BulkReview({
             />{" "}
             {r.original_number} · {r.name}
           </label>
-          <p>{r.manufacturer} · {r.category}</p>
+          <p>
+            {r.manufacturer} · {r.category}
+          </p>
           <p>Source: {r.source}</p>
           <p>Recorded display permission: {r.permission}</p>
           {step === "verified" && selected.includes(r.id) && (
@@ -213,7 +215,9 @@ export function BulkReview({
           >
             <option value="">Choose independent reviewer</option>
             {availableReviewers.map((r) => (
-              <option key={r.id} value={r.id}>{r.name}</option>
+              <option key={r.id} value={r.id}>
+                {r.name}
+              </option>
             ))}
           </select>
         </label>
