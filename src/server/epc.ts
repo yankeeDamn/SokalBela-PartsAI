@@ -600,13 +600,13 @@ export async function epcData(ctx: Context, requested?: string) {
         media: part ? media.filter((m) => m.part_id === part.id) : [],
         canUpload: Boolean(
           photoRole &&
-            part &&
-            ((["draft", "needs_correction"].includes(part.state) &&
-              part.contributor === ctx.user) ||
-              (["verified", "published"].includes(part.state) &&
-                part.reviewer &&
-                part.reviewer !== part.contributor &&
-                part.reviewer !== ctx.user)),
+          part &&
+          ((["draft", "needs_correction"].includes(part.state) &&
+            part.contributor === ctx.user) ||
+            (["verified", "published"].includes(part.state) &&
+              part.reviewer &&
+              part.reviewer !== part.contributor &&
+              part.reviewer !== ctx.user)),
         ),
         part: part
           ? {
