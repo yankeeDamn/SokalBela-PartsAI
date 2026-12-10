@@ -576,6 +576,21 @@ test("private EPC links existing parts and rejects other workspaces", async ({
         await db.query("SELECT items FROM epc_assemblies WHERE id=$1", [id])
       ).rows[0].items;
       expect(stored[1].points[0]).toEqual({ x: 75, y: 76 });
+      await page
+        .getByRole("button", { name: "Share part", exact: true })
+        .click();
+      expect(
+        await page.evaluate(() =>
+          JSON.parse(sessionStorage.getItem("shared-part") ?? "{}"),
+        ),
+      ).toMatchObject({
+        url: origin + "/discover/" + second.id + "/",
+        text: expect.stringContaining(second.name),
+      });
+      await page.getByRole("button", { name: "Copy product link" }).click();
+      await expect(page.getByLabel("Public part link")).toHaveValue(
+        origin + "/discover/" + second.id + "/",
+      );
       await page.getByRole("button", { name: "Add to pick list" }).click();
       await expect(
         page.getByRole("heading", { name: "Private pick list" }),
@@ -750,7 +765,31 @@ test("private EPC links existing parts and rejects other workspaces", async ({
           name: "View 2D catalogue · Private fixture diagram",
         }),
       ).toHaveAttribute("href", publicPath + "?part=" + part);
+      await page.addInitScript(() => {
+        Object.defineProperty(navigator, "share", {
+          configurable: true,
+          value: async (data: ShareData) => {
+            sessionStorage.setItem("shared-part", JSON.stringify(data));
+          },
+        });
+        Object.defineProperty(navigator, "clipboard", {
+          configurable: true,
+          value: {
+            writeText: async () => {
+              throw new Error("Clipboard unavailable in fixture");
+            },
+          },
+        });
+      });
       await page.goto("/discover/" + part + "/");
+      await page
+        .getByRole("button", { name: "Share part", exact: true })
+        .click();
+      expect(
+        await page.evaluate(() =>
+          JSON.parse(sessionStorage.getItem("shared-part") ?? "{}"),
+        ),
+      ).toMatchObject({ url: origin + "/discover/" + part + "/" });
       await page.getByRole("link", { name: "View complete assembly" }).click();
       await expect(
         page.getByRole("heading", { name: "Private fixture diagram" }),
