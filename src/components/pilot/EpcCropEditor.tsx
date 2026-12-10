@@ -70,7 +70,7 @@ export function EpcCropEditor({
   const [message, setMessage] = useState("");
   const [reviewed, setReviewed] = useState(false);
   const [aspect, setAspect] = useState(1);
-  const [mode, setMode] = useState<"dark" | "color">("dark");
+  const [mode, setMode] = useState<"dark" | "color" | "detail">("dark");
   const [corner, setCorner] = useState<{ x: number; y: number } | null>(null);
   const [coords, setCoords] = useState(["", "", "", ""]);
   const regionFor = (item: EpcItem) =>
@@ -184,12 +184,20 @@ export function EpcCropEditor({
         <select
           disabled={busy}
           value={mode}
-          onChange={(event) => setMode(event.target.value as "dark" | "color")}
+          onChange={(event) =>
+            setMode(event.target.value as "dark" | "color" | "detail")
+          }
         >
           <option value="dark">Dark artwork</option>
           <option value="color">Colored artwork</option>
+          <option value="detail">Small parts (detail scan)</option>
         </select>
       </label>
+      <p>
+        Try the detail scan for small nuts, washers and bushes. Printed labels
+        and nearby artwork can still be mistaken for components. Review each
+        candidate; existing saved regions will not be overwritten.
+      </p>
       <button className="button secondary" disabled={busy} onClick={suggest}>
         Suggest missing component images
       </button>
@@ -260,6 +268,25 @@ export function EpcCropEditor({
           ))}
         </select>
       </label>
+      <button
+        className="button secondary"
+        disabled={busy || stagedCount === items.length}
+        onClick={() => {
+          const start = items.indexOf(current);
+          const ordered = [
+            ...items.slice(start + 1),
+            ...items.slice(0, start + 1),
+          ];
+          const next = ordered.find((item) => !regionFor(item));
+          if (next) {
+            setSelected(next.item);
+            setCorner(null);
+            setCoords(["", "", "", ""]);
+          }
+        }}
+      >
+        Next unmapped component
+      </button>
       <p>
         Click two opposite corners around the actual component, not its printed
         reference. Alternatively enter the crop coordinates below.
