@@ -105,15 +105,16 @@ export async function snapshot(user: string, org: string) {
         [org],
       ),
       rfqs: await list(
-        "SELECT r.id,p.name,r.region,r.quantity,r.status,r.required_by,r.requirements FROM rfqs r JOIN parts p ON p.id=r.part_id ORDER BY r.created_at DESC LIMIT 50",
+        "SELECT r.id,p.name,r.region,r.quantity,r.status,r.required_by,r.requirements,r.quote_deadline,(r.quote_deadline IS NULL OR r.quote_deadline>=current_date) AS quoting_open FROM rfqs r JOIN parts p ON p.id=r.part_id ORDER BY r.created_at DESC LIMIT 50",
       ),
       quotes: await list(
         "SELECT " +
           quoteProjection +
+          ",q.valid_until>=current_date AS within_validity" +
           " FROM quotations q JOIN organizations s ON s.id=q.supplier JOIN rfqs r ON r.id=q.rfq_id ORDER BY q.created_at DESC LIMIT 50",
       ),
       orders: await list(
-        "SELECT id,rfq_id,quote_id,status,created_at FROM purchase_orders ORDER BY created_at DESC LIMIT 50",
+        "SELECT o.id,o.rfq_id,o.quote_id,o.status,o.created_at,p.name AS part_name,r.quantity FROM purchase_orders o JOIN rfqs r ON r.id=o.rfq_id JOIN parts p ON p.id=r.part_id ORDER BY o.created_at DESC LIMIT 50",
       ),
       jobs: await list(
         "SELECT j.id,j.created_at,count(*) FILTER(WHERE r.status='pending') AS pending,count(*) FILTER(WHERE r.status='error') AS errors,count(*) FILTER(WHERE r.status='draft') AS drafts FROM import_jobs j JOIN import_rows r ON r.job_id=j.id WHERE org_id=$1 GROUP BY j.id ORDER BY j.created_at DESC LIMIT 20",
