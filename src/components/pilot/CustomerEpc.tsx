@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
+import { SharePart } from "./SharePart";
 import type { PublicComponent } from "@/server/public-epc";
 
 function csvCell(value: string | number | null) {
@@ -375,6 +376,12 @@ export function CustomerEpc({
           )}
           {!preview && (
             <>
+              <SharePart
+                key={part.part_id}
+                id={part.part_id}
+                name={part.name}
+                number={part.number}
+              />
               <Link
                 className="button primary"
                 href={"/discover/" + part.part_id + "/"}
