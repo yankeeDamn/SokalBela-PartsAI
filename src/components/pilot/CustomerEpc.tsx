@@ -44,8 +44,7 @@ export function CustomerEpc({
   const focusSize = 30;
   const focusX = Math.max(0, Math.min(100 - focusSize, point.x - 15));
   const focusY = Math.max(0, Math.min(100 - focusSize, point.y - 15));
-  const photo =
-    part.mediaOptions?.find((m) => m.id === photoId) ?? part.media;
+  const photo = part.mediaOptions?.find((m) => m.id === photoId) ?? part.media;
   const region = part.region;
   const focus = region ?? {
     x: focusX,
@@ -280,7 +279,11 @@ export function CustomerEpc({
                 <img
                   src={"/api/media/" + photo.id}
                   alt={"Approved component image: " + part.name}
-                  style={{ width: "100%", maxHeight: 260, objectFit: "contain" }}
+                  style={{
+                    width: "100%",
+                    maxHeight: 260,
+                    objectFit: "contain",
+                  }}
                 />
               </a>
               <figcaption>
@@ -305,7 +308,9 @@ export function CustomerEpc({
               )}
             </figure>
           )}
-          {!preview && !photo && <p>No approved individual component image yet.</p>}
+          {!preview && !photo && (
+            <p>No approved individual component image yet.</p>
+          )}
           <button
             type="button"
             className="button secondary"
