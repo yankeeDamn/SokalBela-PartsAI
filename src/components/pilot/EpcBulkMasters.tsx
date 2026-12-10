@@ -72,14 +72,18 @@ export function EpcBulkMasters({
     <section id="epc-master-drafts" className="workspace-panel">
       <h2>Bulk create master parts</h2>
       <p>
-        Use the saved manufacturer's exact printed numbers and descriptions.
-        No specifications, stock, prices or fitment are inferred. All new
-        records remain private drafts until separately reviewed.
+        Use the saved manufacturer's exact printed numbers and descriptions. No
+        specifications, stock, prices or fitment are inferred. All new records
+        remain private drafts until separately reviewed.
       </p>
       <p>
         {ready.length} ready ·{" "}
         {candidates.filter((c) => c.status === "existing").length} existing ·{" "}
-        {candidates.filter((c) => c.status === "conflict" || c.status === "missing").length}{" "}
+        {
+          candidates.filter(
+            (c) => c.status === "conflict" || c.status === "missing",
+          ).length
+        }{" "}
         blocked groups
       </p>
       <form className="task" onSubmit={save}>
