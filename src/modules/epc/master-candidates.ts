@@ -1,4 +1,4 @@
-import { normalizePartNumber } from "@/modules/search/normalize";
+import { normalizePartNumber } from "../search/normalize";
 import type { EpcItem } from "./schema";
 
 export type MasterCandidate = {
