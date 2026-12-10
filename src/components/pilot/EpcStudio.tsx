@@ -3,7 +3,13 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { epcItems, type EpcItem, type EpcLink } from "@/modules/epc/schema";
+import {
+  epcItems,
+  type EpcItem,
+  type EpcLink,
+  type EpcMedia,
+} from "@/modules/epc/schema";
+import { EpcPartImages } from "./EpcPartImages";
 import { ComponentCrop, EpcCropEditor } from "./EpcCropEditor";
 
 type Assembly = {
@@ -17,7 +23,16 @@ type Assembly = {
   published: boolean;
   image: string;
   items: EpcItem[];
-  links: { item: string; part: EpcLink | null; ambiguous: boolean }[];
+  manufacturerId: string;
+  categories: { id: string; name: string }[];
+  links: {
+    item: string;
+    part: EpcLink | null;
+    ambiguous: boolean;
+    identityConflict: boolean;
+    media: EpcMedia[];
+    canUpload: boolean;
+  }[];
 };
 
 async function command(org: string, payload: object) {
@@ -365,6 +380,20 @@ export function EpcViewer({
             {selected.wear ? "Wear and tear (source)" : "Standard (source)"}
           </p>
           {selected.note && <p>{selected.note}</p>}
+          {!editing && !cropEditing && !assembly.archived && (
+            <EpcPartImages
+              key={selected.item + ":" + (part?.id ?? "")}
+              org={org}
+              item={selected}
+              part={part ?? null}
+              media={link?.media ?? []}
+              canUpload={Boolean(link?.canUpload)}
+              conflict={Boolean(link?.ambiguous || link?.identityConflict)}
+              manufacturerId={assembly.manufacturerId}
+              categories={assembly.categories}
+              source={assembly.source}
+            />
+          )}
           {selected.region ? (
             <>
               <ComponentCrop
