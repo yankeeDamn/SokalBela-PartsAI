@@ -340,7 +340,12 @@ test("independent identities, governed import, supplier matching and idempotent 
         await send(
           admin.c,
           "/api/v1/workspace/rfq",
-          { part, quantity: 2, region: "Fixture Region", deadline: "2000-01-01" },
+          {
+            part,
+            quantity: 2,
+            region: "Fixture Region",
+            deadline: "2000-01-01",
+          },
           admin.org,
         )
       ).status(),
@@ -374,10 +379,13 @@ test("independent identities, governed import, supplier matching and idempotent 
           await send(seller.c, "/api/v1/workspace/quote", invalid, seller.org)
         ).status(),
       ).toBe(409);
-    const quoteContext = await page.context().browser()!.newContext({
-      baseURL,
-      storageState: await seller.c.storageState(),
-    });
+    const quoteContext = await page
+      .context()
+      .browser()!
+      .newContext({
+        baseURL,
+        storageState: await seller.c.storageState(),
+      });
     let quote: { id: string };
     try {
       const quotePage = await quoteContext.newPage();
@@ -437,10 +445,13 @@ test("independent identities, governed import, supplier matching and idempotent 
         )
       ).status(),
     ).toBe(409);
-    const buyerContext = await page.context().browser()!.newContext({
-      baseURL,
-      storageState: await admin.c.storageState(),
-    });
+    const buyerContext = await page
+      .context()
+      .browser()!
+      .newContext({
+        baseURL,
+        storageState: await admin.c.storageState(),
+      });
     try {
       const buyerPage = await buyerContext.newPage();
       await buyerPage.goto(
@@ -451,10 +462,14 @@ test("independent identities, governed import, supplier matching and idempotent 
       await expect(liveQuote).toContainText("Discount 10%");
       await expect(liveQuote).toContainText("2 requested");
       await expect(liveQuote).toContainText("5 offered");
-      await expect(liveQuote.getByRole("button", { name: "Accept quotation" })).toBeVisible();
+      await expect(
+        liveQuote.getByRole("button", { name: "Accept quotation" }),
+      ).toBeVisible();
       const expired = quotes.filter({ hasText: "Fixture other" });
       await expect(expired).toContainText("Quotation expired");
-      await expect(expired.getByRole("button", { name: "Accept quotation" })).toHaveCount(0);
+      await expect(
+        expired.getByRole("button", { name: "Accept quotation" }),
+      ).toHaveCount(0);
     } finally {
       await buyerContext.close();
     }
@@ -472,17 +487,32 @@ test("independent identities, governed import, supplier matching and idempotent 
     ).toBe(404);
     expect(
       (
-        await send(admin.c, "/api/v1/workspace/accept", { id: rival.id }, admin.org)
+        await send(
+          admin.c,
+          "/api/v1/workspace/accept",
+          { id: rival.id },
+          admin.org,
+        )
       ).status(),
     ).toBe(409);
     expect(
       (
-        await send(seller.c, "/api/v1/workspace/order-status", { id: a.id, status: "delivered" }, seller.org)
+        await send(
+          seller.c,
+          "/api/v1/workspace/order-status",
+          { id: a.id, status: "delivered" },
+          seller.org,
+        )
       ).status(),
     ).toBe(409);
     expect(
       (
-        await send(admin.c, "/api/v1/workspace/order-status", { id: a.id, status: "processing" }, admin.org)
+        await send(
+          admin.c,
+          "/api/v1/workspace/order-status",
+          { id: a.id, status: "processing" },
+          admin.org,
+        )
       ).status(),
     ).toBe(403);
     for (const status of ["processing", "dispatched", "delivered"])
