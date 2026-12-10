@@ -47,9 +47,7 @@ describe("bulk crop packages", () => {
     expect(() => read([entry, entry])).toThrow();
     expect(() => read([{ ...entry, item: "missing" }])).toThrow();
     expect(() => read([{ ...entry, number: "12" }])).toThrow();
-    expect(() =>
-      read([{ ...entry, region: { ...region, x: 99 } }]),
-    ).toThrow();
+    expect(() => read([{ ...entry, region: { ...region, x: 99 } }])).toThrow();
     expect(() => read([{ ...entry, points: [] }])).toThrow();
   });
 });
