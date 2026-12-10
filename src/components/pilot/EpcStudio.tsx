@@ -4,10 +4,12 @@ import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { epcItems, type EpcItem, type EpcLink } from "@/modules/epc/schema";
+import { ComponentCrop, EpcCropEditor } from "./EpcCropEditor";
 
 type Assembly = {
   id: string;
   title: string;
+  revision: string;
   source: string;
   rights: string;
   archived: boolean;
@@ -115,6 +117,8 @@ export function EpcViewer({
   const [markers, setMarkers] = useState(true);
   const [zoom, setZoom] = useState(100);
   const [editing, setEditing] = useState(false);
+  const [cropEditing, setCropEditing] = useState(false);
+  const [aspect, setAspect] = useState(1);
   const [advance, setAdvance] = useState(false);
   const [placed, setPlaced] = useState<string[]>([]);
   const [savedItems, setSavedItems] = useState(assembly.items);
@@ -201,7 +205,7 @@ export function EpcViewer({
         {!assembly.archived && (
           <button
             className={"button " + (editing ? "secondary" : "primary")}
-            disabled={busy}
+            disabled={busy || cropEditing}
             onClick={() => {
               if (editing) {
                 setItems(savedItems);
@@ -215,11 +219,21 @@ export function EpcViewer({
             {editing ? "Cancel hotspot edits" : "Edit hotspots"}
           </button>
         )}
+        {!assembly.archived && !assembly.published && (
+          <button
+            className="button primary"
+            disabled={busy || editing || cropEditing}
+            onClick={() => setCropEditing(true)}
+          >
+            Map component images
+          </button>
+        )}
       </div>
       {!editing && (
         <p>
           Select a numbered marker or a component below to inspect its master
-          record. Use Edit hotspots only to correct marker positions.
+          record. Use Edit hotspots only to correct marker positions. Use Map
+          component images to crop the existing private illustration.
         </p>
       )}
       {editing && (
@@ -227,6 +241,17 @@ export function EpcViewer({
           Choose a component and marker, then click the diagram to reposition
           it. Save changes when finished. Cancel discards unsaved positions.
         </p>
+      )}
+      {cropEditing && (
+        <EpcCropEditor
+          org={org}
+          id={assembly.id}
+          revision={assembly.revision}
+          image={assembly.image}
+          items={savedItems}
+          initialItem={selected.item}
+          onClose={() => setCropEditing(false)}
+        />
       )}
       <div className="epc-layout">
         <div className="epc-viewport">
@@ -236,6 +261,11 @@ export function EpcViewer({
               src={assembly.image}
               alt="Source exploded assembly diagram"
               draggable={false}
+              onLoad={(event) => {
+                const img = event.currentTarget;
+                if (img.naturalHeight)
+                  setAspect(img.naturalWidth / img.naturalHeight);
+              }}
             />
             {editing && !assembly.archived && (
               <button
@@ -309,6 +339,19 @@ export function EpcViewer({
             {selected.wear ? "Wear and tear (source)" : "Standard (source)"}
           </p>
           {selected.note && <p>{selected.note}</p>}
+          {selected.region ? (
+            <>
+              <ComponentCrop
+                image={assembly.image}
+                region={selected.region}
+                name={"Mapped component image: " + selected.name}
+                aspect={aspect}
+              />
+              <p>Reviewed source region, not a separate product photograph.</p>
+            </>
+          ) : (
+            <p>No mapped component image yet.</p>
+          )}
           {part ? (
             <>
               <p>
@@ -462,7 +505,7 @@ export function EpcViewer({
         <button
           type="button"
           className="button secondary"
-          disabled={editing || busy}
+          disabled={editing || busy || cropEditing}
           onClick={() => router.refresh()}
         >
           Refresh master matches
@@ -515,7 +558,7 @@ export function EpcViewer({
       )}
       <button
         className="button secondary"
-        disabled={busy || editing}
+        disabled={busy || editing || cropEditing}
         onClick={() => save(assembly.archived ? "restore" : "archive")}
       >
         {assembly.archived ? "Restore assembly" : "Archive assembly"}
