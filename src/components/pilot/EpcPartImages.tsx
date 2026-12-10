@@ -138,7 +138,10 @@ export function EpcPartImages({
                 Source document and reference
                 <textarea
                   name="source"
-                  defaultValue={(source + " · Item " + item.item).slice(0, 1200)}
+                  defaultValue={(source + " · Item " + item.item).slice(
+                    0,
+                    1200,
+                  )}
                   required
                   maxLength={1200}
                 />
