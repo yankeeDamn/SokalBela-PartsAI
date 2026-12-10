@@ -33,7 +33,12 @@ export function ComponentCrop({
           maxHeight: 240,
         }}
       >
-        <image href={image} width={100} height={100} preserveAspectRatio="none" />
+        <image
+          href={image}
+          width={100}
+          height={100}
+          preserveAspectRatio="none"
+        />
       </svg>
     </figure>
   );
@@ -121,7 +126,9 @@ export function EpcCropEditor({
   function manual(value: Region) {
     const parsed = epcRegion.safeParse(value);
     if (!parsed.success) {
-      setMessage("Choose a region at least 0.5% wide and high inside the image.");
+      setMessage(
+        "Choose a region at least 0.5% wide and high inside the image.",
+      );
       return;
     }
     stage(current.item, parsed.data);
@@ -160,13 +167,18 @@ export function EpcCropEditor({
   }
 
   return (
-    <section className="workspace-panel task" aria-label="Component image mapping">
+    <section
+      className="workspace-panel task"
+      aria-label="Component image mapping"
+    >
       <h3>Map component images</h3>
       <p>
         Use the saved illustration. Crop changes stay private and never move
         numbered markers. A source crop is not an approved product photograph.
       </p>
-      <p>{stagedCount} of {items.length} component regions mapped or staged.</p>
+      <p>
+        {stagedCount} of {items.length} component regions mapped or staged.
+      </p>
       <label>
         Detection mode
         <select
@@ -199,7 +211,8 @@ export function EpcCropEditor({
                     )
                   }
                 />{" "}
-                Reference {item} · {items.find((entry) => entry.item === item)?.name}
+                Reference {item} ·{" "}
+                {items.find((entry) => entry.item === item)?.name}
               </label>
               <ComponentCrop
                 image={image}
@@ -216,7 +229,9 @@ export function EpcCropEditor({
               const accepted = pending.filter((item) => checked.includes(item));
               setChanges((old) => ({
                 ...old,
-                ...Object.fromEntries(accepted.map((item) => [item, suggestions[item]])),
+                ...Object.fromEntries(
+                  accepted.map((item) => [item, suggestions[item]]),
+                ),
               }));
               setChecked([]);
               setReviewed(false);
@@ -276,14 +291,22 @@ export function EpcCropEditor({
         <button
           type="button"
           className="epc-position"
-          aria-label={corner ? "Choose second crop corner" : "Choose first crop corner"}
+          aria-label={
+            corner ? "Choose second crop corner" : "Choose first crop corner"
+          }
           disabled={busy}
           onClick={(event) => {
             if (event.detail === 0) return;
             const rect = event.currentTarget.getBoundingClientRect();
             const point = {
-              x: Math.max(0, Math.min(100, ((event.clientX - rect.left) / rect.width) * 100)),
-              y: Math.max(0, Math.min(100, ((event.clientY - rect.top) / rect.height) * 100)),
+              x: Math.max(
+                0,
+                Math.min(100, ((event.clientX - rect.left) / rect.width) * 100),
+              ),
+              y: Math.max(
+                0,
+                Math.min(100, ((event.clientY - rect.top) / rect.height) * 100),
+              ),
             };
             if (!corner) {
               setCorner(point);
@@ -320,7 +343,9 @@ export function EpcCropEditor({
             value={coords[index]}
             onChange={(event) =>
               setCoords((old) =>
-                old.map((value, i) => (i === index ? event.target.value : value)),
+                old.map((value, i) =>
+                  i === index ? event.target.value : value,
+                ),
               )
             }
           />
@@ -346,7 +371,9 @@ export function EpcCropEditor({
           disabled={busy || !region}
           onClick={() => {
             if (region)
-              setCoords([region.x, region.y, region.width, region.height].map(String));
+              setCoords(
+                [region.x, region.y, region.width, region.height].map(String),
+              );
           }}
         >
           Load crop coordinates
@@ -380,7 +407,10 @@ export function EpcCropEditor({
           className="button secondary"
           disabled={busy}
           onClick={() => {
-            if (!Object.keys(changes).length || window.confirm("Discard unsaved crop changes?"))
+            if (
+              !Object.keys(changes).length ||
+              window.confirm("Discard unsaved crop changes?")
+            )
               onClose();
           }}
         >
