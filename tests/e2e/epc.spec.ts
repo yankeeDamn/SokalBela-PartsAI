@@ -185,9 +185,7 @@ test("private EPC links existing parts and rejects other workspaces", async ({
       id: hdId,
       revision: beforeCrop.revision,
       reviewed: true,
-      regions: [
-        { item: "1", region: { x: 20, y: 25, width: 10, height: 15 } },
-      ],
+      regions: [{ item: "1", region: { x: 20, y: 25, width: 10, height: 15 } }],
     };
     expect((await post(outsider.c, path, crop, otherOrg)).status()).toBe(404);
     expect(
@@ -228,30 +226,52 @@ test("private EPC links existing parts and rejects other workspaces", async ({
       await cropPage.goto("/admin/epc/?org=" + org + "&assembly=" + hdId);
       const viewer = cropPage.locator("#epc-inspect");
       await expect(
-        viewer.getByRole("img", { name: "Mapped component image: Fixture axle part" }),
+        viewer.getByRole("img", {
+          name: "Mapped component image: Fixture axle part",
+        }),
       ).toBeVisible();
-      await viewer.getByRole("button", { name: "Map component images", exact: true }).click();
-      const editor = viewer.getByRole("region", { name: "Component image mapping" });
+      await viewer
+        .getByRole("button", { name: "Map component images", exact: true })
+        .click();
+      const editor = viewer.getByRole("region", {
+        name: "Component image mapping",
+      });
       await editor.getByLabel("Component to crop").selectOption("1.1");
       await editor.getByLabel("X (%)", { exact: true }).fill("60");
       await editor.getByLabel("Y (%)", { exact: true }).fill("60");
       await editor.getByLabel("Width (%)").fill("15");
       await editor.getByLabel("Height (%)").fill("15");
-      await editor.getByRole("button", { name: "Apply crop coordinates" }).click();
-      await editor.getByLabel("I reviewed the changed regions against the authorized source.").check();
-      await editor.getByRole("button", { name: "Save component images" }).click();
+      await editor
+        .getByRole("button", { name: "Apply crop coordinates" })
+        .click();
+      await editor
+        .getByLabel(
+          "I reviewed the changed regions against the authorized source.",
+        )
+        .check();
+      await editor
+        .getByRole("button", { name: "Save component images" })
+        .click();
       await expect(editor).toHaveCount(0);
-      await viewer.getByRole("button", { name: "Item 1.1: Fixture repeated part" }).click();
+      await viewer
+        .getByRole("button", { name: "Item 1.1: Fixture repeated part" })
+        .click();
       await expect(
-        viewer.getByRole("img", { name: "Mapped component image: Fixture repeated part" }),
+        viewer.getByRole("img", {
+          name: "Mapped component image: Fixture repeated part",
+        }),
       ).toBeVisible();
     } finally {
       await cropContext.close();
     }
     const finalCrop = (
-      await db.query("SELECT items,image FROM epc_assemblies WHERE id=$1", [hdId])
+      await db.query("SELECT items,image FROM epc_assemblies WHERE id=$1", [
+        hdId,
+      ])
     ).rows[0];
-    expect(finalCrop.items.map((item: { points: unknown }) => item.points)).toEqual(items.map((item) => item.points));
+    expect(
+      finalCrop.items.map((item: { points: unknown }) => item.points),
+    ).toEqual(items.map((item) => item.points));
     expect(finalCrop.image.equals(beforeCrop.image)).toBe(true);
     expect((await outsider.c.get("/api/v1/parts/" + part)).status()).toBe(404);
     const media = await admin.c.post("/api/media", {
