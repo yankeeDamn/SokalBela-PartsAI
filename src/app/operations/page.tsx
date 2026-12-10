@@ -488,8 +488,11 @@ export default async function Workspace({
             {!data.orders.length && <p>No purchase orders yet.</p>}
             {data.orders.map((o) => (
               <article key={o.id}>
-                <h3>{o.part_name}</h3>
-                <p>{o.quantity} requested units · {o.status}</p>
+                <h3>{o.part_name ?? "Purchase order"}</h3>
+                <p>
+                  {o.quantity != null && `${o.quantity} requested units · `}
+                  {o.status}
+                </p>
                 <p>Order reference: {o.id}</p>
                 <p>Supplier-direct payment</p>
                 {(supplier
