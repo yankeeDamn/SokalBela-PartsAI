@@ -122,9 +122,22 @@ export function EpcViewer({
   const [advance, setAdvance] = useState(false);
   const [placed, setPlaced] = useState<string[]>([]);
   const [savedItems, setSavedItems] = useState(assembly.items);
+  const [loadedRevision, setLoadedRevision] = useState(assembly.revision);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [pick, setPick] = useState<string[]>([]);
+  // Reconcile refreshed server data without remounting the inspector or
+  // losing its save acknowledgement and selected component.
+  if (loadedRevision !== assembly.revision) {
+    setLoadedRevision(assembly.revision);
+    setItems(assembly.items);
+    setSavedItems(assembly.items);
+    if (editing || cropEditing)
+      setMessage("Assembly changed. Review the latest saved mapping.");
+    setEditing(false);
+    setCropEditing(false);
+    setPlaced([]);
+  }
   const selected = items.find((i) => i.item === selection) ?? items[0];
   const link = assembly.links.find((l) => l.item === selected.item);
   const part = link?.part;
@@ -251,6 +264,17 @@ export function EpcViewer({
           items={savedItems}
           initialItem={selected.item}
           onClose={() => setCropEditing(false)}
+          onSaved={(changes) => {
+            const next = savedItems.map((item) =>
+              Object.hasOwn(changes, item.item)
+                ? { ...item, region: changes[item.item] ?? undefined }
+                : item,
+            );
+            setItems(next);
+            setSavedItems(next);
+            setCropEditing(false);
+            setMessage("Saved component images. Marker positions unchanged.");
+          }}
         />
       )}
       <div className="epc-layout">
