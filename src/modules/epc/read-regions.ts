@@ -17,7 +17,7 @@ export function suggestRegions(
   width: number,
   height: number,
   anchors: Anchor[],
-  mode: "dark" | "color" = "dark",
+  mode: "dark" | "color" | "detail" = "dark",
   margins: ScanMargins = { left: 0, top: 0, right: 0, bottom: 0 },
 ): Record<string, Region> {
   const result: Record<string, Region> = Object.create(null);
@@ -27,7 +27,7 @@ export function suggestRegions(
     !Number.isInteger(height) ||
     width < 1 ||
     height < 1 ||
-    size > 1440000 ||
+    size > (mode === "detail" ? 2560000 : 1440000) ||
     pixels.length !== size * 4
   )
     return result;
@@ -87,7 +87,11 @@ export function suggestRegions(
     }
     const w = ((right - left + 1) / width) * 100;
     const h = ((bottom - top + 1) / height) * 100;
-    if (w < 2.5 || h < 2.5 || w > 55 || h > 55 || end < 35) continue;
+    // Detail mode proposes smaller isolated shapes for human review.
+    // Keep the established conservative defaults for all other workflows.
+    const minimum = mode === "detail" ? 0.7 : 2.5;
+    if (w < minimum || h < minimum || w > 55 || h > 55 || end < 35)
+      continue;
     if (
       left <= bounds.x ||
       top <= bounds.y ||
@@ -97,7 +101,7 @@ export function suggestRegions(
       continue;
     // Reject thin connected leader-line networks and mostly empty boxes.
     const area = (right - left + 1) * (bottom - top + 1);
-    if (end / area < 0.08) continue;
+    if (end / area < (mode === "detail" ? 0.18 : 0.08)) continue;
     candidates.push({
       x: (left / width) * 100,
       y: (top / height) * 100,
@@ -128,7 +132,7 @@ export function suggestRegions(
       }))
       .sort((a, b) => a.distance - b.distance);
     const best = ranked[0];
-    if (!best || best.distance > 8) continue;
+    if (!best || best.distance > (mode === "detail" ? 5 : 8)) continue;
     if (ranked[1] && ranked[1].distance - best.distance < 2) continue;
     claims.set(best.index, [...(claims.get(best.index) ?? []), item]);
   }
@@ -141,7 +145,7 @@ export function suggestRegions(
 export async function readRegionSuggestions(
   image: string,
   anchors: Anchor[],
-  mode: "dark" | "color" = "dark",
+  mode: "dark" | "color" | "detail" = "dark",
   margins: ScanMargins = { left: 0, top: 0, right: 0, bottom: 0 },
 ): Promise<Record<string, Region>> {
   const img = new Image();
@@ -151,7 +155,8 @@ export async function readRegionSuggestions(
     throw Error("Image exceeds the region detection pixel limit");
   const scale = Math.min(
     1,
-    1200 / Math.max(img.naturalWidth, img.naturalHeight),
+    (mode === "detail" ? 1600 : 1200) /
+      Math.max(img.naturalWidth, img.naturalHeight),
   );
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
