@@ -43,14 +43,20 @@ export async function bulkReview(
         : part.owner_org !== ctx.org,
     )
   )
-    throw new Problem(403, "Batch contains an unavailable or unauthorized part");
+    throw new Problem(
+      403,
+      "Batch contains an unavailable or unauthorized part",
+    );
   if (
     input.step === "published" &&
     rows.rows.some(
       (part) => !part.reviewer || part.reviewer === part.contributor,
     )
   )
-    throw new Problem(409, "Independent identity review required for every part");
+    throw new Problem(
+      409,
+      "Independent identity review required for every part",
+    );
   const byId = new Map(input.entries.map((entry) => [entry.id, entry]));
   // The existing review operation owns the transition rules, permission checks,
   // reviewer assignment, evidence and audit. Any failure rolls back the batch.
