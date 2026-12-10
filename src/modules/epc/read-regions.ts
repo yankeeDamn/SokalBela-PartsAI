@@ -90,8 +90,7 @@ export function suggestRegions(
     // Detail mode proposes smaller isolated shapes for human review.
     // Keep the established conservative defaults for all other workflows.
     const minimum = mode === "detail" ? 0.7 : 2.5;
-    if (w < minimum || h < minimum || w > 55 || h > 55 || end < 35)
-      continue;
+    if (w < minimum || h < minimum || w > 55 || h > 55 || end < 35) continue;
     if (
       left <= bounds.x ||
       top <= bounds.y ||
