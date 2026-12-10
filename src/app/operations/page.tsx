@@ -450,8 +450,8 @@ export default async function Workspace({
                       </strong>
                       <p>
                         {price(q.unit_paise)} per unit · Discount{" "}
-                        {q.discount_bps / 100}% · GST {q.tax_bps / 100}% · freight{" "}
-                        {price(q.shipping_paise)} · {q.delivery_days}{" "}
+                        {q.discount_bps / 100}% · GST {q.tax_bps / 100}% ·
+                        freight {price(q.shipping_paise)} · {q.delivery_days}{" "}
                         days · valid through{" "}
                         {new Date(q.valid_until).toISOString().slice(0, 10)}
                       </p>
@@ -459,11 +459,13 @@ export default async function Workspace({
                         Warranty: {q.warranty}. Payment: {q.terms}.
                       </p>
                       <p>
-                        {q.requested_quantity} requested · {q.available_quantity}{" "}
-                        offered
+                        {q.requested_quantity} requested ·{" "}
+                        {q.available_quantity} offered
                       </p>
                       {!q.within_validity && <p>Quotation expired</p>}
-                      {!q.supplier_verified && <p>Supplier approval required</p>}
+                      {!q.supplier_verified && (
+                        <p>Supplier approval required</p>
+                      )}
                       {!supplier &&
                         q.within_validity &&
                         q.supplier_verified &&
@@ -499,24 +501,24 @@ export default async function Workspace({
                   ? ["owner", "sales"].includes(data.role)
                   : buyerRoles.includes(data.role)) &&
                   (supplier
-                  ? {
-                      confirmed: ["processing"],
-                      processing: ["dispatched"],
-                      dispatched: ["delivered"],
-                    }
-                  : {
-                      confirmed: ["cancelled", "disputed"],
-                      processing: ["disputed"],
-                      dispatched: ["disputed"],
-                      delivered: ["received", "disputed"],
-                    })[o.status as "confirmed"]?.map((s) => (
-                  <div key={s}>
-                    {task("order-status", "Mark " + s, [], {
-                      id: o.id,
-                      status: s,
-                    })}
-                  </div>
-                ))}
+                    ? {
+                        confirmed: ["processing"],
+                        processing: ["dispatched"],
+                        dispatched: ["delivered"],
+                      }
+                    : {
+                        confirmed: ["cancelled", "disputed"],
+                        processing: ["disputed"],
+                        dispatched: ["disputed"],
+                        delivered: ["received", "disputed"],
+                      })[o.status as "confirmed"]?.map((s) => (
+                    <div key={s}>
+                      {task("order-status", "Mark " + s, [], {
+                        id: o.id,
+                        status: s,
+                      })}
+                    </div>
+                  ))}
               </article>
             ))}
           </Panel>
