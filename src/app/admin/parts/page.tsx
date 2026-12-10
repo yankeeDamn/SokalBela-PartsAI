@@ -44,8 +44,12 @@ export default async function PartsCentre({
   const canUpload =
     selected !== undefined &&
     selected.owner_org === org.id &&
-    selected.contributor === user.id &&
-    ["draft", "needs_correction"].includes(selected.state) &&
+    ((selected.contributor === user.id &&
+      ["draft", "needs_correction"].includes(selected.state)) ||
+      (["verified", "published"].includes(selected.state) &&
+        selected.reviewer &&
+        selected.reviewer !== selected.contributor &&
+        selected.reviewer !== user.id)) &&
     [
       "owner",
       "inventory",
