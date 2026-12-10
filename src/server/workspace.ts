@@ -114,7 +114,7 @@ export async function snapshot(user: string, org: string) {
           " FROM quotations q JOIN organizations s ON s.id=q.supplier JOIN rfqs r ON r.id=q.rfq_id ORDER BY q.created_at DESC LIMIT 50",
       ),
       orders: await list(
-        "SELECT o.id,o.rfq_id,o.quote_id,o.status,o.created_at,p.name AS part_name,r.quantity FROM purchase_orders o JOIN rfqs r ON r.id=o.rfq_id JOIN parts p ON p.id=r.part_id ORDER BY o.created_at DESC LIMIT 50",
+        "SELECT o.id,o.rfq_id,o.quote_id,o.status,o.created_at,p.name AS part_name,r.quantity FROM purchase_orders o LEFT JOIN rfqs r ON r.id=o.rfq_id LEFT JOIN parts p ON p.id=r.part_id ORDER BY o.created_at DESC LIMIT 50",
       ),
       jobs: await list(
         "SELECT j.id,j.created_at,count(*) FILTER(WHERE r.status='pending') AS pending,count(*) FILTER(WHERE r.status='error') AS errors,count(*) FILTER(WHERE r.status='draft') AS drafts FROM import_jobs j JOIN import_rows r ON r.job_id=j.id WHERE org_id=$1 GROUP BY j.id ORDER BY j.created_at DESC LIMIT 20",
