@@ -474,7 +474,7 @@ export async function epcData(ctx: Context, requested?: string) {
   const selected = id.success
     ? (
         await ctx.db.query(
-          "SELECT id,title,manufacturer_id,source,rights,image,items,updated_at::text AS revision,archived_at IS NOT NULL AS archived,published_at IS NOT NULL AS published FROM epc_assemblies WHERE id=$1 AND org_id=$2",
+          "SELECT id,title,manufacturer_id,source,rights,image,encode(sha256(image),'hex') AS image_sha256,items,updated_at::text AS revision,archived_at IS NOT NULL AS archived,published_at IS NOT NULL AS published FROM epc_assemblies WHERE id=$1 AND org_id=$2",
           [id.data, ctx.org],
         )
       ).rows[0]
@@ -549,6 +549,7 @@ export async function epcData(ctx: Context, requested?: string) {
       id: String(selected.id),
       title: String(selected.title),
       revision: String(selected.revision),
+      imageSha256: String(selected.image_sha256),
       replacementReady,
       draftReady,
       deletionReady,
