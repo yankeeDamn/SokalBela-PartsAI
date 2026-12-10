@@ -1,5 +1,5 @@
 import { platform, audit, asMember, Problem, type Context } from "./db";
-import { draft, draftSchema, review, short, uuid, note } from "./catalogue";
+import { draft, draftSchema, review, short, uuid, note, requirePublicPermission } from "./catalogue";
 import { imports } from "./imports";
 import {
   optionalColumns,
@@ -30,8 +30,15 @@ export async function act(
   if (op === "approve-media") {
     platform(ctx, "verifier");
     const id = uuid.parse(f.id);
+    const evidence = await db.query<{ licence: string }>(
+      "SELECT m.licence FROM part_media m JOIN parts p ON p.id=m.part_id WHERE m.id=$1 AND p.reviewer=$2 AND m.contributor<>$2 AND m.approved_at IS NULL AND p.state IN ('under_review','verified','published')",
+      [id, ctx.user],
+    );
+    if (!evidence.rowCount)
+      throw new Problem(403, "Assigned independent reviewer required");
+    requirePublicPermission(evidence.rows[0].licence);
     const result = await db.query(
-      "UPDATE part_media m SET approved_at=now(),reviewer=$2 FROM parts p WHERE m.part_id=p.id AND m.id=$1 AND p.state='under_review' AND p.reviewer=$2 AND m.contributor<>$2 RETURNING m.id",
+      "UPDATE part_media m SET approved_at=now(),reviewer=$2 FROM parts p WHERE m.part_id=p.id AND m.id=$1 AND p.state IN ('under_review','verified','published') AND p.reviewer=$2 AND m.contributor<>$2 AND m.approved_at IS NULL RETURNING m.id",
       [id, ctx.user],
     );
     if (!result.rowCount)
