@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { epcRegion, type EpcItem } from "@/modules/epc/schema";
+import { readCropPackage } from "@/modules/epc/crop-package";
 import { readRegionSuggestions } from "@/modules/epc/read-regions";
 import { send } from "./Forms";
 
@@ -48,6 +49,7 @@ export function EpcCropEditor({
   org,
   id,
   revision,
+  imageSha256,
   image,
   items,
   initialItem,
@@ -57,6 +59,7 @@ export function EpcCropEditor({
   org: string;
   id: string;
   revision: string;
+  imageSha256: string;
   image: string;
   items: EpcItem[];
   initialItem: string;
@@ -67,6 +70,7 @@ export function EpcCropEditor({
   const [selected, setSelected] = useState(initialItem);
   const [changes, setChanges] = useState<Regions>({});
   const [suggestions, setSuggestions] = useState<Record<string, Region>>({});
+  const [notes, setNotes] = useState<Record<string, string>>({});
   const [checked, setChecked] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -93,6 +97,7 @@ export function EpcCropEditor({
     setBusy(true);
     setMessage("");
     setSuggestions({});
+    setNotes({});
     setChecked([]);
     try {
       // Each occurrence is a separate anchor; keep one candidate per
@@ -202,6 +207,50 @@ export function EpcCropEditor({
       <button className="button secondary" disabled={busy} onClick={suggest}>
         Suggest missing component images
       </button>
+      <label>
+        Import prepared component crops (JSON)
+        <input
+          type="file"
+          accept=".json,application/json"
+          disabled={busy}
+          onChange={async (event) => {
+            const file = event.target.files?.[0];
+            event.target.value = "";
+            if (!file) return;
+            setBusy(true);
+            try {
+              if (file.size > 200000)
+                throw Error("Crop package exceeds 200 KB");
+              const result = readCropPackage(
+                await file.text(),
+                id,
+                imageSha256,
+                items.map((item) => ({
+                  ...item,
+                  region: regionFor(item) ?? undefined,
+                })),
+              );
+              setSuggestions(result.suggestions);
+              setNotes(result.notes);
+              setChecked([]);
+              setMessage(
+                Object.keys(result.suggestions).length +
+                  " imported candidates; " +
+                  result.skipped +
+                  " existing crops preserved. Review before accepting.",
+              );
+            } catch (err) {
+              setMessage(err instanceof Error ? err.message : "Import failed");
+            } finally {
+              setBusy(false);
+            }
+          }}
+        />
+      </label>
+      <p>
+        Packages must match this exact assembly and saved source image.
+        Importing never changes existing crops or markers.
+      </p>
       {pending.length > 0 && (
         <details open>
           <summary>Review {pending.length} crop suggestions</summary>
@@ -223,6 +272,7 @@ export function EpcCropEditor({
                 Reference {item} ·{" "}
                 {items.find((entry) => entry.item === item)?.name}
               </label>
+              {notes[item] && <p>{notes[item]}</p>}
               <ComponentCrop
                 image={image}
                 region={suggestions[item]}
