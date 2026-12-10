@@ -83,7 +83,12 @@ test("bulk review preserves independent evidence, rights and atomic publication"
     ).toBe(403);
     expect(
       (
-        await post(author.c, path, batch("submitted", { confirmed: false }), org)
+        await post(
+          author.c,
+          path,
+          batch("submitted", { confirmed: false }),
+          org,
+        )
       ).status(),
     ).toBe(400);
     const context = await browser.newContext({
@@ -100,11 +105,19 @@ test("bulk review preserves independent evidence, rights and atomic publication"
           "#review",
       );
       const panel = page.getByRole("region", { name: "Bulk technical review" });
-      await expect(panel.getByText("2 eligible records for this action.")).toBeVisible();
-      await panel.getByRole("button", { name: "Select all eligible records" }).click();
+      await expect(
+        panel.getByText("2 eligible records for this action."),
+      ).toBeVisible();
+      await panel
+        .getByRole("button", { name: "Select all eligible records" })
+        .click();
       await panel.getByLabel(/I confirm this action/).check();
-      await panel.getByRole("button", { name: "Submit drafts", exact: true }).click();
-      await expect(panel.getByText("2 master records updated to submitted.")).toBeVisible();
+      await panel
+        .getByRole("button", { name: "Submit drafts", exact: true })
+        .click();
+      await expect(
+        panel.getByText("2 master records updated to submitted."),
+      ).toBeVisible();
     } finally {
       await context.close();
     }
@@ -149,12 +162,12 @@ test("bulk review preserves independent evidence, rights and atomic publication"
       batch("published", { entries: [{ id: publicPart.id }] }),
       org,
     );
-    expect((await reviewer.c.get("/api/v1/parts/" + publicPart.id)).status()).toBe(
-      200,
-    );
-    expect((await reviewer.c.get("/api/v1/parts/" + privatePart.id)).status()).toBe(
-      404,
-    );
+    expect(
+      (await reviewer.c.get("/api/v1/parts/" + publicPart.id)).status(),
+    ).toBe(200);
+    expect(
+      (await reviewer.c.get("/api/v1/parts/" + privatePart.id)).status(),
+    ).toBe(404);
   } finally {
     await db.end();
     await author.c.dispose();
