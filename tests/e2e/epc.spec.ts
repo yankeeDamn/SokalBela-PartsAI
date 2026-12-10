@@ -241,9 +241,9 @@ test("private EPC links existing parts and rejects other workspaces", async ({
     expect(bulkAfter.image.equals(bulkBefore.image)).toBe(true);
     expect(bulkAfter.revision).toBe(bulkBefore.revision);
     expect(bulkAfter.published_at).toBeNull();
-    expect((await outsider.c.get("/api/v1/parts/" + createdMaster)).status()).toBe(
-      404,
-    );
+    expect(
+      (await outsider.c.get("/api/v1/parts/" + createdMaster)).status(),
+    ).toBe(404);
 
     expect(
       (
