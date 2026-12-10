@@ -21,6 +21,7 @@ import { manufacturerManagement } from "./manufacturer-management";
 import { managePart } from "./parts-management";
 import { directPublish } from "./direct-publication";
 import { epcAction } from "./epc";
+import { bulkReview } from "./bulk-review";
 export async function act(
   ctx: Context,
   op: string,
@@ -28,6 +29,7 @@ export async function act(
 ) {
   const { db, org } = ctx;
   if (op === "epc") return epcAction(ctx, f);
+  if (op === "bulk-review") return bulkReview(ctx, f);
   if (op === "manage-category") return categoryManagement(ctx, f);
   if (op === "manage-manufacturer") return manufacturerManagement(ctx, f);
   if (op === "manage-part") return managePart(ctx, f);
@@ -96,7 +98,7 @@ export async function act(
 }
 export const quoteProjection = `q.id,q.rfq_id,q.supplier,s.name AS supplier_name,s.verified AS supplier_verified,q.unit_paise,q.quantity AS available_quantity,r.quantity AS requested_quantity,q.tax_bps,q.discount_bps,q.shipping_paise,q.currency,
  round(q.unit_paise::numeric*r.quantity*(1-q.discount_bps::numeric/10000)*(1+q.tax_bps::numeric/10000))+q.shipping_paise AS total_paise,q.valid_until,q.delivery_days,q.warranty,q.terms`;
-export async function snapshot(user: string, org: string) {
+export async function snapshot(user: string, org: string, assembly?: string) {
   return asMember(user, org, async (ctx) => {
     const { db } = ctx;
     const admin = ctx.grants.some((r) => ["admin", "catalogue"].includes(r));
@@ -112,8 +114,8 @@ export async function snapshot(user: string, org: string) {
         [org, user],
       ),
       parts: await list(
-        "SELECT id,name,original_number,state,reviewer,contributor,source,permission,owner_org FROM parts WHERE state<>'published' AND (owner_org=$1 OR reviewer=$2 OR platform_access('catalogue')) ORDER BY created_at DESC LIMIT 50",
-        [org, user],
+        "SELECT p.id,p.name,p.original_number,p.state,p.reviewer,p.contributor,p.source,p.permission,p.owner_org,m.name AS manufacturer,c.name AS category FROM parts p JOIN manufacturers m ON m.id=p.manufacturer_id JOIN categories c ON c.id=p.category_id WHERE p.state<>'published' AND (p.owner_org=$1 OR p.reviewer=$2 OR platform_access('catalogue')) AND ($3='' OR strpos(p.source,' · Assembly '||$3||' · Item ')>0) ORDER BY p.created_at DESC LIMIT 50",
+        [org, user, assembly ?? ""],
       ),
       listings: await list(
         "SELECT l.id,p.name,l.stock,l.unit_paise,l.updated_at FROM listings l JOIN parts p ON p.id=l.part_id WHERE supplier=$1 ORDER BY updated_at DESC LIMIT 50",
