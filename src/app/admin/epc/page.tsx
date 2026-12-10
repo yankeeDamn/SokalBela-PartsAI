@@ -281,11 +281,7 @@ export default async function EpcPage({
       {selected && !selected.draft && (
         <div id="epc-inspect">
           <p className="kicker">2. Map &amp; inspect</p>
-          <EpcViewer
-            key={selected.id + ":" + selected.revision}
-            org={org.id}
-            assembly={selected}
-          />
+          <EpcViewer key={selected.id} org={org.id} assembly={selected} />
         </div>
       )}
       {selected && !selected.archived && (
