@@ -169,6 +169,82 @@ test("private EPC links existing parts and rejects other workspaces", async ({
       "INSERT INTO platform_roles(user_id,role) VALUES($1,'admin')",
       [outsider.id],
     );
+    const bulkNumber = "00-" + randomUUID();
+    const conflictNumber = "CONFLICT-" + randomUUID();
+    const bulkItems = [
+      { ...items[0], item: "1", number: bulkNumber },
+      { ...items[0], item: "2", number: conflictNumber },
+      { ...items[1], item: "3", number: conflictNumber },
+    ];
+    const bulkId = (
+      await success(
+        admin.c,
+        path,
+        { ...payload, title: "Bulk master fixture", items: bulkItems },
+        org,
+      )
+    ).id;
+    const bulkBefore = (
+      await db.query(
+        "SELECT items,image,updated_at::text AS revision FROM epc_assemblies WHERE id=$1",
+        [bulkId],
+      )
+    ).rows[0];
+    const bulk = {
+      operation: "create-master-drafts",
+      id: bulkId,
+      revision: bulkBefore.revision,
+      reviewed: true,
+      permission: "Internal testing",
+      entries: [{ item: "1", category }],
+    };
+    expect((await post(outsider.c, path, bulk, otherOrg)).status()).toBe(404);
+    expect(
+      (await post(admin.c, path, { ...bulk, reviewed: false }, org)).status(),
+    ).toBe(400);
+    expect(
+      (
+        await post(
+          admin.c,
+          path,
+          { ...bulk, entries: [{ item: "2", category }] },
+          org,
+        )
+      ).status(),
+    ).toBe(409);
+    const draftResult = await success(admin.c, path, bulk, org);
+    expect(draftResult.created).toHaveLength(1);
+    const createdMaster = draftResult.created[0].id;
+    const savedMaster = (
+      await db.query(
+        "SELECT original_number,name,state,owner_org,specifications FROM parts WHERE id=$1",
+        [createdMaster],
+      )
+    ).rows[0];
+    expect(savedMaster).toEqual({
+      original_number: bulkNumber,
+      name: bulkItems[0].name,
+      state: "draft",
+      owner_org: org,
+      specifications: {},
+    });
+    const replay = await success(admin.c, path, bulk, org);
+    expect(replay.created).toHaveLength(0);
+    expect(replay.skipped).toBe(1);
+    const bulkAfter = (
+      await db.query(
+        "SELECT items,image,published_at,updated_at::text AS revision FROM epc_assemblies WHERE id=$1",
+        [bulkId],
+      )
+    ).rows[0];
+    expect(bulkAfter.items).toEqual(bulkBefore.items);
+    expect(bulkAfter.image.equals(bulkBefore.image)).toBe(true);
+    expect(bulkAfter.revision).toBe(bulkBefore.revision);
+    expect(bulkAfter.published_at).toBeNull();
+    expect((await outsider.c.get("/api/v1/parts/" + createdMaster)).status()).toBe(
+      404,
+    );
+
     expect(
       (
         await post(outsider.c, path, { operation: "archive", id }, otherOrg)
