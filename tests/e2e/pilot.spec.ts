@@ -349,6 +349,7 @@ test("independent identities, governed import, supplier matching and idempotent 
       part,
       quantity: 2,
       region: "Fixture Region",
+      requirements: "Final procurement fixture",
     });
     expect(await invitees(rfq.id)).toEqual([seller.org, other.org].sort());
     const offer = {
@@ -373,7 +374,40 @@ test("independent identities, governed import, supplier matching and idempotent 
           await send(seller.c, "/api/v1/workspace/quote", invalid, seller.org)
         ).status(),
       ).toBe(409);
-    const quote = await seller.act("quote", offer);
+    const quoteContext = await page.context().browser()!.newContext({
+      baseURL,
+      storageState: await seller.c.storageState(),
+    });
+    let quote: { id: string };
+    try {
+      const quotePage = await quoteContext.newPage();
+      await quotePage.goto(
+        "/operations/?org=" + seller.org + "&section=quotations",
+      );
+      const card = quotePage
+        .locator("#quotations article")
+        .filter({ hasText: "Final procurement fixture" });
+      await card.getByLabel("Unit price (₹)").fill("100");
+      await card.getByLabel("Available quantity").fill("5");
+      await card.getByLabel("GST (%)").fill("18");
+      await card.getByLabel("Discount (%)").fill("10");
+      await card.getByLabel("Shipping charge (₹)").fill("5");
+      await card.getByLabel("Valid through").fill(offer.valid);
+      await card.getByLabel("Delivery in days").fill("2");
+      await card.getByLabel("Warranty terms").fill(offer.warranty);
+      await card.getByLabel("Payment terms").fill(offer.terms);
+      const submitted = quotePage.waitForResponse(
+        (response) =>
+          response.url().endsWith("/api/v1/workspace/quote") &&
+          response.request().method() === "POST",
+      );
+      await card.getByRole("button", { name: "Submit quotation" }).click();
+      const response = await submitted;
+      expect(response.ok()).toBe(true);
+      quote = await response.json();
+    } finally {
+      await quoteContext.close();
+    }
     const competing = await (
       await other.c.get("/api/v1/rfqs/" + rfq.id + "/quotes", {
         headers: { "x-organization": other.org },
@@ -386,6 +420,8 @@ test("independent identities, governed import, supplier matching and idempotent 
       })
     ).json();
     expect(comparison[0].total_paise).toBe("21740");
+    expect(Number(comparison[0].discount_bps)).toBe(1000);
+    expect(Number(comparison[0].unit_paise)).toBe(10000);
     const rival = await other.act("quote", { ...offer, unit: 12000 });
     await owner.query(
       "UPDATE quotations SET valid_until='2000-01-01' WHERE id=$1",
