@@ -94,9 +94,7 @@ export default async function Workspace({
             : { org: id },
     ) +
     (quoteParams ? "#rfq" : p.section === "capture" ? "#capture" : "");
-  const assembly = uuid.safeParse(p.assembly).success
-    ? p.assembly
-    : undefined;
+  const assembly = uuid.safeParse(p.assembly).success ? p.assembly : undefined;
   const data = org ? await snapshot(user.id, org, assembly) : null;
   const owner = data?.role === "owner",
     supplier = data?.kind === "supplier",
@@ -623,14 +621,21 @@ export default async function Workspace({
           >
             {assembly && (
               <div className="actions flex-wrap">
-                <p>Showing master records imported from the selected assembly.</p>
-                <Link href={"/operations/?org=" + org + "&section=review#review"}>
+                <p>
+                  Showing master records imported from the selected assembly.
+                </p>
+                <Link
+                  href={"/operations/?org=" + org + "&section=review#review"}
+                >
                   Show all master records
                 </Link>
                 {data.grants.includes("admin") && (
                   <Link
                     href={
-                      "/admin/epc/?org=" + org + "&assembly=" + assembly +
+                      "/admin/epc/?org=" +
+                      org +
+                      "&assembly=" +
+                      assembly +
                       "#epc-release"
                     }
                   >
