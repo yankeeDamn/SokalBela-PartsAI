@@ -89,6 +89,32 @@ describe("region suggestions", () => {
     ).toEqual({});
   });
 
+
+  it("proposes smaller isolated shapes only in detail mode", () => {
+    const size = 200;
+    const pixels = new Uint8ClampedArray(size * size * 4).fill(255);
+    for (let y = 80; y < 84; y++) {
+      for (let x = 80; x < 90; x++) {
+        const i = (y * size + x) * 4;
+        pixels[i] = pixels[i + 1] = pixels[i + 2] = 0;
+      }
+    }
+    const anchors = [{ item: "1", point: { x: 42, y: 41 } }];
+    expect(suggestRegions(pixels, size, size, anchors)).toEqual({});
+    expect(suggestRegions(pixels, size, size, anchors, "detail")).toEqual({
+      "1": { x: 40, y: 40, width: 5, height: 2 },
+    });
+    expect(
+      suggestRegions(
+        pixels,
+        size,
+        size,
+        [...anchors, { item: "2", point: { x: 43, y: 41 } }],
+        "detail",
+      ),
+    ).toEqual({});
+  });
+
   it("keeps existing crops and points and only accepts selected crops", () => {
     const region = { x: 10, y: 30, width: 20, height: 20 };
     const point = { x: 1, y: 2 };
