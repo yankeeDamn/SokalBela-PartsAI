@@ -1,4 +1,5 @@
 import { DirectPublication } from "@/components/pilot/DirectPublication";
+import { BulkReview } from "@/components/pilot/BulkReview";
 import { Media } from "@/components/pilot/Media";
 import { PublishedPartPicker } from "@/components/PublishedPartPicker";
 import { Capture } from "@/components/pilot/Capture";
@@ -49,6 +50,7 @@ export default async function Workspace({
     section?: string;
     region?: string;
     marking?: string;
+    assembly?: string;
   }>;
 }) {
   const user = await currentUser();
@@ -87,10 +89,15 @@ export default async function Workspace({
         ? { ...quoteParams, org: id, section: "rfq" }
         : p.section === "capture"
           ? { org: id, section: "capture", marking }
-          : { org: id },
+          : p.section === "review" && p.assembly
+            ? { org: id, section: "review", assembly: p.assembly }
+            : { org: id },
     ) +
     (quoteParams ? "#rfq" : p.section === "capture" ? "#capture" : "");
-  const data = org ? await snapshot(user.id, org) : null;
+  const assembly = uuid.safeParse(p.assembly).success
+    ? p.assembly
+    : undefined;
+  const data = org ? await snapshot(user.id, org, assembly) : null;
   const owner = data?.role === "owner",
     supplier = data?.kind === "supplier",
     admin = data?.grants.some((g) => ["catalogue", "admin"].includes(g)),
@@ -614,6 +621,31 @@ export default async function Workspace({
             id="review"
             open={p.section === "review" || undefined}
           >
+            {assembly && (
+              <div className="actions flex-wrap">
+                <p>Showing master records imported from the selected assembly.</p>
+                <Link href={"/operations/?org=" + org + "&section=review#review"}>
+                  Show all master records
+                </Link>
+                {data.grants.includes("admin") && (
+                  <Link
+                    href={
+                      "/admin/epc/?org=" + org + "&assembly=" + assembly +
+                      "#epc-release"
+                    }
+                  >
+                    Return to assembly publication
+                  </Link>
+                )}
+              </div>
+            )}
+            <BulkReview
+              org={org}
+              user={user.id}
+              grants={data.grants}
+              rows={data.parts}
+              reviewers={data.reviewers}
+            />
             {!data.parts.length && <p>No drafts or reviews available.</p>}
             {data.parts.map((r) => (
               <article key={r.id}>
