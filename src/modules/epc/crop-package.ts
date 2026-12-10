@@ -33,8 +33,10 @@ export function readCropPackage(
     throw Error("Crop package belongs to a different assembly or image");
   const byItem = new Map(items.map((item) => [item.item, item]));
   const seen = new Set<string>();
-  const suggestions: Record<string, NonNullable<EpcItem["region"]>> =
-    Object.create(null);
+  const suggestions: Record<
+    string,
+    NonNullable<EpcItem["region"]>
+  > = Object.create(null);
   const notes: Record<string, string> = Object.create(null);
   let skipped = 0;
   for (const entry of data.regions) {
