@@ -44,9 +44,7 @@ export function masterCandidates(
     if (!normalized) {
       status = "missing";
       reason = "Missing or invalid printed part number";
-    } else if (
-      group.some((i) => !sameName(i.name) || !sameNumber(i.number))
-    ) {
+    } else if (group.some((i) => !sameName(i.name) || !sameNumber(i.number))) {
       status = "conflict";
       reason = "Conflicting printed numbers or descriptions in this assembly";
     } else if (matches.length) {
@@ -75,7 +73,10 @@ export function masterCandidates(
   });
 }
 
-export function suggestedCategory(name: string, categories: { id: string; name: string }[]) {
+export function suggestedCategory(
+  name: string,
+  categories: { id: string; name: string }[],
+) {
   const rules: [RegExp, string[]][] = [
     [/\b(?:washer|nut|bolt|fastener)\b/i, ["Fasteners", "Nuts and bolts"]],
     [/\b(?:bush|polybush)\b/i, ["Suspension bushes"]],
@@ -85,5 +86,9 @@ export function suggestedCategory(name: string, categories: { id: string; name: 
   ];
   const rule = rules.find(([pattern]) => pattern.test(name));
   if (!rule) return "";
-  return categories.find((c) => rule[1].some((n) => n.toLowerCase() === c.name.toLowerCase()))?.id ?? "";
+  return (
+    categories.find((c) =>
+      rule[1].some((n) => n.toLowerCase() === c.name.toLowerCase()),
+    )?.id ?? ""
+  );
 }
