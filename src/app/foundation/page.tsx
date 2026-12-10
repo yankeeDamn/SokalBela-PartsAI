@@ -197,7 +197,7 @@ export default async function FoundationCentre({
             <p>{r.public_source}</p>
             {data.verifier &&
               !r.approved_at &&
-              r.state === "under_review" &&
+              ["under_review", "verified", "published"].includes(r.state) &&
               r.reviewer === user.id &&
               r.contributor !== user.id &&
               task("approve-claim", "Approve evidence claim", [], { id: r.id })}
