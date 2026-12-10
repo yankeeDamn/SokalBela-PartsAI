@@ -274,7 +274,9 @@ export async function epcAction(
     );
     if (
       byItem.size !== changes.length ||
-      changes.some((change) => !original.some((item) => item.item === change.item))
+      changes.some(
+        (change) => !original.some((item) => item.item === change.item),
+      )
     )
       throw new Problem(400, "Use unique existing component references");
     const items = original.map((item) =>
