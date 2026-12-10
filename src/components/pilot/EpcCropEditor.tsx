@@ -52,6 +52,7 @@ export function EpcCropEditor({
   items,
   initialItem,
   onClose,
+  onSaved,
 }: {
   org: string;
   id: string;
@@ -60,6 +61,7 @@ export function EpcCropEditor({
   items: EpcItem[];
   initialItem: string;
   onClose: () => void;
+  onSaved: (changes: Regions) => void;
 }) {
   const router = useRouter();
   const [selected, setSelected] = useState(initialItem);
@@ -157,9 +159,8 @@ export function EpcCropEditor({
         },
         org,
       );
+      onSaved(changes);
       router.refresh();
-      setMessage("Saved component images. Marker positions unchanged.");
-      // Stay disabled until the refreshed revision remounts the viewer.
     } catch (err) {
       setMessage(err instanceof Error ? err.message : "Save failed");
       setBusy(false);
