@@ -330,8 +330,11 @@ export default async function EpcPage({
               <Link
                 className="button primary"
                 href={
-                  "/operations/" + scope +
-                  "&section=review&assembly=" + selected.id + "#review"
+                  "/operations/" +
+                  scope +
+                  "&section=review&assembly=" +
+                  selected.id +
+                  "#review"
                 }
               >
                 Bulk verify and publish master parts
