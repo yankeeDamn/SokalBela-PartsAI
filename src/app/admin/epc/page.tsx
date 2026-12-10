@@ -325,6 +325,24 @@ export default async function EpcPage({
             </small>
           </div>
           <p>Display rights and mappings still require manual confirmation.</p>
+          {!selected.draft && !selected.published && (
+            <div className="actions flex-wrap">
+              <Link
+                className="button primary"
+                href={
+                  "/operations/" + scope +
+                  "&section=review&assembly=" + selected.id + "#review"
+                }
+              >
+                Bulk verify and publish master parts
+              </Link>
+              <p>
+                Submit drafts, assign an independent reviewer, record evidence
+                and publish verified records. Return here to release the
+                interactive assembly.
+              </p>
+            </div>
+          )}
           {!selected.published && !selected.draft && (
             <a className="button secondary" href="#epc-master-drafts">
               Bulk create master parts
