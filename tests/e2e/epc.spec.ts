@@ -212,6 +212,45 @@ test("private EPC links existing parts and rejects other workspaces", async ({
         )
       ).status(),
     ).toBe(409);
+    const bulkContext = await browser.newContext({
+      storageState: await admin.c.storageState(),
+      viewport: { width: 390, height: 844 },
+    });
+    try {
+      const page = await bulkContext.newPage();
+      await page.goto("/admin/epc/?org=" + org + "&assembly=" + bulkId);
+      const editor = page.locator("#epc-master-drafts");
+      await editor
+        .getByRole("button", { name: "Select up to 50 ready candidates" })
+        .click();
+      const create = editor.getByRole("button", {
+        name: "Create selected master drafts",
+      });
+      await expect(
+        editor.getByText("Choose categories for references: 1"),
+      ).toBeVisible();
+      await expect(create).toBeDisabled();
+      await editor
+        .getByLabel("Category for selected components without a category")
+        .selectOption(category);
+      await editor
+        .getByRole("button", { name: "Assign category to missing selections" })
+        .click();
+      await expect(
+        editor.getByLabel("Category for item 1", { exact: true }),
+      ).toHaveValue(category);
+      await editor
+        .getByLabel("Documented usage permission for selected master records")
+        .fill("Internal testing");
+      await editor.getByLabel(/I checked the source identities/).check();
+      await expect(create).toBeEnabled();
+      await editor
+        .getByLabel("Category for item 1", { exact: true })
+        .selectOption("");
+      await expect(create).toBeDisabled();
+    } finally {
+      await bulkContext.close();
+    }
     const draftResult = await success(admin.c, path, bulk, org);
     expect(draftResult.created).toHaveLength(1);
     const createdMaster = draftResult.created[0].id;
