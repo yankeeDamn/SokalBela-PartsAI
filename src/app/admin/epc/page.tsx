@@ -285,16 +285,19 @@ export default async function EpcPage({
           <EpcViewer key={selected.id} org={org.id} assembly={selected} />
         </div>
       )}
-      {selected && !selected.archived && !selected.published && !selected.draft && (
-        <EpcBulkMasters
-          key={selected.id + ":" + selected.revision}
-          org={org.id}
-          id={selected.id}
-          revision={selected.revision}
-          candidates={selected.masterCandidates}
-          categories={selected.categories}
-        />
-      )}
+      {selected &&
+        !selected.archived &&
+        !selected.published &&
+        !selected.draft && (
+          <EpcBulkMasters
+            key={selected.id + ":" + selected.revision}
+            org={org.id}
+            id={selected.id}
+            revision={selected.revision}
+            candidates={selected.masterCandidates}
+            categories={selected.categories}
+          />
+        )}
       {selected && !selected.archived && (
         <section className="workspace-panel" id="epc-release">
           <p className="kicker">3. Review &amp; publish</p>
