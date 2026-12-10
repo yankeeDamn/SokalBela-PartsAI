@@ -507,7 +507,7 @@ test("private EPC links existing parts and rejects other workspaces", async ({
       ).status(),
     ).toBe(409);
     expect((await post(admin.c, path, release, org)).status()).toBe(409);
-    const extra = async (name: string) => {
+    const extra = async (name: string, rights = "Internal testing") => {
       const number = "EPC-" + randomUUID();
       const record = await success(
         admin.c,
@@ -519,13 +519,16 @@ test("private EPC links existing parts and rejects other workspaces", async ({
           number,
           name,
           source: "Fixture source",
-          permission: "Internal testing",
+          permission: rights,
         },
         org,
       );
       return { id: record.id, number, name };
     };
-    const second = await extra("Fixture second published component");
+    const second = await extra(
+      "Fixture second published component",
+      permission,
+    );
     const hidden = await extra("Private component must not leak");
     const placeholder = await extra("Placeholder permission must not leak");
     const publish = async (partId: string) =>
@@ -540,7 +543,36 @@ test("private EPC links existing parts and rejects other workspaces", async ({
         org,
       );
     await publish(part);
-    await publish(second.id);
+    const reviewPath = "/api/v1/workspace/review";
+    await success(
+      admin.c,
+      reviewPath,
+      { id: second.id, step: "submitted" },
+      org,
+    );
+    await success(
+      admin.c,
+      reviewPath,
+      { id: second.id, step: "under_review", reviewer: outsider.id },
+      org,
+    );
+    await success(
+      outsider.c,
+      reviewPath,
+      {
+        id: second.id,
+        step: "verified",
+        evidence: "Disposable fixture independently reviewed",
+      },
+      otherOrg,
+    );
+    await success(
+      admin.c,
+      reviewPath,
+      { id: second.id, step: "published" },
+      org,
+    );
+
     // Simulate an older invalid publication on the disposable database only.
     await db.query(
       "UPDATE parts SET state='published',permission='PUBLISH',reviewed_at=now() WHERE id=$1",
@@ -661,6 +693,82 @@ test("private EPC links existing parts and rejects other workspaces", async ({
     } finally {
       await customer.close();
     }
+    // New image evidence never changes the published part identity or mapping.
+    const imageUpload = (rights: string) =>
+      admin.c.post("/api/media", {
+        headers: {
+          origin,
+          "content-type": "image/png",
+          "x-organization": org,
+          "x-part": second.id,
+          "x-view": "front",
+          "x-source": "Disposable photograph fixture",
+          "x-rights": rights,
+        },
+        data: Buffer.from(payload.image, "base64"),
+      });
+    const firstPhoto = await imageUpload(permission);
+    expect(firstPhoto.status()).toBe(201);
+    const firstPhotoId = (await firstPhoto.json()).id;
+    const approvePath = "/api/v1/workspace/approve-media";
+    expect(
+      (await outsider.c.get("/api/media/" + firstPhotoId)).status(),
+    ).toBe(404);
+    expect(
+      (await post(admin.c, approvePath, { id: firstPhotoId }, org)).status(),
+    ).toBe(403);
+    await success(outsider.c, approvePath, { id: firstPhotoId }, otherOrg);
+    const secondPhoto = await imageUpload(permission);
+    expect(secondPhoto.status()).toBe(201);
+    const secondPhotoId = (await secondPhoto.json()).id;
+    expect(
+      (await outsider.c.get("/api/media/" + secondPhotoId)).status(),
+    ).toBe(404);
+    const photoContext = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+    });
+    try {
+      const page = await photoContext.newPage();
+      const photoName = "Approved component image: " + second.name;
+      const photoPage = publicPath + "?part=" + second.id;
+      await page.goto(photoPage);
+      await expect(page.getByRole("img", { name: photoName })).toHaveAttribute(
+        "src",
+        "/api/media/" + firstPhotoId,
+      );
+      await success(outsider.c, approvePath, { id: secondPhotoId }, otherOrg);
+      await page.reload();
+      await expect(page.getByRole("img", { name: photoName })).toHaveAttribute(
+        "src",
+        "/api/media/" + secondPhotoId,
+      );
+      await expect(page.getByLabel("Other approved images")).toBeVisible();
+      await page.getByLabel("Other approved images").selectOption(firstPhotoId);
+      await expect(page.getByRole("img", { name: photoName })).toHaveAttribute(
+        "src",
+        "/api/media/" + firstPhotoId,
+      );
+      await page.getByRole("button", { name: "Show source crop" }).click();
+      await expect(
+        page.getByRole("img", {
+          name: "Magnified diagram region for " + second.name,
+        }),
+      ).toBeVisible();
+    } finally {
+      await photoContext.close();
+    }
+    const privatePhoto = await imageUpload("Internal testing");
+    expect(privatePhoto.status()).toBe(201);
+    expect(
+      (
+        await post(
+          outsider.c,
+          approvePath,
+          { id: (await privatePhoto.json()).id },
+          otherOrg,
+        )
+      ).status(),
+    ).toBe(409);
     // Replacement preserves identities, withdraws release and is tenant scoped.
     const revision = (
       await db.query(
