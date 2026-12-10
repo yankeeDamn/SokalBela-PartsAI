@@ -711,9 +711,9 @@ test("private EPC links existing parts and rejects other workspaces", async ({
     expect(firstPhoto.status()).toBe(201);
     const firstPhotoId = (await firstPhoto.json()).id;
     const approvePath = "/api/v1/workspace/approve-media";
-    expect(
-      (await outsider.c.get("/api/media/" + firstPhotoId)).status(),
-    ).toBe(404);
+    expect((await outsider.c.get("/api/media/" + firstPhotoId)).status()).toBe(
+      404,
+    );
     expect(
       (await post(admin.c, approvePath, { id: firstPhotoId }, org)).status(),
     ).toBe(403);
@@ -721,9 +721,9 @@ test("private EPC links existing parts and rejects other workspaces", async ({
     const secondPhoto = await imageUpload(permission);
     expect(secondPhoto.status()).toBe(201);
     const secondPhotoId = (await secondPhoto.json()).id;
-    expect(
-      (await outsider.c.get("/api/media/" + secondPhotoId)).status(),
-    ).toBe(404);
+    expect((await outsider.c.get("/api/media/" + secondPhotoId)).status()).toBe(
+      404,
+    );
     const photoContext = await browser.newContext({
       viewport: { width: 390, height: 844 },
     });
