@@ -7,6 +7,7 @@ import {
   epcPoint,
   epcRegion,
   type EpcLink,
+  type EpcMedia,
 } from "@/modules/epc/schema";
 import { note, requirePublicPermission, uuid } from "./catalogue";
 import { audit, platform, Problem, type Context } from "./db";
@@ -507,8 +508,14 @@ export async function epcData(ctx: Context, requested?: string) {
   const items = epcItems.parse(selected.items);
   const numbers = items.map((i) => i.number.toLowerCase()).filter(Boolean);
   const matches = (
-    await ctx.db.query<EpcLink & { permission: string | null }>(
-      "SELECT p.id,p.name,p.original_number,p.state,p.specifications,p.source,p.permission,c.name AS category FROM parts p JOIN categories c ON c.id=p.category_id WHERE p.owner_org=$1 AND p.manufacturer_id=$2 AND lower(p.original_number)=ANY($3::text[])",
+    await ctx.db.query<
+      EpcLink & {
+        permission: string | null;
+        reviewer: string | null;
+        contributor: string;
+      }
+    >(
+      "SELECT p.id,p.name,p.original_number,p.state,p.specifications,p.source,p.permission,p.reviewer,p.contributor,c.name AS category FROM parts p JOIN categories c ON c.id=p.category_id WHERE p.owner_org=$1 AND p.manufacturer_id=$2 AND lower(p.original_number)=ANY($3::text[])",
       [ctx.org, selected.manufacturer_id, numbers],
     )
   ).rows;
@@ -519,12 +526,36 @@ export async function epcData(ctx: Context, requested?: string) {
     if (group) group.push(match);
     else byNumber.set(number, [match]);
   }
+  const media = (
+    await ctx.db.query<EpcMedia & { part_id: string }>(
+      "SELECT id,part_id,view_type,attribution,licence,illustrative,approved_at IS NOT NULL AS approved FROM part_media WHERE owner_org=$1 AND part_id=ANY($2::uuid[]) ORDER BY part_id,approved_at IS NULL,illustrative,approved_at DESC NULLS LAST,created_at DESC,id",
+      [ctx.org, matches.map((part) => part.id)],
+    )
+  ).rows;
+  const categories = (
+    await ctx.db.query<{ id: string; name: string }>(
+      "SELECT id,name FROM categories WHERE archived_at IS NULL ORDER BY name",
+    )
+  ).rows;
+  const photoRole = [
+    "owner",
+    "inventory",
+    "annotator",
+    "manufacturer_rep",
+    "org_admin",
+  ].includes(ctx.role);
   const links = items.map((i) => {
     const candidates = byNumber.get(i.number.toLowerCase()) ?? [];
     return {
       item: i.item,
       part: candidates.length === 1 ? candidates[0] : null,
       ambiguous: candidates.length > 1,
+      identityConflict: items.some(
+        (other) =>
+          Boolean(i.number) &&
+          other.number.toLowerCase() === i.number.toLowerCase() &&
+          other.name.toLowerCase() !== i.name.toLowerCase(),
+      ),
     };
   });
   const readiness = links.map((link) => {
@@ -550,6 +581,8 @@ export async function epcData(ctx: Context, requested?: string) {
       title: String(selected.title),
       revision: String(selected.revision),
       imageSha256: String(selected.image_sha256),
+      manufacturerId: String(selected.manufacturer_id),
+      categories,
       replacementReady,
       draftReady,
       deletionReady,
@@ -564,6 +597,17 @@ export async function epcData(ctx: Context, requested?: string) {
       items,
       links: links.map(({ part, ...link }) => ({
         ...link,
+        media: part ? media.filter((m) => m.part_id === part.id) : [],
+        canUpload: Boolean(
+          photoRole &&
+            part &&
+            ((["draft", "needs_correction"].includes(part.state) &&
+              part.contributor === ctx.user) ||
+              (["verified", "published"].includes(part.state) &&
+                part.reviewer &&
+                part.reviewer !== part.contributor &&
+                part.reviewer !== ctx.user)),
+        ),
         part: part
           ? {
               id: part.id,
