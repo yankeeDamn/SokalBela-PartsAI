@@ -6,7 +6,7 @@ test("independent identities, governed import, supplier matching and idempotent 
   page,
 }, info) => {
   test.skip(info.project.name !== "desktop", "One database workflow per run");
-  test.setTimeout(90000);
+  test.setTimeout(150000);
   const url = new URL(process.env.MIGRATION_DATABASE_URL!);
   if (
     !["127.0.0.1", "localhost"].includes(url.hostname) ||
@@ -291,22 +291,89 @@ test("independent identities, governed import, supplier matching and idempotent 
     } finally {
       await directory.dispose();
     }
+    // Matching must exclude insufficient, stale, unverified and wrong-region stock.
+    await other.act("listing", { part, stock: 1, price: 10000 });
+    const insufficient = await admin.act("rfq", {
+      part,
+      quantity: 2,
+      region: "Fixture Region",
+    });
+    const invitees = async (id: string) =>
+      (
+        await owner.query(
+          "SELECT supplier FROM invitations WHERE rfq_id=$1 ORDER BY supplier",
+          [id],
+        )
+      ).rows.map((r) => r.supplier);
+    expect(await invitees(insufficient.id)).toEqual([seller.org]);
+    await other.act("listing", { part, stock: 10, price: 10000 });
+    await owner.query(
+      "UPDATE listings SET updated_at=now()-interval '8 days' WHERE supplier=$1 AND part_id=$2",
+      [other.org, part],
+    );
+    const stale = await admin.act("rfq", {
+      part,
+      quantity: 2,
+      region: "Fixture Region",
+    });
+    expect(await invitees(stale.id)).toEqual([seller.org]);
+    await other.act("listing", { part, stock: 10, price: 10000 });
+    await other.act("supplier-profile", {
+      reference: "Updated fixture evidence",
+      contact: "Fixture contact",
+    });
+    const unverified = await admin.act("rfq", {
+      part,
+      quantity: 2,
+      region: "Fixture Region",
+    });
+    expect(await invitees(unverified.id)).toEqual([seller.org]);
+    await admin.act("approve-supplier", { id: other.org });
+    const wrongRegionRfq = await admin.act("rfq", {
+      part,
+      quantity: 2,
+      region: "Different fixture region",
+    });
+    expect(await invitees(wrongRegionRfq.id)).toEqual([]);
+    expect(
+      (
+        await send(
+          admin.c,
+          "/api/v1/workspace/rfq",
+          { part, quantity: 2, region: "Fixture Region", deadline: "2000-01-01" },
+          admin.org,
+        )
+      ).status(),
+    ).toBe(409);
     const rfq = await admin.act("rfq", {
       part,
       quantity: 2,
       region: "Fixture Region",
     });
-    const quote = await seller.act("quote", {
+    expect(await invitees(rfq.id)).toEqual([seller.org, other.org].sort());
+    const offer = {
       rfq: rfq.id,
       unit: 10000,
       quantity: 5,
       tax: 1800,
+      discount: 1000,
       shipping: 500,
       valid: "2099-12-01",
       days: 2,
       warranty: "Fixture",
       terms: "Pay direct",
-    });
+    };
+    for (const invalid of [
+      { ...offer, quantity: 1 },
+      { ...offer, valid: "2000-01-01" },
+      { ...offer, rfq: wrongRegionRfq.id },
+    ])
+      expect(
+        (
+          await send(seller.c, "/api/v1/workspace/quote", invalid, seller.org)
+        ).status(),
+      ).toBe(409);
+    const quote = await seller.act("quote", offer);
     const competing = await (
       await other.c.get("/api/v1/rfqs/" + rfq.id + "/quotes", {
         headers: { "x-organization": other.org },
@@ -318,7 +385,43 @@ test("independent identities, governed import, supplier matching and idempotent 
         headers: { "x-organization": admin.org },
       })
     ).json();
-    expect(comparison[0].total_paise).toBe("24100");
+    expect(comparison[0].total_paise).toBe("21740");
+    const rival = await other.act("quote", { ...offer, unit: 12000 });
+    await owner.query(
+      "UPDATE quotations SET valid_until='2000-01-01' WHERE id=$1",
+      [rival.id],
+    );
+    expect(
+      (
+        await send(
+          admin.c,
+          "/api/v1/workspace/accept",
+          { id: rival.id },
+          admin.org,
+        )
+      ).status(),
+    ).toBe(409);
+    const buyerContext = await page.context().browser()!.newContext({
+      baseURL,
+      storageState: await admin.c.storageState(),
+    });
+    try {
+      const buyerPage = await buyerContext.newPage();
+      await buyerPage.goto(
+        "/operations/?org=" + admin.org + "&section=quotations",
+      );
+      const quotes = buyerPage.locator("#quotations .quote");
+      const liveQuote = quotes.filter({ hasText: "Fixture seller" });
+      await expect(liveQuote).toContainText("Discount 10%");
+      await expect(liveQuote).toContainText("2 requested");
+      await expect(liveQuote).toContainText("5 offered");
+      await expect(liveQuote.getByRole("button", { name: "Accept quotation" })).toBeVisible();
+      const expired = quotes.filter({ hasText: "Fixture other" });
+      await expect(expired).toContainText("Quotation expired");
+      await expect(expired.getByRole("button", { name: "Accept quotation" })).toHaveCount(0);
+    } finally {
+      await buyerContext.close();
+    }
     const [a, b] = await Promise.all([
       admin.act("accept", { id: quote.id }),
       admin.act("accept", { id: quote.id }),
@@ -331,6 +434,21 @@ test("independent identities, governed import, supplier matching and idempotent 
         })
       ).status(),
     ).toBe(404);
+    expect(
+      (
+        await send(admin.c, "/api/v1/workspace/accept", { id: rival.id }, admin.org)
+      ).status(),
+    ).toBe(409);
+    expect(
+      (
+        await send(seller.c, "/api/v1/workspace/order-status", { id: a.id, status: "delivered" }, seller.org)
+      ).status(),
+    ).toBe(409);
+    expect(
+      (
+        await send(admin.c, "/api/v1/workspace/order-status", { id: a.id, status: "processing" }, admin.org)
+      ).status(),
+    ).toBe(403);
     for (const status of ["processing", "dispatched", "delivered"])
       await seller.act("order-status", { id: a.id, status });
     await admin.act("order-status", { id: a.id, status: "received" });
@@ -340,6 +458,17 @@ test("independent identities, governed import, supplier matching and idempotent 
       })
     ).json();
     expect(order.status).toBe("received");
+    const events = await owner.query(
+      "SELECT status FROM order_events WHERE order_id=$1 ORDER BY created_at,id",
+      [a.id],
+    );
+    expect(events.rows.map((r) => r.status)).toEqual([
+      "confirmed",
+      "processing",
+      "dispatched",
+      "delivered",
+      "received",
+    ]);
     await owner.query("UPDATE users SET suspended=true WHERE id=$1", [
       seller.user,
     ]);
