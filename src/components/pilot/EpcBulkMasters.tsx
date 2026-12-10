@@ -197,6 +197,7 @@ export function EpcBulkMasters({
               <label>
                 Category for item {c.item}
                 <select
+                  aria-label={"Category for item " + c.item}
                   value={categoryFor(c)}
                   disabled={busy}
                   onChange={(e) => {
