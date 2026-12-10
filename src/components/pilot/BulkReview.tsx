@@ -111,7 +111,7 @@ export function BulkReview({
     } catch (err) {
       setMessage(
         (err instanceof Error ? err.message : "Batch failed") +
-          " No records in this batch were changed.",
+          " Refresh the queue before retrying.",
       );
     } finally {
       setBusy(false);
