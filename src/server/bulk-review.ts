@@ -13,7 +13,7 @@ export async function bulkReview(
         .array(z.object({ id: uuid, evidence: note.optional() }).strict())
         .min(1)
         .max(50),
-      reviewer: uuid.optional(),
+      reviewer: z.string().trim().min(1).max(160).optional(),
       confirmed: z.literal(true),
     })
     .strict()
