@@ -72,7 +72,7 @@ export function EpcBulkMasters({
     <section id="epc-master-drafts" className="workspace-panel">
       <h2>Bulk create master parts</h2>
       <p>
-        Use the saved manufacturer's exact printed numbers and descriptions. No
+        Use the exact printed numbers and descriptions from the saved source. No
         specifications, stock, prices or fitment are inferred. All new records
         remain private drafts until separately reviewed.
       </p>
