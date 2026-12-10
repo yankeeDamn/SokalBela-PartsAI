@@ -178,6 +178,7 @@ export async function epcAction(
     .enum([
       "import",
       "edit",
+      "save-component-regions",
       "archive",
       "restore",
       "publish",
@@ -238,6 +239,56 @@ export async function epcAction(
     return r.rows[0];
   }
   const id = uuid.parse(fields.id);
+  if (op === "save-component-regions") {
+    const revision = z.string().min(1).max(100).parse(fields.revision);
+    const changes = z
+      .array(
+        z
+          .object({
+            item: z.string().min(1).max(30),
+            region: epcRegion.nullable(),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(250)
+      .parse(fields.regions);
+    if (fields.reviewed !== true)
+      throw new Problem(400, "Confirm reviewed component regions");
+    if (!(await draftCapability(ctx)))
+      throw new Problem(503, "Component mapping requires migration 015");
+    const current = await ctx.db.query(
+      "SELECT items,updated_at::text AS revision,published_at,replacement_data IS NOT NULL AS pending FROM epc_assemblies WHERE id=$1 AND org_id=$2 AND archived_at IS NULL FOR UPDATE",
+      [id, ctx.org],
+    );
+    if (!current.rowCount) throw new Problem(404, "Assembly unavailable");
+    const row = current.rows[0];
+    if (row.revision !== revision || row.pending || row.published_at)
+      throw new Problem(
+        409,
+        "Refresh the private assembly; withdraw any release and resolve replacement drafts first",
+      );
+    const original = epcItems.parse(row.items);
+    const byItem = new Map(
+      changes.map((change) => [change.item, change.region]),
+    );
+    if (
+      byItem.size !== changes.length ||
+      changes.some((change) => !original.some((item) => item.item === change.item))
+    )
+      throw new Problem(400, "Use unique existing component references");
+    const items = original.map((item) =>
+      byItem.has(item.item)
+        ? { ...item, region: byItem.get(item.item) ?? undefined }
+        : item,
+    );
+    const saved = await ctx.db.query(
+      "UPDATE epc_assemblies SET items=$3,updated_at=now() WHERE id=$1 AND org_id=$2 RETURNING updated_at::text AS revision",
+      [id, ctx.org, JSON.stringify(epcItems.parse(items))],
+    );
+    await audit(ctx, "epc-save-component-regions", id);
+    return { id, revision: saved.rows[0].revision as string };
+  }
   if (op === "delete-archived") {
     if (!(await deletionCapability(ctx)))
       throw new Problem(503, "Catalogue deletion requires migration 016");
