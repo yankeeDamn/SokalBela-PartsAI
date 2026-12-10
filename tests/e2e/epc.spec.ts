@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import pg from "pg";
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import sharp from "sharp";
 import { account, origin, post, success } from "../support/pilot";
 
@@ -236,6 +236,45 @@ test("private EPC links existing parts and rejects other workspaces", async ({
       const editor = viewer.getByRole("region", {
         name: "Component image mapping",
       });
+      const cropPackage = {
+        assemblyId: hdId,
+        imageSha256: createHash("sha256")
+          .update(beforeCrop.image)
+          .digest("hex"),
+        regions: [
+          {
+            item: "1",
+            number: items[0].number,
+            region: { x: 1, y: 1, width: 5, height: 5 },
+          },
+          {
+            item: "1.1",
+            number: items[1].number,
+            region: { x: 60, y: 60, width: 15, height: 15 },
+            note: "Fixture crop review",
+          },
+        ],
+      };
+      await editor
+        .getByLabel("Import prepared component crops (JSON)")
+        .setInputFiles({
+          name: "fixture-crops.json",
+          mimeType: "application/json",
+          buffer: Buffer.from(JSON.stringify(cropPackage)),
+        });
+      await expect(
+        editor.getByRole("img", { name: "Suggested source crop for 1.1" }),
+      ).toBeVisible();
+      await expect(
+        editor.getByRole("img", {
+          name: "Suggested source crop for 1",
+          exact: true,
+        }),
+      ).toHaveCount(0);
+      await editor.getByRole("checkbox", { name: /Reference 1\.1/ }).check();
+      await editor
+        .getByRole("button", { name: "Accept reviewed component images" })
+        .click();
       await editor.getByLabel("Component to crop").selectOption("1.1");
       await editor.getByLabel("X (%)", { exact: true }).fill("60");
       await editor.getByLabel("Y (%)", { exact: true }).fill("60");
@@ -273,6 +312,13 @@ test("private EPC links existing parts and rejects other workspaces", async ({
       finalCrop.items.map((item: { points: unknown }) => item.points),
     ).toEqual(items.map((item) => item.points));
     expect(finalCrop.image.equals(beforeCrop.image)).toBe(true);
+    expect(finalCrop.items[0].region).toEqual(crop.regions[0].region);
+    expect(finalCrop.items[1].region).toEqual({
+      x: 60,
+      y: 60,
+      width: 15,
+      height: 15,
+    });
     expect((await outsider.c.get("/api/v1/parts/" + part)).status()).toBe(404);
     const media = await admin.c.post("/api/media", {
       headers: {
