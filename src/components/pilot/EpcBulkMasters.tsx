@@ -26,15 +26,29 @@ export function EpcBulkMasters({
   const [selected, setSelected] = useState<string[]>([]);
   const [choices, setChoices] = useState<Record<string, string>>({});
   const [reviewed, setReviewed] = useState(false);
+  const [bulkCategory, setBulkCategory] = useState("");
+  const [permission, setPermission] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const categoryFor = (c: MasterCandidate) =>
     choices[c.item] ?? suggestedCategory(c.name, categories);
   const chosen = ready.filter((c) => selected.includes(c.item));
+  const missing = chosen.filter((c) => !categoryFor(c));
+  const blocker = !chosen.length
+    ? "Select at least one ready component."
+    : chosen.length > 50
+      ? "Select no more than 50 components per batch."
+      : missing.length
+        ? "Choose categories for references: " +
+          missing.map((c) => c.references.join(", ")).join("; ")
+        : !permission.trim()
+          ? "Enter your documented usage permission."
+          : !reviewed
+            ? "Confirm the review after checking all selections."
+            : "";
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (busy || !reviewed || !chosen.length || chosen.length > 50) return;
-    const fields = new FormData(e.currentTarget);
+    if (busy || blocker) return;
     setBusy(true);
     setMessage("");
     try {
@@ -45,7 +59,7 @@ export function EpcBulkMasters({
           id,
           revision,
           reviewed,
-          permission: fields.get("permission"),
+          permission: permission.trim(),
           entries: chosen.map((c) => ({
             item: c.item,
             category: categoryFor(c),
@@ -111,6 +125,54 @@ export function EpcBulkMasters({
             Clear selection
           </button>
         </div>
+        <div className="workspace-panel">
+          <p>
+            {chosen.length} selected · {missing.length} missing categories
+          </p>
+          {missing.length > 0 && (
+            <>
+              <p>
+                Missing references:{" "}
+                {missing.map((c) => c.references.join(", ")).join("; ")}
+              </p>
+              <label>
+                Category for selected components without a category
+                <select
+                  value={bulkCategory}
+                  disabled={busy}
+                  onChange={(e) => setBulkCategory(e.target.value)}
+                >
+                  <option value="">Choose a category</option>
+                  {categories.map((category) => (
+                    <option key={category.id} value={category.id}>
+                      {category.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                type="button"
+                className="button secondary"
+                disabled={busy || !bulkCategory}
+                onClick={() => {
+                  setChoices((old) => ({
+                    ...old,
+                    ...Object.fromEntries(
+                      missing.map((c) => [c.item, bulkCategory]),
+                    ),
+                  }));
+                  setReviewed(false);
+                }}
+              >
+                Assign category to missing selections
+              </button>
+              <p>
+                Only empty selections are filled. Check each assignment before
+                confirming the review.
+              </p>
+            </>
+          )}
+        </div>
         {candidates.map((c) => (
           <article key={c.item} className="workspace-panel">
             <label>
@@ -155,7 +217,18 @@ export function EpcBulkMasters({
         ))}
         <label>
           Documented usage permission for selected master records
-          <textarea name="permission" required maxLength={1200} rows={3} />
+          <textarea
+            name="permission"
+            required
+            maxLength={1200}
+            rows={3}
+            disabled={busy}
+            value={permission}
+            onChange={(e) => {
+              setPermission(e.target.value);
+              setReviewed(false);
+            }}
+          />
         </label>
         <label>
           <input
@@ -168,16 +241,8 @@ export function EpcBulkMasters({
           usage rights. Create private drafts only.
         </label>
         <p>{chosen.length} selected (maximum 50 per batch).</p>
-        <button
-          className="button primary"
-          disabled={
-            busy ||
-            !reviewed ||
-            !chosen.length ||
-            chosen.length > 50 ||
-            chosen.some((c) => !categoryFor(c))
-          }
-        >
+        {blocker && <p role="status">{blocker}</p>}
+        <button className="button primary" disabled={busy || Boolean(blocker)}>
           {busy ? "Creating drafts…" : "Create selected master drafts"}
         </button>
         <output>{message}</output>
