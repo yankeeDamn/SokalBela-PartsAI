@@ -51,6 +51,7 @@ export default async function Part({
           >
             Request quotation
           </Link>
+          <SharePart id={id} name={p.name} number={p.original_number} />
         </div>
       </header>
       <nav className="phase-m-steps" aria-label="Part detail sections">
@@ -82,7 +83,6 @@ export default async function Part({
         </p>
         <small>Catalogue ID: {id}</small>
         <div className="actions">
-          <SharePart id={id} />
           <Link className="button secondary" href={"/compare/?a=" + id}>
             Compare parts
           </Link>
