@@ -102,7 +102,12 @@ export default async function Discovery({
       {p.camera === "1" && (
         <details className="workspace-panel" id="camera" open>
           <summary>Identify a part with your camera</summary>
-          <Capture initialMarking={q} key={q} />
+          <Capture
+            initialMarking={q}
+            brand={brand}
+            category={category}
+            key={JSON.stringify([q, brand, category])}
+          />
         </details>
       )}
       <div className="customer-section-heading" id="results">

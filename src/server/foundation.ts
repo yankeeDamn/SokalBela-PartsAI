@@ -118,7 +118,7 @@ export async function foundationSnapshot(ctx: Context) {
       "SELECT b.id,b.name,m.name AS manufacturer FROM brands b LEFT JOIN manufacturers m ON m.id=b.manufacturer_id WHERE b.archived_at IS NULL ORDER BY b.name LIMIT 100",
     ),
     models: await rows(
-      "SELECT id,name FROM vehicle_models WHERE archived_at IS NULL ORDER BY name LIMIT 250",
+      "SELECT v.id,v.name,m.name AS manufacturer FROM vehicle_models v JOIN manufacturers m ON m.id=v.manufacturer_id WHERE v.archived_at IS NULL AND m.archived_at IS NULL ORDER BY m.name,v.name,v.id LIMIT 250",
     ),
     variants: await rows(
       "SELECT v.id,v.name,v.source,m.name AS model FROM vehicle_variants v JOIN vehicle_models m ON m.id=v.model_id ORDER BY v.name LIMIT 100",

@@ -96,12 +96,17 @@ function SupplierMatches({ part }: { part: string }) {
 export function Capture({
   org,
   initialMarking = "",
+  brand = "",
+  category = "",
 }: {
   org?: string;
   initialMarking?: string;
+  brand?: string;
+  category?: string;
 }) {
   const router = useRouter();
   const [file, setFile] = useState<File | null>(null);
+  const [barcodes, setBarcodes] = useState<string[]>([]);
   const [markings, setMarkings] = useState(initialMarking);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -178,6 +183,7 @@ export function Capture({
           setMessage("Unable to capture a photo under 3 MB.");
           return;
         }
+        setBarcodes([]);
         setFile(new File([blob], "camera.jpg", { type: "image/jpeg" }));
         setMarkings("");
         setMatches(null);
@@ -198,7 +204,8 @@ export function Capture({
     setMessage("");
     try {
       const response = await fetch(
-        "/api/v1/parts/search?" + new URLSearchParams({ q }),
+        "/api/v1/parts/search?" +
+          new URLSearchParams({ q, brand, ...(category ? { category } : {}) }),
         { cache: "no-store" },
       );
       if (!response.ok) throw Error("Search unavailable. Please try again.");
@@ -229,6 +236,7 @@ export function Capture({
     if (!file || busy) return;
     setBusy(true);
     setMessage("");
+    setBarcodes([]);
     let bitmap: ImageBitmap | undefined;
     try {
       bitmap = await createImageBitmap(file);
@@ -245,9 +253,21 @@ export function Capture({
             "Barcode scanning is unavailable here. Enter the number manually or use OCR.",
           );
         }
-        result = (await new Detector().detect(bitmap))
-          .map((item) => item.rawValue)
-          .join(" ");
+        const codes = [
+          ...new Set(
+            (await new Detector().detect(bitmap))
+              .map((item) => item.rawValue.trim())
+              .filter(Boolean),
+          ),
+        ];
+        if (codes.length > 1) {
+          setBarcodes(codes);
+          setMarkings("");
+          setMatches(null);
+          setMessage("Choose the barcode printed on the part you want.");
+          return;
+        }
+        result = codes[0] ?? "";
       } else {
         const { readMarkings } =
           await import("@/modules/digitisation/read-source");
@@ -286,6 +306,7 @@ export function Capture({
       setMessage("Identification request saved · " + result.id);
       setMarkings("");
       setMatches(null);
+      setBarcodes([]);
       setFile(null);
       form.reset();
       router.refresh();
@@ -345,6 +366,7 @@ export function Capture({
           disabled={busy || camera || opening}
           onChange={(event) => {
             const next = event.target.files?.[0] ?? null;
+            setBarcodes([]);
             setFile(null);
             setMarkings("");
             setMatches(null);
@@ -384,6 +406,26 @@ export function Capture({
         </button>
       </div>
       <p className="customer-tag">3. Confirm and search</p>
+      {barcodes.length > 1 && (
+        <label>
+          Detected barcodes
+          <select
+            value={barcodes.includes(markings) ? markings : ""}
+            disabled={busy}
+            onChange={(event) => {
+              setMarkings(event.target.value);
+              setMatches(null);
+            }}
+          >
+            <option value="">Choose a barcode</option>
+            {barcodes.map((code) => (
+              <option key={code} value={code}>
+                {code}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <label>
         Confirm part markings
         <textarea

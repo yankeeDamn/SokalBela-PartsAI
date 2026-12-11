@@ -93,12 +93,23 @@ export default async function SupplierPortal({
       </section>
       <section aria-label="Supplier activity" className="dashboard-metrics">
         {[
-          [summary.listings, "Stock listings"],
-          [summary.enquiries, "Open invitations"],
-          [summary.orders, "Sales orders"],
-        ].map(([value, label]) => (
+          [summary.listings, "Stock listings", "stock"],
+          [summary.enquiries, "Open invitations", "quotations"],
+          [summary.orders, "Sales orders", "orders"],
+        ].map(([value, label, target]) => (
           <article key={label}>
-            <p>{label}</p>
+            <p>
+              {target !== "stock" || ["owner", "inventory"].includes(role) ? (
+                <Link
+                  href={section(target)}
+                  aria-label={"View " + label.toLowerCase()}
+                >
+                  {label}
+                </Link>
+              ) : (
+                label
+              )}
+            </p>
             <strong>{value}</strong>
           </article>
         ))}

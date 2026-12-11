@@ -75,3 +75,40 @@ test("manual capture confirmation uses the existing tenant request workflow", as
     await owner.c.dispose();
   }
 });
+
+test("a shopper chooses one detected barcode and keeps the manufacturer filter", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "BarcodeDetector", {
+      value: class {
+        async detect() {
+          return [{ rawValue: "TEST-A" }, { rawValue: "TEST-B" }];
+        }
+      },
+    });
+  });
+  await page.goto("/discover/?camera=1&brand=Fixture");
+  const panel = page.locator("#camera");
+  await panel.getByLabel("Upload an image").setInputFiles({
+    name: "fixture.png",
+    mimeType: "image/png",
+    buffer: await page
+      .evaluate(() => {
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 1;
+        return canvas.toDataURL("image/png").split(",")[1];
+      })
+      .then((data) => Buffer.from(data, "base64")),
+  });
+  await panel.getByRole("button", { name: "Read barcode" }).click();
+  await expect(panel.getByLabel("Confirm part markings")).toHaveValue("");
+  await panel.getByLabel("Detected barcodes").selectOption("TEST-B");
+  const request = page.waitForRequest(
+    (r) => new URL(r.url()).pathname === "/api/v1/parts/search",
+  );
+  await panel.getByRole("button", { name: "Find matching parts" }).click();
+  const params = new URL((await request).url()).searchParams;
+  expect(params.get("brand")).toBe("Fixture");
+  expect(params.get("q")).toBe("TEST-B");
+});
