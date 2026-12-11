@@ -408,9 +408,7 @@ export async function epcAction(
       }
       if (fields.confirmation !== "PUBLISH")
         throw new Problem(400, "Confirm reviewed mappings and display rights");
-      const permission = requirePublicPermission(
-        String(fields.permission ?? ""),
-      );
+      const permission = requirePublicPermission(fields.permission);
       const attribution = note.parse(fields.attribution);
       await ctx.db.query(
         "UPDATE epc_assemblies SET public_permission=$2,public_attribution=$3,published_at=now(),published_by=$4,updated_at=now() WHERE id=$1",

@@ -9,7 +9,7 @@ export async function directPublish(
   const id = uuid.parse(fields.id);
   if (fields.confirmation !== "PUBLISH")
     throw new Problem(400, "Type PUBLISH to confirm identity publication");
-  const permission = requirePublicPermission(String(fields.permission ?? ""));
+  const permission = requirePublicPermission(fields.permission);
   const result = await ctx.db.query(
     "SELECT id,manufacturer_id,normalized_number FROM parts WHERE id=$1 AND owner_org=$2 AND state IN ('draft','submitted') AND reviewer IS NULL FOR UPDATE",
     [id, ctx.org],
