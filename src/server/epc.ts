@@ -547,18 +547,22 @@ export async function epcData(ctx: Context, requested?: string) {
     "manufacturer_rep",
     "org_admin",
   ].includes(ctx.role);
+  const namesByNumber = new Map<string, Set<string>>();
+  for (const item of items) {
+    const number = item.number.toLowerCase();
+    const names = namesByNumber.get(number) ?? new Set<string>();
+    names.add(item.name.toLowerCase());
+    namesByNumber.set(number, names);
+  }
   const links = items.map((i) => {
     const candidates = byNumber.get(i.number.toLowerCase()) ?? [];
     return {
       item: i.item,
       part: candidates.length === 1 ? candidates[0] : null,
       ambiguous: candidates.length > 1,
-      identityConflict: items.some(
-        (other) =>
-          Boolean(i.number) &&
-          other.number.toLowerCase() === i.number.toLowerCase() &&
-          other.name.toLowerCase() !== i.name.toLowerCase(),
-      ),
+      identityConflict:
+        Boolean(i.number) &&
+        (namesByNumber.get(i.number.toLowerCase())?.size ?? 0) > 1,
     };
   });
   const readiness = links.map((link) => {
