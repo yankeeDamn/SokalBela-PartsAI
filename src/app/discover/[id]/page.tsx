@@ -9,6 +9,7 @@ import { SharePart } from "@/components/pilot/SharePart";
 export const dynamic = "force-dynamic";
 
 const evidenceGroups = [
+  ["oem", "Reviewed OEM cross-references"],
   ["specification", "Technical specifications"],
   ["compatibility", "Vehicle fitment"],
   ["alternative", "Approved alternatives"],
@@ -58,6 +59,7 @@ export default async function Part({
         <a href="#part-identity">Identity</a>
         {assemblies.length > 0 && <a href="#part-assemblies">2D assemblies</a>}
         <a href="#part-images">Images</a>
+        <a href="#part-oem">OEM references</a>
         <a href="#part-specification">Specifications</a>
         <a href="#part-compatibility">Fitment</a>
         <a href="#part-alternative">Alternatives</a>

@@ -131,7 +131,10 @@ export default async function FoundationCentre({
               {
                 key: "model",
                 label: "Vehicle model",
-                options: data.models.map((m) => ({ id: m.id, name: m.name })),
+                options: data.models.map((m) => ({
+                  id: m.id,
+                  name: m.manufacturer + " · " + m.name,
+                })),
               },
               field("name", "Variant name"),
               field("source", "Authorized source reference"),
