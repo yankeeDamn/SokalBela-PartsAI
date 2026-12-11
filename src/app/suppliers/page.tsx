@@ -61,7 +61,17 @@ export default async function Suppliers({
             <input name="category" defaultValue={category} maxLength={160} />
           </label>
         )}
-        <button className="button primary">Filter suppliers</button>
+        <div className="actions">
+          <button className="button primary">Filter suppliers</button>
+          {(region || category) && (
+            <Link
+              className="text-link"
+              href={part ? "/suppliers/?part=" + part.id : "/suppliers/"}
+            >
+              Clear filters
+            </Link>
+          )}
+        </div>
       </form>
       <p className="management-hint">
         Availability is supplier-reported, not a stock guarantee. Exact
@@ -96,6 +106,9 @@ export default async function Suppliers({
           region; it is not a direct order or a promise from one seller.
         </p>
       )}
+      <Link className="text-link" href="/supplier/">
+        Manage or register a supplier business
+      </Link>
       <Link className="text-link" href="/discover/">
         Search parts catalogue
       </Link>
