@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   applyMarkerSuggestions,
+  applyRepeatedMarkers,
+  pendingRepeatedMarkers,
+  repeatedMarkerCandidates,
+  excludeTableReferences,
+  tableReferenceCells,
   markerSuggestions,
   markerSuggestionsAcrossReads,
   markerScanBounds,
@@ -137,5 +142,130 @@ describe("OCR scan area and cross-pass ambiguity", () => {
         100,
       ),
     ).toEqual({ "2": { x: 26, y: 31 } });
+  });
+});
+
+describe("parts-table reference filtering", () => {
+  const word = (text: string, x: number, y: number, w = 12) => ({
+    text,
+    confidence: 95,
+    bbox: { x0: x, y0: y, x1: x + w, y1: y + 10 },
+  });
+  const table = [1, 2, 3, 4, 5].flatMap((n) => [
+    word(String(n), 40, 550 + n * 25),
+    word("AX-00" + n, 80, 550 + n * 25, 45),
+    word("Bearing", 160, 550 + n * 25, 55),
+  ]);
+
+  it("ignores repeated table cells while keeping diagram labels", () => {
+    const diagram = [word("1", 400, 120), word("2", 300, 250)];
+    const filtered = excludeTableReferences(
+      [[...diagram, ...table], [word("1", 42, 576)]],
+      800,
+      800,
+    );
+    expect(filtered.cells).toBe(5);
+    const result = markerSuggestionsAcrossReads(
+      filtered.passes,
+      ["1", "2", "3"],
+      800,
+      800,
+    );
+    expect(Object.keys(result)).toEqual(["1", "2"]);
+    expect(result["1"].x).toBeCloseTo(50.75);
+    expect(result["1"].y).toBeCloseTo(15.625);
+    expect(result["2"].x).toBeCloseTo(38.25);
+    expect(result["2"].y).toBeCloseTo(31.875);
+  });
+
+  it("does not remove isolated label clusters without aligned table evidence", () => {
+    const isolated = table.slice(0, 9);
+    expect(tableReferenceCells(isolated, 800, 800)).toEqual([]);
+    const filtered = excludeTableReferences([isolated], 800, 800);
+    expect(filtered.passes).toEqual([isolated]);
+  });
+
+  it("does not resolve two genuine conflicting diagram positions", () => {
+    const filtered = excludeTableReferences(
+      [[...table, word("1", 300, 100), word("1", 450, 200)]],
+      800,
+      800,
+    );
+    expect(
+      markerSuggestionsAcrossReads(filtered.passes, ["1"], 800, 800),
+    ).toEqual({});
+  });
+});
+
+describe("repeated marker candidates", () => {
+  const word = (x: number, confidence = 95) => ({
+    text: "4",
+    confidence,
+    bbox: { x0: x, y0: 20, x1: x + 2, y1: 22 },
+  });
+
+  it("retains separately corroborated occurrences without changing unique suggestions", () => {
+    const passes = [
+      [word(10), word(70)],
+      [word(10.2), word(70.3)],
+    ];
+    expect(markerSuggestionsAcrossReads(passes, ["4"], 100, 100)).toEqual({});
+    expect(repeatedMarkerCandidates(passes, ["4"], 100, 100)).toEqual({
+      "4": [
+        { x: 11, y: 21 },
+        { x: 71, y: 21 },
+      ],
+    });
+  });
+
+  it("rejects uncorroborated or weak additional locations", () => {
+    expect(
+      repeatedMarkerCandidates(
+        [
+          [word(10), word(70)],
+          [word(10), word(70, 40)],
+        ],
+        ["4"],
+        100,
+        100,
+      ),
+    ).toEqual({});
+    expect(
+      repeatedMarkerCandidates(
+        [
+          [word(10), word(70)],
+          [word(10), word(70), word(40)],
+        ],
+        ["4"],
+        100,
+        100,
+      ),
+    ).toEqual({});
+  });
+
+  it("fills only explicitly accepted wholly empty matching groups", () => {
+    const points = [
+      { x: 11, y: 21 },
+      { x: 71, y: 21 },
+    ];
+    const mappings = [
+      { item: "1", points: [null, null] },
+      { item: "2", points: [points[0], null] },
+      { item: "3", points: [null] },
+      { item: "4", points: [null, null] },
+      { item: "5", points: [null, null] },
+    ];
+    const candidates = {
+      "1": points,
+      "2": points,
+      "3": points,
+      "4": points,
+      "5": [points[0], points[0]],
+    };
+    expect(pendingRepeatedMarkers(mappings, candidates)).toEqual(["1", "4"]);
+    const next = applyRepeatedMarkers(mappings, candidates, ["1", "2", "5"]);
+    expect(next[0].points).toEqual(points);
+    expect(next.slice(1)).toEqual(mappings.slice(1));
+    expect(mappings[0].points).toEqual([null, null]);
   });
 });

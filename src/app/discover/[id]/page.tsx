@@ -30,18 +30,18 @@ export default async function Part({
   return (
     <main
       id="main"
-      className="content pilot-section portal-page customer-journey"
+      className="content pilot-section portal-page customer-journey phase-m-customer customer-part"
     >
       <Link className="text-link" href="/discover/">
         Back to parts search
       </Link>
-      <header className="portal-hero">
-        <p className="kicker">Published identity</p>
+      <header className="portal-hero customer-command">
+        <p className="kicker">Published identity / Part intelligence</p>
         <h1>{p.name}</h1>
         <p>
           {p.original_number} · {p.manufacturer}
         </p>
-        <div className="actions">
+        <div className="actions customer-action-row">
           <a className="button primary" href="#supplier-listings">
             View supplier listings
           </a>
@@ -51,9 +51,23 @@ export default async function Part({
           >
             Request quotation
           </Link>
+          <SharePart id={id} name={p.name} number={p.original_number} />
         </div>
       </header>
-      <section className="workspace-panel" aria-label="Part identity">
+      <nav className="phase-m-steps" aria-label="Part detail sections">
+        <a href="#part-identity">Identity</a>
+        {assemblies.length > 0 && <a href="#part-assemblies">2D assemblies</a>}
+        <a href="#part-images">Images</a>
+        <a href="#part-specification">Specifications</a>
+        <a href="#part-compatibility">Fitment</a>
+        <a href="#part-alternative">Alternatives</a>
+        <a href="#supplier-listings">Suppliers</a>
+      </nav>
+      <section
+        className="workspace-panel"
+        id="part-identity"
+        aria-label="Part identity"
+      >
         <h2>{p.original_number}</h2>
         <p>
           {p.manufacturer} · {p.category}
@@ -69,7 +83,6 @@ export default async function Part({
         </p>
         <small>Catalogue ID: {id}</small>
         <div className="actions">
-          <SharePart id={id} />
           <Link className="button secondary" href={"/compare/?a=" + id}>
             Compare parts
           </Link>
@@ -79,23 +92,29 @@ export default async function Part({
         </div>
       </section>
       {assemblies.length > 0 && (
-        <section className="workspace-panel" aria-label="Related assemblies">
+        <section
+          className="workspace-panel"
+          id="part-assemblies"
+          aria-label="Related assemblies"
+        >
           <h2>Explore related components</h2>
           <p>
             Open the source assembly to discover other published spare parts.
           </p>
-          {assemblies.map((assembly) => (
-            <article key={assembly.id}>
-              <h3>{assembly.title}</h3>
-              <p>{assembly.manufacturer}</p>
-              <Link
-                className="button primary"
-                href={"/assemblies/" + assembly.id + "/?part=" + id}
-              >
-                View complete assembly
-              </Link>
-            </article>
-          ))}
+          <div className="customer-assembly-grid">
+            {assemblies.map((assembly) => (
+              <article key={assembly.id}>
+                <h3>{assembly.title}</h3>
+                <p>{assembly.manufacturer}</p>
+                <Link
+                  className="button primary"
+                  href={"/assemblies/" + assembly.id + "/?part=" + id}
+                >
+                  View complete assembly
+                </Link>
+              </article>
+            ))}
+          </div>
         </section>
       )}
       <section
@@ -107,7 +126,13 @@ export default async function Part({
         {suppliers === null ? (
           <p>Exact-part supplier discovery is not available yet.</p>
         ) : suppliers.length === 0 ? (
-          <p>No verified supplier listings for this part yet.</p>
+          <div className="customer-empty-state">
+            <p>No verified supplier listings for this part yet.</p>
+            <p>Check the part number before searching other published parts.</p>
+            <Link className="button secondary" href="/discover/">
+              Continue parts search
+            </Link>
+          </div>
         ) : (
           suppliers.map((supplier, index) => (
             <article key={index} className="supplier-match">
@@ -144,32 +169,34 @@ export default async function Part({
           Filter suppliers by region
         </Link>
       </section>
-      <section className="workspace-panel">
+      <section className="workspace-panel" id="part-images">
         <h2>Technical images</h2>
         {!p.media.length && <p>No approved technical images yet.</p>}
-        {p.media.map((m) => (
-          <figure key={m.id}>
-            <a href={"/api/media/" + m.id} target="_blank" rel="noreferrer">
-              <Image
-                unoptimized
-                src={"/api/media/" + m.id + "?thumb=1"}
-                alt={m.view_type + " · " + m.attribution}
-                height={240}
-                width={300}
-                style={{ maxWidth: "100%", height: "auto" }}
-              />
-            </a>
-            <figcaption>
-              {m.illustrative ? "Illustrative · " : ""}
-              {m.view_type} · {m.attribution} · {m.licence}
-            </figcaption>
-          </figure>
-        ))}
+        <div className="customer-image-grid">
+          {p.media.map((m) => (
+            <figure key={m.id}>
+              <a href={"/api/media/" + m.id} target="_blank" rel="noreferrer">
+                <Image
+                  unoptimized
+                  src={"/api/media/" + m.id + "?thumb=1"}
+                  alt={m.view_type + " · " + m.attribution}
+                  height={240}
+                  width={300}
+                  style={{ maxWidth: "100%", height: "auto" }}
+                />
+              </a>
+              <figcaption>
+                {m.illustrative ? "Illustrative · " : ""}
+                {m.view_type} · {m.attribution} · {m.licence}
+              </figcaption>
+            </figure>
+          ))}
+        </div>
       </section>
       {evidenceGroups.map(([kind, heading]) => {
         const claims = p.claims.filter((c) => c.kind === kind);
         return (
-          <section className="workspace-panel" key={kind}>
+          <section className="workspace-panel" id={"part-" + kind} key={kind}>
             <h2>{heading}</h2>
             {!claims.length && <p>No reviewed evidence available.</p>}
             {claims.map((c, i) => (

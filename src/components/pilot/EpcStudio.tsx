@@ -3,18 +3,36 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { epcItems, type EpcItem, type EpcLink } from "@/modules/epc/schema";
+import {
+  epcItems,
+  type EpcItem,
+  type EpcLink,
+  type EpcMedia,
+} from "@/modules/epc/schema";
+import { EpcPartImages } from "./EpcPartImages";
+import { ComponentCrop, EpcCropEditor } from "./EpcCropEditor";
 
 type Assembly = {
   id: string;
   title: string;
+  revision: string;
+  imageSha256: string;
   source: string;
   rights: string;
   archived: boolean;
   published: boolean;
   image: string;
   items: EpcItem[];
-  links: { item: string; part: EpcLink | null; ambiguous: boolean }[];
+  manufacturerId: string;
+  categories: { id: string; name: string }[];
+  links: {
+    item: string;
+    part: EpcLink | null;
+    ambiguous: boolean;
+    identityConflict: boolean;
+    media: EpcMedia[];
+    canUpload: boolean;
+  }[];
 };
 
 async function command(org: string, payload: object) {
@@ -115,15 +133,31 @@ export function EpcViewer({
   const [markers, setMarkers] = useState(true);
   const [zoom, setZoom] = useState(100);
   const [editing, setEditing] = useState(false);
+  const [cropEditing, setCropEditing] = useState(false);
+  const [aspect, setAspect] = useState(1);
   const [advance, setAdvance] = useState(false);
   const [placed, setPlaced] = useState<string[]>([]);
   const [savedItems, setSavedItems] = useState(assembly.items);
+  const [loadedRevision, setLoadedRevision] = useState(assembly.revision);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [pick, setPick] = useState<string[]>([]);
+  // Reconcile refreshed server data without remounting the inspector or
+  // losing its save acknowledgement and selected component.
+  if (loadedRevision !== assembly.revision) {
+    setLoadedRevision(assembly.revision);
+    setItems(assembly.items);
+    setSavedItems(assembly.items);
+    if (editing || cropEditing)
+      setMessage("Assembly changed. Review the latest saved mapping.");
+    setEditing(false);
+    setCropEditing(false);
+    setPlaced([]);
+  }
   const selected = items.find((i) => i.item === selection) ?? items[0];
   const link = assembly.links.find((l) => l.item === selected.item);
   const part = link?.part;
+  const linksByItem = new Map(assembly.links.map((l) => [l.item, l]));
   const visible = items.filter(
     (i) =>
       (!wearOnly || i.wear) &&
@@ -175,6 +209,7 @@ export function EpcViewer({
       <div className="actions flex-wrap">
         <button
           className="button secondary"
+          aria-label="Zoom out"
           onClick={() => setZoom(Math.max(100, zoom - 25))}
         >
           −
@@ -182,6 +217,7 @@ export function EpcViewer({
         <span>{zoom}%</span>
         <button
           className="button secondary"
+          aria-label="Zoom in"
           onClick={() => setZoom(Math.min(250, zoom + 25))}
         >
           +
@@ -197,8 +233,8 @@ export function EpcViewer({
         </button>
         {!assembly.archived && (
           <button
-            className="button secondary"
-            disabled={busy}
+            className={"button " + (editing ? "secondary" : "primary")}
+            disabled={busy || cropEditing}
             onClick={() => {
               if (editing) {
                 setItems(savedItems);
@@ -212,12 +248,51 @@ export function EpcViewer({
             {editing ? "Cancel hotspot edits" : "Edit hotspots"}
           </button>
         )}
+        {!assembly.archived && !assembly.published && (
+          <button
+            className="button primary"
+            disabled={busy || editing || cropEditing}
+            onClick={() => setCropEditing(true)}
+          >
+            Map component images
+          </button>
+        )}
       </div>
+      {!editing && (
+        <p>
+          Select a numbered marker or a component below to inspect its master
+          record. Use Edit hotspots only to correct marker positions. Use Map
+          component images to crop the existing private illustration.
+        </p>
+      )}
       {editing && (
         <p>
           Choose a component and marker, then click the diagram to reposition
           it. Save changes when finished. Cancel discards unsaved positions.
         </p>
+      )}
+      {cropEditing && (
+        <EpcCropEditor
+          org={org}
+          id={assembly.id}
+          revision={assembly.revision}
+          imageSha256={assembly.imageSha256}
+          image={assembly.image}
+          items={savedItems}
+          initialItem={selected.item}
+          onClose={() => setCropEditing(false)}
+          onSaved={(changes) => {
+            const next = savedItems.map((item) =>
+              Object.hasOwn(changes, item.item)
+                ? { ...item, region: changes[item.item] ?? undefined }
+                : item,
+            );
+            setItems(next);
+            setSavedItems(next);
+            setCropEditing(false);
+            setMessage("Saved component images. Marker positions unchanged.");
+          }}
+        />
       )}
       <div className="epc-layout">
         <div className="epc-viewport">
@@ -227,6 +302,11 @@ export function EpcViewer({
               src={assembly.image}
               alt="Source exploded assembly diagram"
               draggable={false}
+              onLoad={(event) => {
+                const img = event.currentTarget;
+                if (img.naturalHeight)
+                  setAspect(img.naturalWidth / img.naturalHeight);
+              }}
             />
             {editing && !assembly.archived && (
               <button
@@ -290,6 +370,7 @@ export function EpcViewer({
           </div>
         </div>
         <aside className="epc-inspector">
+          <p className="kicker">Selected component</p>
           <h3>
             Item {selected.item} · {selected.name}
           </h3>
@@ -299,6 +380,33 @@ export function EpcViewer({
             {selected.wear ? "Wear and tear (source)" : "Standard (source)"}
           </p>
           {selected.note && <p>{selected.note}</p>}
+          {!editing && !cropEditing && !assembly.archived && (
+            <EpcPartImages
+              key={selected.item + ":" + (part?.id ?? "")}
+              org={org}
+              item={selected}
+              part={part ?? null}
+              media={link?.media ?? []}
+              canUpload={Boolean(link?.canUpload)}
+              conflict={Boolean(link?.ambiguous || link?.identityConflict)}
+              manufacturerId={assembly.manufacturerId}
+              categories={assembly.categories}
+              source={assembly.source}
+            />
+          )}
+          {selected.region ? (
+            <>
+              <ComponentCrop
+                image={assembly.image}
+                region={selected.region}
+                name={"Mapped component image: " + selected.name}
+                aspect={aspect}
+              />
+              <p>Reviewed source region, not a separate product photograph.</p>
+            </>
+          ) : (
+            <p>No mapped component image yet.</p>
+          )}
           {part ? (
             <>
               <p>
@@ -420,6 +528,7 @@ export function EpcViewer({
           )}
         </aside>
       </div>
+      <h3>Find components in this assembly</h3>
       <div className="task">
         <label>
           Mapping status
@@ -451,7 +560,7 @@ export function EpcViewer({
         <button
           type="button"
           className="button secondary"
-          disabled={editing || busy}
+          disabled={editing || busy || cropEditing}
           onClick={() => router.refresh()}
         >
           Refresh master matches
@@ -460,6 +569,11 @@ export function EpcViewer({
         {assembly.links.filter((l) => l.part).length} exact matches · Pick list:{" "}
         {pick.length}
       </p>
+      {!visible.length && (
+        <p role="status">
+          No matching components. Clear the search or filters.
+        </p>
+      )}
       <div className="epc-table">
         {visible.map((i) => (
           <button
@@ -473,6 +587,13 @@ export function EpcViewer({
             </strong>
             <span>
               {i.number || "No confirmed number"} · Qty {i.quantity ?? "—"}
+            </span>
+            <span className="phase-m-pill">
+              {linksByItem.get(i.item)?.ambiguous
+                ? "Ambiguous"
+                : linksByItem.get(i.item)?.part
+                  ? "Exact match"
+                  : "Unmatched"}
             </span>
           </button>
         ))}
@@ -492,7 +613,7 @@ export function EpcViewer({
       )}
       <button
         className="button secondary"
-        disabled={busy || editing}
+        disabled={busy || editing || cropEditing}
         onClick={() => save(assembly.archived ? "restore" : "archive")}
       >
         {assembly.archived ? "Restore assembly" : "Archive assembly"}

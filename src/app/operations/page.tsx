@@ -1,4 +1,5 @@
 import { DirectPublication } from "@/components/pilot/DirectPublication";
+import { BulkReview } from "@/components/pilot/BulkReview";
 import { Media } from "@/components/pilot/Media";
 import { PublishedPartPicker } from "@/components/PublishedPartPicker";
 import { Capture } from "@/components/pilot/Capture";
@@ -49,6 +50,7 @@ export default async function Workspace({
     section?: string;
     region?: string;
     marking?: string;
+    assembly?: string;
   }>;
 }) {
   const user = await currentUser();
@@ -66,7 +68,7 @@ export default async function Workspace({
   const buyerRoles = ["owner", "advisor", "procurement", "fleet_manager"];
   const orgs = (
     await pool().query(
-      "SELECT o.id,o.name,o.kind,m.role FROM organizations o JOIN organization_memberships m ON m.org_id=o.id WHERE m.user_id=$1 ORDER BY o.name",
+      "SELECT o.id,o.name,o.kind,o.verified,m.role FROM organizations o JOIN organization_memberships m ON m.org_id=o.id WHERE m.user_id=$1 ORDER BY o.name",
       [user.id],
     )
   ).rows;
@@ -87,10 +89,13 @@ export default async function Workspace({
         ? { ...quoteParams, org: id, section: "rfq" }
         : p.section === "capture"
           ? { org: id, section: "capture", marking }
-          : { org: id },
+          : p.section === "review" && p.assembly
+            ? { org: id, section: "review", assembly: p.assembly }
+            : { org: id },
     ) +
     (quoteParams ? "#rfq" : p.section === "capture" ? "#capture" : "");
-  const data = org ? await snapshot(user.id, org) : null;
+  const assembly = uuid.safeParse(p.assembly).success ? p.assembly : undefined;
+  const data = org ? await snapshot(user.id, org, assembly) : null;
   const owner = data?.role === "owner",
     supplier = data?.kind === "supplier",
     admin = data?.grants.some((g) => ["catalogue", "admin"].includes(g)),
@@ -121,7 +126,6 @@ export default async function Workspace({
           )
         ).rows[0]
       : undefined;
-  const part = f("part", "Published catalogue ID", { initial: p.part });
   const task = (
     op: string,
     title: string,
@@ -282,14 +286,42 @@ export default async function Workspace({
               id="stock"
               open={p.section === "stock" || undefined}
             >
-              {task("listing", "Save listing", [
-                part,
-                f("stock", "Available quantity", { type: "number", min: 0 }),
-                f("price", "Unit price in paise (₹1 = 100 paise)", {
-                  type: "number",
-                  min: 0,
-                }),
-              ])}
+              <p>
+                Select a published part. Saving an existing part updates its
+                current stock and price; it does not add a duplicate listing.
+              </p>
+              {!orgs.find((o) => o.id === org)?.verified && (
+                <p>
+                  Supplier approval is required for verified discovery and
+                  quotations. You can prepare genuine stock before approval.
+                </p>
+              )}
+              {!data.listings.length && <p>No stock listings saved yet.</p>}
+              {task(
+                "listing",
+                "Save listing",
+                [
+                  f("stock", "Available quantity", {
+                    type: "number",
+                    min: 0,
+                    max: 1000000,
+                  }),
+                  f("price", "Unit price (₹)", {
+                    type: "number",
+                    min: 0,
+                    max: 10000000,
+                    step: 0.01,
+                    hundredths: true,
+                    hint: "Enter rupees, for example 1250.50.",
+                  }),
+                ],
+                {},
+                <PublishedPartPicker
+                  key={org + ":listing"}
+                  name="part"
+                  label="Part to list"
+                />,
+              )}
               {data.listings.map((r) => (
                 <p key={r.id}>
                   {r.name} · {r.stock} units · {price(r.unit_paise)} · updated{" "}
@@ -353,38 +385,62 @@ export default async function Workspace({
                   {r.quantity} units · {r.region} · {r.status} ·{" "}
                   {r.requirements}
                 </p>
+                {r.quote_deadline && (
+                  <p>
+                    Quotation deadline:{" "}
+                    {new Date(r.quote_deadline).toISOString().slice(0, 10)}
+                    {!r.quoting_open && " · Closed to new quotations"}
+                  </p>
+                )}
                 {supplier &&
                   ["owner", "sales"].includes(data.role) &&
                   ["open", "quoted"].includes(r.status) &&
+                  r.quoting_open &&
+                  orgs.find((o) => o.id === org)?.verified &&
                   task(
                     "quote",
                     "Submit quotation",
                     [
-                      f("unit", "Unit price in paise", {
+                      f("unit", "Unit price (₹)", {
                         type: "number",
                         min: 0,
+                        max: 10000000,
+                        step: 0.01,
+                        hundredths: true,
                       }),
                       f("quantity", "Available quantity", {
                         type: "number",
                         min: r.quantity,
                       }),
-                      f("tax", "GST in basis points (18% = 1800)", {
+                      f("tax", "GST (%)", {
                         type: "number",
                         min: 0,
-                        max: 10000,
+                        max: 100,
+                        step: 0.01,
+                        hundredths: true,
+                        hint: "For 18% GST, enter 18.",
                       }),
-                      f("discount", "Discount in basis points", {
+                      f("discount", "Discount (%)", {
                         type: "number",
                         min: 0,
-                        max: 10000,
+                        max: 100,
+                        step: 0.01,
+                        hundredths: true,
                         initial: "0",
                       }),
-                      f("shipping", "Shipping in paise", {
+                      f("shipping", "Shipping charge (₹)", {
                         type: "number",
                         min: 0,
+                        max: 10000000,
+                        step: 0.01,
+                        hundredths: true,
                       }),
                       f("valid", "Valid through", { type: "date" }),
-                      f("days", "Delivery in days", { type: "number", min: 0 }),
+                      f("days", "Delivery in days", {
+                        type: "number",
+                        min: 0,
+                        max: 730,
+                      }),
                       f("warranty", "Warranty terms"),
                       f("terms", "Payment terms"),
                     ],
@@ -398,15 +454,26 @@ export default async function Workspace({
                         {q.supplier_name} · {price(q.total_paise)} total
                       </strong>
                       <p>
-                        {price(q.unit_paise)} per unit · GST {q.tax_bps / 100}%
-                        · freight {price(q.shipping_paise)} · {q.delivery_days}{" "}
+                        {price(q.unit_paise)} per unit · Discount{" "}
+                        {q.discount_bps / 100}% · GST {q.tax_bps / 100}% ·
+                        freight {price(q.shipping_paise)} · {q.delivery_days}{" "}
                         days · valid through{" "}
                         {new Date(q.valid_until).toISOString().slice(0, 10)}
                       </p>
                       <p>
                         Warranty: {q.warranty}. Payment: {q.terms}.
                       </p>
+                      <p>
+                        {q.requested_quantity} requested ·{" "}
+                        {q.available_quantity} offered
+                      </p>
+                      {!q.within_validity && <p>Quotation expired</p>}
+                      {!q.supplier_verified && (
+                        <p>Supplier approval required</p>
+                      )}
                       {!supplier &&
+                        q.within_validity &&
+                        q.supplier_verified &&
                         ["open", "quoted"].includes(r.status) &&
                         [
                           "owner",
@@ -428,27 +495,35 @@ export default async function Workspace({
             {!data.orders.length && <p>No purchase orders yet.</p>}
             {data.orders.map((o) => (
               <article key={o.id}>
-                <strong>{o.id}</strong>
-                <p>{o.status} · Supplier-direct payment</p>
+                <h3>{o.part_name ?? "Purchase order"}</h3>
+                <p>
+                  {o.quantity != null && `${o.quantity} requested units · `}
+                  {o.status}
+                </p>
+                <p>Order reference: {o.id}</p>
+                <p>Supplier-direct payment</p>
                 {(supplier
-                  ? {
-                      confirmed: ["processing"],
-                      processing: ["dispatched"],
-                      dispatched: ["delivered"],
-                    }
-                  : {
-                      confirmed: ["cancelled", "disputed"],
-                      processing: ["disputed"],
-                      dispatched: ["disputed"],
-                      delivered: ["received", "disputed"],
-                    })[o.status as "confirmed"]?.map((s) => (
-                  <div key={s}>
-                    {task("order-status", "Mark " + s, [], {
-                      id: o.id,
-                      status: s,
-                    })}
-                  </div>
-                ))}
+                  ? ["owner", "sales"].includes(data.role)
+                  : buyerRoles.includes(data.role)) &&
+                  (supplier
+                    ? {
+                        confirmed: ["processing"],
+                        processing: ["dispatched"],
+                        dispatched: ["delivered"],
+                      }
+                    : {
+                        confirmed: ["cancelled", "disputed"],
+                        processing: ["disputed"],
+                        dispatched: ["disputed"],
+                        delivered: ["received", "disputed"],
+                      })[o.status as "confirmed"]?.map((s) => (
+                    <div key={s}>
+                      {task("order-status", "Mark " + s, [], {
+                        id: o.id,
+                        status: s,
+                      })}
+                    </div>
+                  ))}
               </article>
             ))}
           </Panel>
@@ -544,6 +619,38 @@ export default async function Workspace({
             id="review"
             open={p.section === "review" || undefined}
           >
+            {assembly && (
+              <div className="actions flex-wrap">
+                <p>
+                  Showing master records imported from the selected assembly.
+                </p>
+                <Link
+                  href={"/operations/?org=" + org + "&section=review#review"}
+                >
+                  Show all master records
+                </Link>
+                {data.grants.includes("admin") && (
+                  <Link
+                    href={
+                      "/admin/epc/?org=" +
+                      org +
+                      "&assembly=" +
+                      assembly +
+                      "#epc-release"
+                    }
+                  >
+                    Return to assembly publication
+                  </Link>
+                )}
+              </div>
+            )}
+            <BulkReview
+              org={org}
+              user={user.id}
+              grants={data.grants}
+              rows={data.parts}
+              reviewers={data.reviewers}
+            />
             {!data.parts.length && <p>No drafts or reviews available.</p>}
             {data.parts.map((r) => (
               <article key={r.id}>

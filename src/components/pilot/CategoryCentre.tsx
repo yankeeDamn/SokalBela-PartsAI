@@ -112,6 +112,17 @@ export function CategoryCentre({
           </label>
         </div>
         <p aria-live="polite">{visible.length} matching categories</p>
+        <button
+          className="button secondary"
+          type="button"
+          onClick={() => {
+            setQuery("");
+            setGroup("");
+            setStatus("active");
+          }}
+        >
+          Reset category filters
+        </button>
       </section>
       {!visible.length && (
         <section className="workspace-panel">

@@ -4,13 +4,15 @@ import { useRouter } from "next/navigation";
 export function Media({ org, part }: { org: string; part: string }) {
   const [msg, set] = useState("");
   const [busy, setBusy] = useState(false);
+  const [camera, setCamera] = useState(false);
   const router = useRouter();
   return (
     <form
       className="task"
       onSubmit={async (e) => {
         e.preventDefault();
-        const f = new FormData(e.currentTarget);
+        const form = e.currentTarget;
+        const f = new FormData(form);
         const file = f.get("file") as File;
         if (busy) return;
         if (file.size > 5000000) {
@@ -33,6 +35,7 @@ export function Media({ org, part }: { org: string; part: string }) {
             },
           });
           if (!r.ok) throw Error((await r.json()).error);
+          form.reset();
           set("Image saved for review.");
           router.refresh();
         } catch (err) {
@@ -43,11 +46,23 @@ export function Media({ org, part }: { org: string; part: string }) {
       }}
     >
       <label>
+        <input
+          type="checkbox"
+          checked={camera}
+          disabled={busy}
+          onChange={(e) => setCamera(e.target.checked)}
+        />{" "}
+        Use phone camera
+      </label>
+      <label>
         Authorized image (up to 5 MB)
         <input
           required
           type="file"
           name="file"
+          key={camera ? "camera" : "file"}
+          capture={camera ? "environment" : undefined}
+          disabled={busy}
           accept="image/png,image/jpeg,image/webp"
         />
       </label>
@@ -68,11 +83,11 @@ export function Media({ org, part }: { org: string; part: string }) {
       </label>
       <label>
         Source attribution
-        <input required name="source" />
+        <input required name="source" maxLength={300} />
       </label>
       <label>
         Display licence
-        <input required name="rights" />
+        <input required name="rights" maxLength={300} />
       </label>
       <label>
         <input type="checkbox" name="datasets" /> Rights also permit dataset

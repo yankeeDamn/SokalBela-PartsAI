@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import pg from "pg";
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import sharp from "sharp";
 import { account, origin, post, success } from "../support/pilot";
 
@@ -136,7 +136,13 @@ test("private EPC links existing parts and rejects other workspaces", async ({
         )
       ).status(),
     ).toBe(413);
+    const imageStart = Date.now();
     const hdId = (await success(admin.c, hdPath, hdPayload, org)).id;
+    console.log(
+      "EPC HD image upload and processing: " +
+        (Date.now() - imageStart) +
+        " ms",
+    );
     const hdStored = (
       await db.query(
         "SELECT image,published_at FROM epc_assemblies WHERE id=$1",
@@ -163,11 +169,271 @@ test("private EPC links existing parts and rejects other workspaces", async ({
       "INSERT INTO platform_roles(user_id,role) VALUES($1,'admin')",
       [outsider.id],
     );
+    const bulkNumber = "00-" + randomUUID();
+    const conflictNumber = "CONFLICT-" + randomUUID();
+    const bulkItems = [
+      { ...items[0], item: "1", number: bulkNumber },
+      { ...items[0], item: "2", number: conflictNumber },
+      { ...items[1], item: "3", number: conflictNumber },
+    ];
+    const bulkId = (
+      await success(
+        admin.c,
+        path,
+        { ...payload, title: "Bulk master fixture", items: bulkItems },
+        org,
+      )
+    ).id;
+    const bulkBefore = (
+      await db.query(
+        "SELECT items,image,updated_at::text AS revision FROM epc_assemblies WHERE id=$1",
+        [bulkId],
+      )
+    ).rows[0];
+    const bulk = {
+      operation: "create-master-drafts",
+      id: bulkId,
+      revision: bulkBefore.revision,
+      reviewed: true,
+      permission: "Internal testing",
+      entries: [{ item: "1", category }],
+    };
+    expect((await post(outsider.c, path, bulk, otherOrg)).status()).toBe(404);
+    expect(
+      (await post(admin.c, path, { ...bulk, reviewed: false }, org)).status(),
+    ).toBe(400);
+    expect(
+      (
+        await post(
+          admin.c,
+          path,
+          { ...bulk, entries: [{ item: "2", category }] },
+          org,
+        )
+      ).status(),
+    ).toBe(409);
+    const bulkContext = await browser.newContext({
+      storageState: await admin.c.storageState(),
+      viewport: { width: 390, height: 844 },
+    });
+    try {
+      const page = await bulkContext.newPage();
+      await page.goto("/admin/epc/?org=" + org + "&assembly=" + bulkId);
+      const editor = page.locator("#epc-master-drafts");
+      await editor
+        .getByRole("button", { name: "Select up to 50 ready candidates" })
+        .click();
+      const create = editor.getByRole("button", {
+        name: "Create selected master drafts",
+      });
+      await expect(
+        editor.getByText("Choose categories for references: 1"),
+      ).toBeVisible();
+      await expect(create).toBeDisabled();
+      await editor
+        .getByLabel("Category for selected components without a category")
+        .selectOption(category);
+      await editor
+        .getByRole("button", { name: "Assign category to missing selections" })
+        .click();
+      await expect(
+        editor.getByLabel("Category for item 1", { exact: true }),
+      ).toHaveValue(category);
+      await editor
+        .getByLabel("Documented usage permission for selected master records")
+        .fill("Internal testing");
+      await editor.getByLabel(/I checked the source identities/).check();
+      await expect(create).toBeEnabled();
+      await editor
+        .getByLabel("Category for item 1", { exact: true })
+        .selectOption("");
+      await expect(create).toBeDisabled();
+    } finally {
+      await bulkContext.close();
+    }
+    const draftResult = await success(admin.c, path, bulk, org);
+    expect(draftResult.created).toHaveLength(1);
+    const createdMaster = draftResult.created[0].id;
+    const savedMaster = (
+      await db.query(
+        "SELECT original_number,name,state,owner_org,specifications FROM parts WHERE id=$1",
+        [createdMaster],
+      )
+    ).rows[0];
+    expect(savedMaster).toEqual({
+      original_number: bulkNumber,
+      name: bulkItems[0].name,
+      state: "draft",
+      owner_org: org,
+      specifications: {},
+    });
+    const replay = await success(admin.c, path, bulk, org);
+    expect(replay.created).toHaveLength(0);
+    expect(replay.skipped).toBe(1);
+    const bulkAfter = (
+      await db.query(
+        "SELECT items,image,published_at,updated_at::text AS revision FROM epc_assemblies WHERE id=$1",
+        [bulkId],
+      )
+    ).rows[0];
+    expect(bulkAfter.items).toEqual(bulkBefore.items);
+    expect(bulkAfter.image.equals(bulkBefore.image)).toBe(true);
+    expect(bulkAfter.revision).toBe(bulkBefore.revision);
+    expect(bulkAfter.published_at).toBeNull();
+    expect(
+      (await outsider.c.get("/api/v1/parts/" + createdMaster)).status(),
+    ).toBe(404);
+
     expect(
       (
         await post(outsider.c, path, { operation: "archive", id }, otherOrg)
       ).status(),
     ).toBe(404);
+    const beforeCrop = (
+      await db.query(
+        "SELECT items,image,source,rights,updated_at::text AS revision FROM epc_assemblies WHERE id=$1",
+        [hdId],
+      )
+    ).rows[0];
+    const crop = {
+      operation: "save-component-regions",
+      id: hdId,
+      revision: beforeCrop.revision,
+      reviewed: true,
+      regions: [{ item: "1", region: { x: 20, y: 25, width: 10, height: 15 } }],
+    };
+    expect((await post(outsider.c, path, crop, otherOrg)).status()).toBe(404);
+    expect(
+      (await post(admin.c, path, { ...crop, reviewed: false }, org)).status(),
+    ).toBe(400);
+    expect(
+      (
+        await post(
+          admin.c,
+          path,
+          { ...crop, regions: [{ item: "missing", region: null }] },
+          org,
+        )
+      ).status(),
+    ).toBe(400);
+    await success(admin.c, path, crop, org);
+    const afterCrop = (
+      await db.query(
+        "SELECT items,image,source,rights,published_at FROM epc_assemblies WHERE id=$1",
+        [hdId],
+      )
+    ).rows[0];
+    expect(afterCrop.items).toEqual([
+      { ...beforeCrop.items[0], region: crop.regions[0].region },
+      beforeCrop.items[1],
+    ]);
+    expect(afterCrop.image.equals(beforeCrop.image)).toBe(true);
+    expect(afterCrop.source).toBe(beforeCrop.source);
+    expect(afterCrop.rights).toBe(beforeCrop.rights);
+    expect(afterCrop.published_at).toBeNull();
+    expect((await post(admin.c, path, crop, org)).status()).toBe(409);
+    const cropContext = await browser.newContext({
+      storageState: await admin.c.storageState(),
+      viewport: { width: 390, height: 844 },
+    });
+    try {
+      const cropPage = await cropContext.newPage();
+      await cropPage.goto("/admin/epc/?org=" + org + "&assembly=" + hdId);
+      const viewer = cropPage.locator("#epc-inspect");
+      await expect(
+        viewer.getByRole("img", {
+          name: "Mapped component image: Fixture axle part",
+        }),
+      ).toBeVisible();
+      await viewer
+        .getByRole("button", { name: "Map component images", exact: true })
+        .click();
+      const editor = viewer.getByRole("region", {
+        name: "Component image mapping",
+      });
+      const cropPackage = {
+        assemblyId: hdId,
+        imageSha256: createHash("sha256")
+          .update(beforeCrop.image)
+          .digest("hex"),
+        regions: [
+          {
+            item: "1",
+            number: items[0].number,
+            region: { x: 1, y: 1, width: 5, height: 5 },
+          },
+          {
+            item: "1.1",
+            number: items[1].number,
+            region: { x: 60, y: 60, width: 15, height: 15 },
+            note: "Fixture crop review",
+          },
+        ],
+      };
+      await editor
+        .getByLabel("Import prepared component crops (JSON)")
+        .setInputFiles({
+          name: "fixture-crops.json",
+          mimeType: "application/json",
+          buffer: Buffer.from(JSON.stringify(cropPackage)),
+        });
+      await expect(
+        editor.getByRole("img", { name: "Suggested source crop for 1.1" }),
+      ).toBeVisible();
+      await expect(
+        editor.getByRole("img", {
+          name: "Suggested source crop for 1",
+          exact: true,
+        }),
+      ).toHaveCount(0);
+      await editor.getByRole("checkbox", { name: /Reference 1\.1/ }).check();
+      await editor
+        .getByRole("button", { name: "Accept reviewed component images" })
+        .click();
+      await editor.getByLabel("Component to crop").selectOption("1.1");
+      await editor.getByLabel("X (%)", { exact: true }).fill("60");
+      await editor.getByLabel("Y (%)", { exact: true }).fill("60");
+      await editor.getByLabel("Width (%)").fill("15");
+      await editor.getByLabel("Height (%)").fill("15");
+      await editor
+        .getByRole("button", { name: "Apply crop coordinates" })
+        .click();
+      await editor
+        .getByLabel(
+          "I reviewed the changed regions against the authorized source.",
+        )
+        .check();
+      await editor
+        .getByRole("button", { name: "Save component images" })
+        .click();
+      await expect(editor).toHaveCount(0);
+      await viewer
+        .getByRole("button", { name: "Item 1.1: Fixture repeated part" })
+        .click();
+      await expect(
+        viewer.getByRole("img", {
+          name: "Mapped component image: Fixture repeated part",
+        }),
+      ).toBeVisible();
+    } finally {
+      await cropContext.close();
+    }
+    const finalCrop = (
+      await db.query("SELECT items,image FROM epc_assemblies WHERE id=$1", [
+        hdId,
+      ])
+    ).rows[0];
+    expect(
+      finalCrop.items.map((item: { points: unknown }) => item.points),
+    ).toEqual(items.map((item) => item.points));
+    expect(finalCrop.image.equals(beforeCrop.image)).toBe(true);
+    expect(finalCrop.items[0].region).toEqual(crop.regions[0].region);
+    expect(finalCrop.items[1].region).toEqual({
+      x: 60,
+      y: 60,
+      width: 15,
+      height: 15,
+    });
     expect((await outsider.c.get("/api/v1/parts/" + part)).status()).toBe(404);
     const media = await admin.c.post("/api/media", {
       headers: {
@@ -207,12 +473,74 @@ test("private EPC links existing parts and rejects other workspaces", async ({
       expect(await otherLibrary.text()).not.toContain(
         "Original fixture artwork",
       );
+      const pdfPage = await context.newPage();
+      await pdfPage.setContent(
+        "<style>@page{size:600px 220px;margin:0}section{break-after:page}</style><section>TABLE PAGE ONE</section><section>TABLE PAGE TWO</section>",
+      );
+      const pdf = await pdfPage.pdf({ preferCSSPageSize: true });
+      await pdfPage.close();
+      await page.goto("/admin/epc/?org=" + org + "&step=build");
+      const builder = page.locator("#epc-build");
+      await builder.getByText("Use a manufacturer PDF catalogue").click();
+      await builder.getByLabel("PDF catalogue", { exact: true }).setInputFiles({
+        name: "disposable-table.pdf",
+        mimeType: "application/pdf",
+        buffer: pdf,
+      });
+      const extract = builder.getByRole("button", {
+        name: "Extract PDF table text",
+      });
+      const extracted = builder.getByLabel(/Extracted source text/);
+      const started = Date.now();
+      await extract.click();
+      await expect(extracted).toHaveValue(/TABLE PAGE ONE/);
+      console.log(
+        "EPC selectable PDF extraction: " + (Date.now() - started) + " ms",
+      );
+      await builder.getByLabel("Parts table page").fill("2");
+      await expect(extracted).toHaveCount(0);
+      await expect(
+        builder.getByRole("button", {
+          name: "Suggest component rows from extracted text",
+        }),
+      ).toHaveCount(0);
+      await extract.click();
+      await expect(extracted).toHaveValue(/TABLE PAGE TWO/);
       await page.goto("/admin/epc/?org=" + org + "&assembly=" + id);
       await expect(
         page.getByRole("heading", {
           name: "Electronic Parts Catalogue Studio",
         }),
       ).toBeVisible();
+      const adminNav = page.getByRole("navigation", {
+        name: "Super Admin tools",
+      });
+      await expect(
+        adminNav.getByRole("link", { name: "EPC Studio" }),
+      ).toHaveAttribute("aria-current", "page");
+      await expect(
+        adminNav.getByRole("link", { name: "Spare parts", exact: true }),
+      ).toHaveAttribute("href", "/admin/parts/?org=" + org);
+      const workflow = page.getByRole("navigation", {
+        name: "Catalogue workflow",
+      });
+      await expect(
+        workflow.getByRole("link", { name: /Create & import/ }),
+      ).toHaveAttribute("href", "#epc-library");
+      await expect(
+        workflow.getByRole("link", { name: /Map & inspect/ }),
+      ).toHaveAttribute("href", "#epc-inspect");
+      await expect(
+        workflow.getByRole("link", { name: /Review & publish/ }),
+      ).toHaveAttribute("href", "#epc-release");
+      await expect(
+        page.getByRole("progressbar", {
+          name: "Component publication eligibility",
+        }),
+      ).toHaveAttribute("max", "2");
+      await expect(
+        page.getByRole("link", { name: "Review publication blockers" }),
+      ).toHaveAttribute("href", "#epc-release");
       await expect(
         page.getByText("2 component entries · 2 exact matches · Pick list: 0"),
       ).toBeVisible();
@@ -294,7 +622,7 @@ test("private EPC links existing parts and rejects other workspaces", async ({
       ).status(),
     ).toBe(409);
     expect((await post(admin.c, path, release, org)).status()).toBe(409);
-    const extra = async (name: string) => {
+    const extra = async (name: string, rights = "Internal testing") => {
       const number = "EPC-" + randomUUID();
       const record = await success(
         admin.c,
@@ -306,13 +634,16 @@ test("private EPC links existing parts and rejects other workspaces", async ({
           number,
           name,
           source: "Fixture source",
-          permission: "Internal testing",
+          permission: rights,
         },
         org,
       );
       return { id: record.id, number, name };
     };
-    const second = await extra("Fixture second published component");
+    const second = await extra(
+      "Fixture second published component",
+      permission,
+    );
     const hidden = await extra("Private component must not leak");
     const placeholder = await extra("Placeholder permission must not leak");
     const publish = async (partId: string) =>
@@ -327,7 +658,36 @@ test("private EPC links existing parts and rejects other workspaces", async ({
         org,
       );
     await publish(part);
-    await publish(second.id);
+    const reviewPath = "/api/v1/workspace/review";
+    await success(
+      admin.c,
+      reviewPath,
+      { id: second.id, step: "submitted" },
+      org,
+    );
+    await success(
+      admin.c,
+      reviewPath,
+      { id: second.id, step: "under_review", reviewer: outsider.id },
+      org,
+    );
+    await success(
+      outsider.c,
+      reviewPath,
+      {
+        id: second.id,
+        step: "verified",
+        evidence: "Disposable fixture independently reviewed",
+      },
+      otherOrg,
+    );
+    await success(
+      admin.c,
+      reviewPath,
+      { id: second.id, step: "published" },
+      org,
+    );
+
     // Simulate an older invalid publication on the disposable database only.
     await db.query(
       "UPDATE parts SET state='published',permission='PUBLISH',reviewed_at=now() WHERE id=$1",
@@ -384,7 +744,37 @@ test("private EPC links existing parts and rejects other workspaces", async ({
     });
     try {
       const page = await customer.newPage();
+      await page.goto("/discover/?q=" + encodeURIComponent(number));
+      await expect(
+        page.getByRole("link", {
+          name: "View 2D catalogue · Private fixture diagram",
+        }),
+      ).toHaveAttribute("href", publicPath + "?part=" + part);
+      await page.addInitScript(() => {
+        Object.defineProperty(navigator, "share", {
+          configurable: true,
+          value: async (data: ShareData) => {
+            sessionStorage.setItem("shared-part", JSON.stringify(data));
+          },
+        });
+        Object.defineProperty(navigator, "clipboard", {
+          configurable: true,
+          value: {
+            writeText: async () => {
+              throw new Error("Clipboard unavailable in fixture");
+            },
+          },
+        });
+      });
       await page.goto("/discover/" + part + "/");
+      await page
+        .getByRole("button", { name: "Share part", exact: true })
+        .click();
+      expect(
+        await page.evaluate(() =>
+          JSON.parse(sessionStorage.getItem("shared-part") ?? "{}"),
+        ),
+      ).toMatchObject({ url: origin + "/discover/" + part + "/" });
       await page.getByRole("link", { name: "View complete assembly" }).click();
       await expect(
         page.getByRole("heading", { name: "Private fixture diagram" }),
@@ -424,6 +814,21 @@ test("private EPC links existing parts and rejects other workspaces", async ({
         "href",
         "/operations/?part=" + second.id + "&section=rfq#rfq",
       );
+      await page
+        .getByRole("button", { name: "Share part", exact: true })
+        .click();
+      expect(
+        await page.evaluate(() =>
+          JSON.parse(sessionStorage.getItem("shared-part") ?? "{}"),
+        ),
+      ).toMatchObject({
+        url: origin + "/discover/" + second.id + "/",
+        text: expect.stringContaining(second.name),
+      });
+      await page.getByRole("button", { name: "Copy product link" }).click();
+      await expect(page.getByLabel("Public part link")).toHaveValue(
+        origin + "/discover/" + second.id + "/",
+      );
       await page.getByRole("button", { name: "Add to pick list" }).click();
       const download = page.waitForEvent("download");
       await page
@@ -442,6 +847,82 @@ test("private EPC links existing parts and rejects other workspaces", async ({
     } finally {
       await customer.close();
     }
+    // New image evidence never changes the published part identity or mapping.
+    const imageUpload = (rights: string) =>
+      admin.c.post("/api/media", {
+        headers: {
+          origin,
+          "content-type": "image/png",
+          "x-organization": org,
+          "x-part": second.id,
+          "x-view": "front",
+          "x-source": "Disposable photograph fixture",
+          "x-rights": rights,
+        },
+        data: Buffer.from(payload.image, "base64"),
+      });
+    const firstPhoto = await imageUpload(permission);
+    expect(firstPhoto.status()).toBe(201);
+    const firstPhotoId = (await firstPhoto.json()).id;
+    const approvePath = "/api/v1/workspace/approve-media";
+    expect((await outsider.c.get("/api/media/" + firstPhotoId)).status()).toBe(
+      404,
+    );
+    expect(
+      (await post(admin.c, approvePath, { id: firstPhotoId }, org)).status(),
+    ).toBe(403);
+    await success(outsider.c, approvePath, { id: firstPhotoId }, otherOrg);
+    const secondPhoto = await imageUpload(permission);
+    expect(secondPhoto.status()).toBe(201);
+    const secondPhotoId = (await secondPhoto.json()).id;
+    expect((await outsider.c.get("/api/media/" + secondPhotoId)).status()).toBe(
+      404,
+    );
+    const photoContext = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+    });
+    try {
+      const page = await photoContext.newPage();
+      const photoName = "Approved component image: " + second.name;
+      const photoPage = publicPath + "?part=" + second.id;
+      await page.goto(photoPage);
+      await expect(page.getByRole("img", { name: photoName })).toHaveAttribute(
+        "src",
+        "/api/media/" + firstPhotoId,
+      );
+      await success(outsider.c, approvePath, { id: secondPhotoId }, otherOrg);
+      await page.reload();
+      await expect(page.getByRole("img", { name: photoName })).toHaveAttribute(
+        "src",
+        "/api/media/" + secondPhotoId,
+      );
+      await expect(page.getByLabel("Other approved images")).toBeVisible();
+      await page.getByLabel("Other approved images").selectOption(firstPhotoId);
+      await expect(page.getByRole("img", { name: photoName })).toHaveAttribute(
+        "src",
+        "/api/media/" + firstPhotoId,
+      );
+      await page.getByRole("button", { name: "Show source crop" }).click();
+      await expect(
+        page.getByRole("img", {
+          name: "Magnified diagram region for " + second.name,
+        }),
+      ).toBeVisible();
+    } finally {
+      await photoContext.close();
+    }
+    const privatePhoto = await imageUpload("Internal testing");
+    expect(privatePhoto.status()).toBe(201);
+    expect(
+      (
+        await post(
+          outsider.c,
+          approvePath,
+          { id: (await privatePhoto.json()).id },
+          otherOrg,
+        )
+      ).status(),
+    ).toBe(409);
     // Replacement preserves identities, withdraws release and is tenant scoped.
     const revision = (
       await db.query(
@@ -792,6 +1273,10 @@ test("replacement draft saves zero markers and resumes privately", async ({
     try {
       const page = await context.newPage();
       await page.goto("/admin/epc/?org=" + org + "&assembly=" + id);
+      await expect(
+        page.getByRole("link", { name: "Continue mapping", exact: true }),
+      ).toHaveAttribute("href", /step=map#epc-map$/);
+      await expect(page.locator("#epc-map")).toHaveAttribute("open", "");
       await expect(page.getByText(/Saved private draft loaded/)).toBeVisible();
       await expect(page.getByText(/1 of 2 markers placed/)).toBeVisible();
       await expect(

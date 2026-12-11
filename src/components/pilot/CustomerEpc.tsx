@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
+import { SharePart } from "./SharePart";
 import type { PublicComponent } from "@/server/public-epc";
 
 function csvCell(value: string | number | null) {
@@ -28,7 +29,10 @@ export function CustomerEpc({
   const [aspect, setAspect] = useState(1);
   const [onlySelected, setOnlySelected] = useState(false);
   const [outlineMarkers, setOutlineMarkers] = useState(false);
-  const [showCrop, setShowCrop] = useState(true);
+  const [showCrop, setShowCrop] = useState(
+    preview || !(items.find((i) => i.part_id === anchor) ?? items[0]).media,
+  );
+  const [photoId, setPhotoId] = useState("");
   const [zoom, setZoom] = useState(100);
   const viewportRef = useRef<HTMLDivElement>(null);
   const inspectorRef = useRef<HTMLElement>(null);
@@ -41,6 +45,7 @@ export function CustomerEpc({
   const focusSize = 30;
   const focusX = Math.max(0, Math.min(100 - focusSize, point.x - 15));
   const focusY = Math.max(0, Math.min(100 - focusSize, point.y - 15));
+  const photo = part.mediaOptions?.find((m) => m.id === photoId) ?? part.media;
   const region = part.region;
   const focus = region ?? {
     x: focusX,
@@ -92,8 +97,43 @@ export function CustomerEpc({
     URL.revokeObjectURL(url);
   }
   return (
-    <section className="workspace-panel epc-panel">
-      <div className="actions flex-wrap">
+    <section className="workspace-panel epc-panel customer-component-panel">
+      <div className="customer-card-heading">
+        <div>
+          <p className="kicker">Interactive component explorer</p>
+          <h2>Explore the assembly</h2>
+        </div>
+        <span className="customer-tag">{items.length} components</span>
+      </div>
+      <h3>Find a component by number or name</h3>
+      <div className="task customer-component-search">
+        <label>
+          Search components
+          <input
+            type="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Item, part number or name"
+          />
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={wearOnly}
+            onChange={(e) => setWearOnly(e.target.checked)}
+          />{" "}
+          Wear and tear only
+        </label>
+      </div>
+      <p>
+        {visible.length} {preview ? "preview" : "published"} component entries
+      </p>
+      {!visible.length && (
+        <p className="customer-empty-state">
+          No matching components. Clear your search or filters.
+        </p>
+      )}
+      <div className="actions flex-wrap customer-viewer-toolbar">
         <button
           className="button secondary"
           aria-label="Zoom out"
@@ -101,7 +141,7 @@ export function CustomerEpc({
         >
           −
         </button>
-        <span>{zoom}%</span>
+        <span className="customer-tag">{zoom}%</span>
         <button
           className="button secondary"
           aria-label="Zoom in"
@@ -211,6 +251,8 @@ export function CustomerEpc({
                   onClick={() => {
                     setSelected(i.item);
                     setPointIndex(index);
+                    setPhotoId("");
+                    setShowCrop(preview || !i.media);
                   }}
                 >
                   {i.item}
@@ -224,12 +266,52 @@ export function CustomerEpc({
           aria-label="Selected component"
           ref={inspectorRef}
         >
+          <p className="kicker">Selected component / {part.item}</p>
           <h3>
             {part.item} · {part.name}
           </h3>
           <p className="part-number">{part.number}</p>
           <p>Quantity per set: {part.quantity ?? "Unknown"}</p>
           {part.wear && <p>Wear and tear part (catalogue classification)</p>}
+          {!preview && photo && (
+            <figure className="epc-component-focus">
+              <a href={"/api/media/" + photo.id}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={"/api/media/" + photo.id}
+                  alt={"Approved component image: " + part.name}
+                  style={{
+                    width: "100%",
+                    maxHeight: 260,
+                    objectFit: "contain",
+                  }}
+                />
+              </a>
+              <figcaption>
+                Approved {photo.illustrative ? "illustrative" : "technical"}{" "}
+                image · {photo.view_type}
+              </figcaption>
+              {(part.mediaOptions?.length ?? 0) > 1 && (
+                <label>
+                  Other approved images
+                  <select
+                    value={photo.id}
+                    onChange={(e) => setPhotoId(e.target.value)}
+                  >
+                    {part.mediaOptions?.map((m, index) => (
+                      <option key={m.id} value={m.id}>
+                        {index + 1} · {m.view_type}
+                        {m.illustrative ? " · Illustration" : ""}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+            </figure>
+          )}
+          {!preview && !photo && (
+            <p>No approved individual component image yet.</p>
+          )}
           <button
             type="button"
             className="button secondary"
@@ -294,28 +376,12 @@ export function CustomerEpc({
           )}
           {!preview && (
             <>
-              {part.media ? (
-                <figure className="epc-component-focus">
-                  <a href={"/api/media/" + part.media.id}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={"/api/media/" + part.media.id + "?thumb=1"}
-                      alt={"Approved component image: " + part.name}
-                    />
-                  </a>
-                  <figcaption>
-                    Approved{" "}
-                    {part.media.illustrative ? "illustrative" : "technical"}{" "}
-                    image · {part.media.view_type}
-                  </figcaption>
-                </figure>
-              ) : (
-                <p>No approved individual component image yet.</p>
-              )}
-            </>
-          )}
-          {!preview && (
-            <>
+              <SharePart
+                key={part.part_id}
+                id={part.part_id}
+                name={part.name}
+                number={part.number}
+              />
               <Link
                 className="button primary"
                 href={"/discover/" + part.part_id + "/"}
@@ -352,28 +418,6 @@ export function CustomerEpc({
           </button>
         </aside>
       </div>
-      <div className="task">
-        <label>
-          Search components
-          <input
-            type="search"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Item, part number or name"
-          />
-        </label>
-        <label>
-          <input
-            type="checkbox"
-            checked={wearOnly}
-            onChange={(e) => setWearOnly(e.target.checked)}
-          />{" "}
-          Wear and tear only
-        </label>
-      </div>
-      <p>
-        {visible.length} {preview ? "preview" : "published"} component entries
-      </p>
       <div className="epc-table">
         {visible.map((i) => (
           <button
@@ -383,6 +427,11 @@ export function CustomerEpc({
             onClick={() => {
               setSelected(i.item);
               setPointIndex(0);
+              setPhotoId("");
+              setShowCrop(preview || !i.media);
+              if (window.matchMedia("(max-width: 800px)").matches) {
+                inspectorRef.current?.scrollIntoView({ block: "nearest" });
+              }
             }}
           >
             <strong>
@@ -390,6 +439,9 @@ export function CustomerEpc({
             </strong>
             <span>
               {i.number} · Qty {i.quantity ?? "—"}
+            </span>
+            <span className="customer-tag">
+              {selected === i.item ? "Selected" : "Inspect component"}
             </span>
           </button>
         ))}

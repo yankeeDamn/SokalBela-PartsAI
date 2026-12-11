@@ -7,8 +7,10 @@ import {
   epcPoint,
   epcRegion,
   type EpcLink,
+  type EpcMedia,
 } from "@/modules/epc/schema";
 import { note, requirePublicPermission, uuid } from "./catalogue";
+import { createEpcMasters, epcMasterCandidates } from "./epc-master";
 import { audit, platform, Problem, type Context } from "./db";
 
 async function diagramImage(encoded: string, highResolution = false) {
@@ -178,6 +180,8 @@ export async function epcAction(
     .enum([
       "import",
       "edit",
+      "save-component-regions",
+      "create-master-drafts",
       "archive",
       "restore",
       "publish",
@@ -237,7 +241,60 @@ export async function epcAction(
     await audit(ctx, "epc-import-private", r.rows[0].id);
     return r.rows[0];
   }
+  if (op === "create-master-drafts") return createEpcMasters(ctx, fields);
   const id = uuid.parse(fields.id);
+  if (op === "save-component-regions") {
+    const revision = z.string().min(1).max(100).parse(fields.revision);
+    const changes = z
+      .array(
+        z
+          .object({
+            item: z.string().min(1).max(30),
+            region: epcRegion.nullable(),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(250)
+      .parse(fields.regions);
+    if (fields.reviewed !== true)
+      throw new Problem(400, "Confirm reviewed component regions");
+    if (!(await draftCapability(ctx)))
+      throw new Problem(503, "Component mapping requires migration 015");
+    const current = await ctx.db.query(
+      "SELECT items,updated_at::text AS revision,published_at,replacement_data IS NOT NULL AS pending FROM epc_assemblies WHERE id=$1 AND org_id=$2 AND archived_at IS NULL FOR UPDATE",
+      [id, ctx.org],
+    );
+    if (!current.rowCount) throw new Problem(404, "Assembly unavailable");
+    const row = current.rows[0];
+    if (row.revision !== revision || row.pending || row.published_at)
+      throw new Problem(
+        409,
+        "Refresh the private assembly; withdraw any release and resolve replacement drafts first",
+      );
+    const original = epcItems.parse(row.items);
+    const byItem = new Map(
+      changes.map((change) => [change.item, change.region]),
+    );
+    if (
+      byItem.size !== changes.length ||
+      changes.some(
+        (change) => !original.some((item) => item.item === change.item),
+      )
+    )
+      throw new Problem(400, "Use unique existing component references");
+    const items = original.map((item) =>
+      byItem.has(item.item)
+        ? { ...item, region: byItem.get(item.item) ?? undefined }
+        : item,
+    );
+    const saved = await ctx.db.query(
+      "UPDATE epc_assemblies SET items=$3,updated_at=now() WHERE id=$1 AND org_id=$2 RETURNING updated_at::text AS revision",
+      [id, ctx.org, JSON.stringify(epcItems.parse(items))],
+    );
+    await audit(ctx, "epc-save-component-regions", id);
+    return { id, revision: saved.rows[0].revision as string };
+  }
   if (op === "delete-archived") {
     if (!(await deletionCapability(ctx)))
       throw new Problem(503, "Catalogue deletion requires migration 016");
@@ -421,7 +478,7 @@ export async function epcData(ctx: Context, requested?: string) {
   const selected = id.success
     ? (
         await ctx.db.query(
-          "SELECT id,title,manufacturer_id,source,rights,image,items,updated_at::text AS revision,archived_at IS NOT NULL AS archived,published_at IS NOT NULL AS published FROM epc_assemblies WHERE id=$1 AND org_id=$2",
+          "SELECT id,title,manufacturer_id,source,rights,image,encode(sha256(image),'hex') AS image_sha256,items,updated_at::text AS revision,archived_at IS NOT NULL AS archived,published_at IS NOT NULL AS published FROM epc_assemblies WHERE id=$1 AND org_id=$2",
           [id.data, ctx.org],
         )
       ).rows[0]
@@ -454,19 +511,54 @@ export async function epcData(ctx: Context, requested?: string) {
   const items = epcItems.parse(selected.items);
   const numbers = items.map((i) => i.number.toLowerCase()).filter(Boolean);
   const matches = (
-    await ctx.db.query<EpcLink & { permission: string | null }>(
-      "SELECT p.id,p.name,p.original_number,p.state,p.specifications,p.source,p.permission,c.name AS category FROM parts p JOIN categories c ON c.id=p.category_id WHERE p.owner_org=$1 AND p.manufacturer_id=$2 AND lower(p.original_number)=ANY($3::text[])",
+    await ctx.db.query<
+      EpcLink & {
+        permission: string | null;
+        reviewer: string | null;
+        contributor: string;
+      }
+    >(
+      "SELECT p.id,p.name,p.original_number,p.state,p.specifications,p.source,p.permission,p.reviewer,p.contributor,c.name AS category FROM parts p JOIN categories c ON c.id=p.category_id WHERE p.owner_org=$1 AND p.manufacturer_id=$2 AND lower(p.original_number)=ANY($3::text[])",
       [ctx.org, selected.manufacturer_id, numbers],
     )
   ).rows;
+  const byNumber = new Map<string, typeof matches>();
+  for (const match of matches) {
+    const number = match.original_number.toLowerCase();
+    const group = byNumber.get(number);
+    if (group) group.push(match);
+    else byNumber.set(number, [match]);
+  }
+  const media = (
+    await ctx.db.query<EpcMedia & { part_id: string }>(
+      "SELECT id,part_id,view_type,attribution,licence,illustrative,approved_at IS NOT NULL AS approved FROM part_media WHERE owner_org=$1 AND part_id=ANY($2::uuid[]) ORDER BY part_id,approved_at IS NULL,illustrative,approved_at DESC NULLS LAST,created_at DESC,id",
+      [ctx.org, matches.map((part) => part.id)],
+    )
+  ).rows;
+  const categories = (
+    await ctx.db.query<{ id: string; name: string }>(
+      "SELECT id,name FROM categories WHERE archived_at IS NULL ORDER BY name",
+    )
+  ).rows;
+  const photoRole = [
+    "owner",
+    "inventory",
+    "annotator",
+    "manufacturer_rep",
+    "org_admin",
+  ].includes(ctx.role);
   const links = items.map((i) => {
-    const candidates = matches.filter(
-      (p) => p.original_number.toLowerCase() === i.number.toLowerCase(),
-    );
+    const candidates = byNumber.get(i.number.toLowerCase()) ?? [];
     return {
       item: i.item,
       part: candidates.length === 1 ? candidates[0] : null,
       ambiguous: candidates.length > 1,
+      identityConflict: items.some(
+        (other) =>
+          Boolean(i.number) &&
+          other.number.toLowerCase() === i.number.toLowerCase() &&
+          other.name.toLowerCase() !== i.name.toLowerCase(),
+      ),
     };
   });
   const readiness = links.map((link) => {
@@ -491,6 +583,14 @@ export async function epcData(ctx: Context, requested?: string) {
       id: String(selected.id),
       title: String(selected.title),
       revision: String(selected.revision),
+      imageSha256: String(selected.image_sha256),
+      manufacturerId: String(selected.manufacturer_id),
+      categories,
+      masterCandidates: await epcMasterCandidates(
+        ctx,
+        String(selected.manufacturer_id),
+        items,
+      ),
       replacementReady,
       draftReady,
       deletionReady,
@@ -505,6 +605,17 @@ export async function epcData(ctx: Context, requested?: string) {
       items,
       links: links.map(({ part, ...link }) => ({
         ...link,
+        media: part ? media.filter((m) => m.part_id === part.id) : [],
+        canUpload: Boolean(
+          photoRole &&
+          part &&
+          ((["draft", "needs_correction"].includes(part.state) &&
+            part.contributor === ctx.user) ||
+            (["verified", "published"].includes(part.state) &&
+              part.reviewer &&
+              part.reviewer !== part.contributor &&
+              part.reviewer !== ctx.user)),
+        ),
         part: part
           ? {
               id: part.id,

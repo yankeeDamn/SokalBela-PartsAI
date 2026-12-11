@@ -54,27 +54,36 @@ export default async function Studio({
     />
   );
   return (
-    <main id="main" className="content management-page">
-      <p className="kicker">Data operations</p>
-      <h1>Automotive data studio</h1>
+    <main id="main" className="content management-page phase-m-admin">
+      <header className="portal-hero">
+        <p className="kicker">Data operations</p>
+        <h1>Automotive data studio</h1>
+        <p>{active.name} · Assign, review and organize approved data.</p>
+      </header>
       <nav className="management-nav" aria-label="Data studio navigation">
         <Link href={"/workspace/?org=" + active.id}>Workspace overview</Link>
         <Link href={"/foundation/?org=" + active.id}>Data centre</Link>
         <Link href={"/operations/?org=" + active.id}>Sourcing</Link>
       </nav>
+      <nav className="phase-m-steps" aria-label="Annotation workflow">
+        {data.admin && <a href="#assign-annotation">1. Assign annotation</a>}
+        <a href="#annotation-tasks">2. Work on tasks</a>
+        {data.admin && <a href="#dataset-versions">3. Review and export</a>}
+      </nav>
       {data.metrics && (
         <dl className="management-grid">
           {Object.entries(data.metrics).map(([k, v]) => (
             <div key={k}>
-              <dt>{k}</dt>
+              <dt>{k.replaceAll("_", " ")}</dt>
               <dd>{String(v)}</dd>
             </div>
           ))}
         </dl>
       )}
       {data.admin && (
-        <details className="workspace-panel">
+        <details className="workspace-panel" id="assign-annotation">
           <summary>Assign an annotation</summary>
+          <p>Use an approved image and an authorized annotator membership.</p>
           {task("assign", "Assign task", [
             field("media", "Approved image ID"),
             field("assignee", "Annotator membership ID"),
@@ -93,12 +102,19 @@ export default async function Studio({
           ])}
         </details>
       )}
+      <section id="annotation-tasks" className="workspace-panel">
+        <h2>Annotation tasks</h2>
+        <p>
+          {data.tasks.length} tasks shown. Open the relevant image before
+          reviewing.
+        </p>
+      </section>
       {data.tasks.length === 0 && (
         <p className="empty">No annotation tasks are available yet.</p>
       )}
       {data.tasks.map((t) => (
         <article className="workspace-panel" key={t.id}>
-          <h3>{t.task_type}</h3>
+          <h3>{t.task_type.replaceAll("_", " ")}</h3>
           <p>
             {t.id} · {t.state}
           </p>
@@ -142,8 +158,11 @@ export default async function Studio({
         </article>
       ))}
       {data.admin && (
-        <details className="workspace-panel">
+        <details className="workspace-panel" id="dataset-versions">
           <summary>Versioned datasets</summary>
+          <p>
+            Include only approved annotation tasks and documented guidelines.
+          </p>
           {task("dataset", "Create dataset version", [
             field("name", "Dataset name"),
             field("version", "Positive version number"),

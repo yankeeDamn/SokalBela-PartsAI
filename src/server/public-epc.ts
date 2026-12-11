@@ -8,6 +8,7 @@ export type PublicComponent = Pick<
 > & {
   part_id: string;
   media?: { id: string; illustrative: boolean; view_type: string };
+  mediaOptions?: { id: string; illustrative: boolean; view_type: string }[];
 };
 
 async function ready() {
@@ -17,14 +18,28 @@ async function ready() {
   return Boolean(r.rows[0].ready);
 }
 
+type RelatedAssembly = { id: string; title: string; manufacturer: string };
+
+export async function relatedAssembliesBatch(ids: string[]) {
+  const unique = [...new Set(ids.map((id) => uuid.parse(id)))];
+  const byPart = new Map<string, RelatedAssembly[]>(
+    unique.map((id) => [id, []]),
+  );
+  if (!unique.length || !(await ready())) return byPart;
+  const result = await pool().query<RelatedAssembly & { part_id: string }>(
+    `SELECT requested.part_id, a.id, a.title, a.manufacturer
+       FROM unnest($1::uuid[]) AS requested(part_id)
+       CROSS JOIN LATERAL public.epc_related_assemblies(requested.part_id) a
+       ORDER BY requested.part_id, a.title, a.id`,
+    [unique],
+  );
+  for (const { part_id, ...assembly } of result.rows)
+    byPart.get(part_id)?.push(assembly);
+  return byPart;
+}
+
 export async function relatedAssemblies(id: string) {
-  if (!(await ready())) return [];
-  return (
-    await pool().query<{ id: string; title: string; manufacturer: string }>(
-      "SELECT * FROM public.epc_related_assemblies($1)",
-      [uuid.parse(id)],
-    )
-  ).rows;
+  return (await relatedAssembliesBatch([id])).get(id) ?? [];
 }
 
 export async function customerAssembly(id: string) {
@@ -45,14 +60,19 @@ export async function customerAssembly(id: string) {
     illustrative: boolean;
     view_type: string;
   }>(
-    `SELECT DISTINCT ON (m.part_id) m.part_id,m.id,m.illustrative,m.view_type
+    `SELECT m.part_id,m.id,m.illustrative,m.view_type
       FROM part_media m JOIN parts p ON p.id=m.part_id
       WHERE m.part_id=ANY($1::uuid[]) AND m.approved_at IS NOT NULL
       AND p.state='published'
-      ORDER BY m.part_id,m.illustrative,m.created_at,m.id`,
+      ORDER BY m.part_id,m.illustrative,m.approved_at DESC,m.created_at DESC,m.id`,
     [a.items.map((i) => i.part_id)],
   );
-  const byPart = new Map(media.rows.map((m) => [m.part_id, m]));
+  const byPart = new Map<string, typeof media.rows>();
+  for (const photo of media.rows) {
+    const photos = byPart.get(photo.part_id) ?? [];
+    photos.push(photo);
+    byPart.set(photo.part_id, photos);
+  }
   return {
     id: a.id,
     title: a.title,
@@ -62,7 +82,8 @@ export async function customerAssembly(id: string) {
     items: a.items.map((i) => ({
       ...i,
       region: epcRegion.safeParse(i.region).data,
-      media: byPart.get(i.part_id),
+      media: byPart.get(i.part_id)?.[0],
+      mediaOptions: byPart.get(i.part_id) ?? [],
     })),
   };
 }

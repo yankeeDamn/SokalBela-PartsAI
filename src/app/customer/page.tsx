@@ -32,11 +32,14 @@ export default async function CustomerDashboard({
   return (
     <main
       id="main"
-      className="content management-page portal-page customer-journey"
+      className="content management-page portal-page customer-journey phase-m-customer"
     >
-      <header className="portal-hero">
+      <header className="portal-hero customer-command">
         <p className="kicker">Customer dashboard</p>
         <h1>{org ? org.name : "Welcome, " + user.name}</h1>
+        <p className="customer-lead">
+          Find the right part, explore its assembly and connect with suppliers.
+        </p>
         <form className="dashboard-search" action="/discover/">
           <label htmlFor="customer-query">Search verified parts</label>
           <div>
@@ -50,17 +53,21 @@ export default async function CustomerDashboard({
             <button className="button primary">Find parts</button>
           </div>
         </form>
-        <div className="actions">
+        <div className="actions customer-action-row">
           <Link
             className="button secondary"
             href={org ? operation("capture") : "/discover/?camera=1#camera"}
           >
             Identify with a photo
           </Link>
-          <Link className="text-link" href="/suppliers/">
+          <Link className="button secondary" href="/suppliers/">
             Browse verified suppliers
           </Link>
         </div>
+        <p className="customer-trust">
+          Search published catalogue identities or read markings from a photo.
+          Always confirm fitment before ordering.
+        </p>
       </header>
       <nav className="management-nav" aria-label="Customer workspaces">
         {organizations.map((o) => (
@@ -76,6 +83,23 @@ export default async function CustomerDashboard({
           Account and invitations
         </Link>
       </nav>
+      <section className="customer-route-grid" aria-label="Discovery options">
+        <Link href="/discover/">
+          <span className="kicker">01 / SEARCH</span>
+          <strong>Explore published parts</strong>
+          <span>Search by number, name or manufacturer.</span>
+        </Link>
+        <Link href="/discover/?camera=1#camera">
+          <span className="kicker">02 / IDENTIFY</span>
+          <strong>Read a photo or barcode</strong>
+          <span>Review extracted markings before matching.</span>
+        </Link>
+        <Link href="/suppliers/">
+          <span className="kicker">03 / SOURCE</span>
+          <strong>Discover suppliers</strong>
+          <span>Check reported availability and region.</span>
+        </Link>
+      </section>
       {activity ? (
         <>
           <div className="customer-section-heading">

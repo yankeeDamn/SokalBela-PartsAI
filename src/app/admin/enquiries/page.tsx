@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AdminNavigation } from "@/components/pilot/AdminNavigation";
 import { PortalEntry } from "@/components/pilot/PortalEntry";
 import { Task } from "@/components/pilot/Forms";
 import { services } from "@/server/commercial";
@@ -39,9 +40,13 @@ export default async function Enquiries({
   const link = (status: string, page: number) =>
     "?" + new URLSearchParams({ org: org.id, status, page: String(page) });
   return (
-    <main id="main" className="content management-page">
+    <main id="main" className="content management-page phase-m-admin">
       <Link href={"/admin/?org=" + org.id}>Super Admin portal</Link>
       <h1>Commercial enquiries</h1>
+      <AdminNavigation org={org.id} active="enquiries" />
+      <p>
+        Review incoming requests, send a proposal, or close a resolved enquiry.
+      </p>
       <nav className="management-nav" aria-label="Enquiry status">
         {["requested", "quoted", "closed"].map((s) => (
           <Link

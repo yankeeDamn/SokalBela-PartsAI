@@ -297,12 +297,13 @@ export function Capture({
   }
 
   return (
-    <form className="task" onSubmit={submit}>
+    <form className="task customer-capture" onSubmit={submit}>
       <p>
         Take a clear photo of the part number or barcode, then check the
         extracted text and find matching published parts. Photos stay on your
         device; only confirmed text is sent for search or identification.
       </p>
+      <p className="customer-tag">1. Capture or upload</p>
       <div className="actions">
         <button
           type="button"
@@ -361,6 +362,9 @@ export function Capture({
         />
       </label>
       {file && <p>Selected photo: {file.name}</p>}
+      <p className="customer-tag" id="capture-barcode">
+        2. Read markings or barcode
+      </p>
       <div className="actions">
         <button
           type="button"
@@ -379,6 +383,7 @@ export function Capture({
           Read barcode
         </button>
       </div>
+      <p className="customer-tag">3. Confirm and search</p>
       <label>
         Confirm part markings
         <textarea

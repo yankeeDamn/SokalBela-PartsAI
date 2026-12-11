@@ -1,5 +1,13 @@
 import { platform, audit, asMember, Problem, type Context } from "./db";
-import { draft, draftSchema, review, short, uuid, note } from "./catalogue";
+import {
+  draft,
+  draftSchema,
+  review,
+  short,
+  uuid,
+  note,
+  requirePublicPermission,
+} from "./catalogue";
 import { imports } from "./imports";
 import {
   optionalColumns,
@@ -13,6 +21,7 @@ import { manufacturerManagement } from "./manufacturer-management";
 import { managePart } from "./parts-management";
 import { directPublish } from "./direct-publication";
 import { epcAction } from "./epc";
+import { bulkReview } from "./bulk-review";
 export async function act(
   ctx: Context,
   op: string,
@@ -20,6 +29,7 @@ export async function act(
 ) {
   const { db, org } = ctx;
   if (op === "epc") return epcAction(ctx, f);
+  if (op === "bulk-review") return bulkReview(ctx, f);
   if (op === "manage-category") return categoryManagement(ctx, f);
   if (op === "manage-manufacturer") return manufacturerManagement(ctx, f);
   if (op === "manage-part") return managePart(ctx, f);
@@ -30,8 +40,15 @@ export async function act(
   if (op === "approve-media") {
     platform(ctx, "verifier");
     const id = uuid.parse(f.id);
+    const evidence = await db.query<{ licence: string }>(
+      "SELECT m.licence FROM part_media m JOIN parts p ON p.id=m.part_id WHERE m.id=$1 AND p.reviewer=$2 AND m.contributor<>$2 AND m.approved_at IS NULL AND p.state IN ('under_review','verified','published')",
+      [id, ctx.user],
+    );
+    if (!evidence.rowCount)
+      throw new Problem(403, "Assigned independent reviewer required");
+    requirePublicPermission(evidence.rows[0].licence);
     const result = await db.query(
-      "UPDATE part_media m SET approved_at=now(),reviewer=$2 FROM parts p WHERE m.part_id=p.id AND m.id=$1 AND p.state='under_review' AND p.reviewer=$2 AND m.contributor<>$2 RETURNING m.id",
+      "UPDATE part_media m SET approved_at=now(),reviewer=$2 FROM parts p WHERE m.part_id=p.id AND m.id=$1 AND p.state IN ('under_review','verified','published') AND p.reviewer=$2 AND m.contributor<>$2 AND m.approved_at IS NULL RETURNING m.id",
       [id, ctx.user],
     );
     if (!result.rowCount)
@@ -81,7 +98,7 @@ export async function act(
 }
 export const quoteProjection = `q.id,q.rfq_id,q.supplier,s.name AS supplier_name,s.verified AS supplier_verified,q.unit_paise,q.quantity AS available_quantity,r.quantity AS requested_quantity,q.tax_bps,q.discount_bps,q.shipping_paise,q.currency,
  round(q.unit_paise::numeric*r.quantity*(1-q.discount_bps::numeric/10000)*(1+q.tax_bps::numeric/10000))+q.shipping_paise AS total_paise,q.valid_until,q.delivery_days,q.warranty,q.terms`;
-export async function snapshot(user: string, org: string) {
+export async function snapshot(user: string, org: string, assembly?: string) {
   return asMember(user, org, async (ctx) => {
     const { db } = ctx;
     const admin = ctx.grants.some((r) => ["admin", "catalogue"].includes(r));
@@ -97,23 +114,24 @@ export async function snapshot(user: string, org: string) {
         [org, user],
       ),
       parts: await list(
-        "SELECT id,name,original_number,state,reviewer,contributor,source,permission,owner_org FROM parts WHERE state<>'published' AND (owner_org=$1 OR reviewer=$2 OR platform_access('catalogue')) ORDER BY created_at DESC LIMIT 50",
-        [org, user],
+        "SELECT p.id,p.name,p.original_number,p.state,p.reviewer,p.contributor,p.source,p.permission,p.owner_org,m.name AS manufacturer,c.name AS category FROM parts p JOIN manufacturers m ON m.id=p.manufacturer_id JOIN categories c ON c.id=p.category_id WHERE p.state<>'published' AND (p.owner_org=$1 OR p.reviewer=$2 OR platform_access('catalogue')) AND ($3='' OR strpos(p.source,' · Assembly '||$3||' · Item ')>0) ORDER BY p.created_at DESC LIMIT 50",
+        [org, user, assembly ?? ""],
       ),
       listings: await list(
         "SELECT l.id,p.name,l.stock,l.unit_paise,l.updated_at FROM listings l JOIN parts p ON p.id=l.part_id WHERE supplier=$1 ORDER BY updated_at DESC LIMIT 50",
         [org],
       ),
       rfqs: await list(
-        "SELECT r.id,p.name,r.region,r.quantity,r.status,r.required_by,r.requirements FROM rfqs r JOIN parts p ON p.id=r.part_id ORDER BY r.created_at DESC LIMIT 50",
+        "SELECT r.id,p.name,r.region,r.quantity,r.status,r.required_by,r.requirements,r.quote_deadline,(r.quote_deadline IS NULL OR r.quote_deadline>=current_date) AS quoting_open FROM rfqs r JOIN parts p ON p.id=r.part_id ORDER BY r.created_at DESC LIMIT 50",
       ),
       quotes: await list(
         "SELECT " +
           quoteProjection +
+          ",q.valid_until>=current_date AS within_validity" +
           " FROM quotations q JOIN organizations s ON s.id=q.supplier JOIN rfqs r ON r.id=q.rfq_id ORDER BY q.created_at DESC LIMIT 50",
       ),
       orders: await list(
-        "SELECT id,rfq_id,quote_id,status,created_at FROM purchase_orders ORDER BY created_at DESC LIMIT 50",
+        "SELECT o.id,o.rfq_id,o.quote_id,o.status,o.created_at,p.name AS part_name,r.quantity FROM purchase_orders o LEFT JOIN rfqs r ON r.id=o.rfq_id LEFT JOIN parts p ON p.id=r.part_id ORDER BY o.created_at DESC LIMIT 50",
       ),
       jobs: await list(
         "SELECT j.id,j.created_at,count(*) FILTER(WHERE r.status='pending') AS pending,count(*) FILTER(WHERE r.status='error') AS errors,count(*) FILTER(WHERE r.status='draft') AS drafts FROM import_jobs j JOIN import_rows r ON r.job_id=j.id WHERE org_id=$1 GROUP BY j.id ORDER BY j.created_at DESC LIMIT 20",

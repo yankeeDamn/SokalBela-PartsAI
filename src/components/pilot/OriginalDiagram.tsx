@@ -24,6 +24,7 @@ export function OriginalDiagram({
   const [pdfPage, setPdfPage] = useState("1");
   const [tablePage, setTablePage] = useState("1");
   const [pdfText, setPdfText] = useState("");
+  const [unmatchedLines, setUnmatchedLines] = useState<string[]>([]);
   const [sourceReference, setSourceReference] = useState("");
   const [rows, setRows] = useState("");
   const [message, setMessage] = useState("");
@@ -32,8 +33,19 @@ export function OriginalDiagram({
   const [suggestions, setSuggestions] = useState<
     Record<string, { x: number; y: number }>
   >({});
+  const [repeated, setRepeated] = useState<
+    Record<string, { x: number; y: number }[]>
+  >({});
+  const [repeatChecked, setRepeatChecked] = useState<string[]>([]);
   const [excluded, setExcluded] = useState<string[]>([]);
+  const [ignoreTable, setIgnoreTable] = useState(true);
   const [manualItem, setManualItem] = useState("");
+  const [scanMargins, setScanMargins] = useState({
+    left: 0,
+    top: 0,
+    right: 0,
+    bottom: 0,
+  });
   const [cropMode, setCropMode] = useState<"dark" | "color">("dark");
   const [cropSuggestions, setCropSuggestions] = useState<
     Record<string, NonNullable<EpcItem["region"]>>
@@ -48,6 +60,14 @@ export function OriginalDiagram({
   } catch {
     // The editable text may be incomplete while typing.
   }
+  const numberGroups = new Map<string, typeof previewRows>();
+  for (const item of previewRows) {
+    const key = item.number.toLowerCase();
+    if (key) numberGroups.set(key, [...(numberGroups.get(key) ?? []), item]);
+  }
+  const conflictingNumbers = [...numberGroups.values()].filter(
+    (group) => new Set(group.map((item) => item.name.toLowerCase())).size > 1,
+  );
   const missingRows = previewRows.filter((item) => item.points[0] === null);
   const target =
     missingRows.find((item) => item.item === manualItem) ?? missingRows[0];
@@ -59,6 +79,8 @@ export function OriginalDiagram({
     setRows(value);
     setReviewed(false);
     setSuggestions({});
+    setRepeated({});
+    setRepeatChecked([]);
     setExcluded([]);
     setCropSuggestions({});
     setReviewedCrops({});
@@ -123,7 +145,13 @@ export function OriginalDiagram({
       setImage(result.image);
       setReviewed(false);
       setSuggestions({});
+      setRepeated({});
+      setRepeatChecked([]);
       setExcluded([]);
+      setCropSuggestions({});
+      setReviewedCrops({});
+      setCropExcluded([]);
+      setScanMargins({ left: 0, top: 0, right: 0, bottom: 0 });
       setSourceReference(pdfFile.name + " / diagram page " + pdfPage);
       setMessage("Loaded PDF page " + pdfPage + " of " + result.pages + ".");
     } catch (error) {
@@ -137,19 +165,21 @@ export function OriginalDiagram({
     if (!pdfFile || busy) return;
     setBusy(true);
     setPdfText("");
+    setUnmatchedLines([]);
     setMessage("");
     try {
       const { readSourcePage, textLimit } =
         await import("@/modules/digitisation/read-source");
-      const result = await readSourcePage(pdfFile, Number(tablePage));
-      setPdfText(result.text.slice(0, textLimit));
+      const result = await readSourcePage(pdfFile, Number(tablePage), true);
+      if (result.text.length > textLimit)
+        throw Error("Table text exceeds the review limit.");
+      setPdfText(result.text);
       setMessage(
         "Read table page " +
           tablePage +
           " of " +
           result.pages +
-          ". Review the extracted text before importing rows." +
-          (result.text.length > textLimit ? " Text limit reached." : ""),
+          ". Review the extracted text before importing rows.",
       );
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "PDF read failed");
@@ -163,6 +193,8 @@ export function OriginalDiagram({
     setBusy(true);
     setReviewed(false);
     setSuggestions({});
+    setRepeated({});
+    setRepeatChecked([]);
     setExcluded([]);
     setMessage("Scanning printed reference labels…");
     try {
@@ -172,11 +204,29 @@ export function OriginalDiagram({
       if (!missing.length) throw Error("All rows already have positions.");
       const { readMarkerSuggestions } =
         await import("@/modules/epc/read-markers");
-      const result = await readMarkerSuggestions(image, missing);
+      let tableCells = 0;
+      let repeats: typeof repeated = {};
+      const result = await readMarkerSuggestions(
+        image,
+        missing,
+        scanMargins,
+        ignoreTable,
+        (count) => {
+          tableCells = count;
+        },
+        (candidates) => {
+          repeats = candidates;
+        },
+      );
+      setRepeated(repeats);
       setSuggestions(result);
       setMessage(
         Object.keys(result).length +
-          " suggested positions. Review the diagram before accepting.",
+          " unique suggestions; " +
+          Object.keys(repeats).length +
+          " repeated references to inspect. " +
+          tableCells +
+          " likely table cells ignored. Review the diagram before accepting.",
       );
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Scan failed");
@@ -196,8 +246,11 @@ export function OriginalDiagram({
         await import("@/modules/epc/read-regions");
       const result = await readRegionSuggestions(
         image,
-        items.map((item) => ({ item: item.item, point: item.points[0] })),
+        items
+          .filter((item) => item.points.length === 1)
+          .map((item) => ({ item: item.item, point: item.points[0] })),
         cropMode,
+        scanMargins,
       );
       const valid = Object.fromEntries(
         Object.entries(result).filter(
@@ -308,6 +361,7 @@ export function OriginalDiagram({
             onChange={(event) => {
               setPdfFile(event.target.files?.[0] ?? null);
               setPdfText("");
+              setUnmatchedLines([]);
             }}
           />
         </label>
@@ -336,7 +390,14 @@ export function OriginalDiagram({
             min={1}
             value={tablePage}
             disabled={busy}
-            onChange={(event) => setTablePage(event.target.value)}
+            onChange={(event) => {
+              setTablePage(event.target.value);
+              setPdfText("");
+              setUnmatchedLines([]);
+              setMessage(
+                "Extract the selected table page before importing rows.",
+              );
+            }}
           />
         </label>
         <button
@@ -361,6 +422,7 @@ export function OriginalDiagram({
                 try {
                   const result = pdfComponentCandidates(pdfText);
                   if (result.rows) changeRows(result.rows);
+                  setUnmatchedLines(result.unmatched);
                   setMessage(
                     "Review suggested rows against the source. " +
                       result.unmatched.length +
@@ -375,6 +437,23 @@ export function OriginalDiagram({
             >
               Suggest component rows from extracted text
             </button>
+            {unmatchedLines.length > 0 && (
+              <details open>
+                <summary>
+                  Review {unmatchedLines.length} unmatched source lines
+                </summary>
+                <p>
+                  Compare these lines with the original table. Add or correct
+                  rows below; do not guess missing cells.
+                </p>
+                <textarea
+                  aria-label="Unmatched source lines"
+                  readOnly
+                  value={unmatchedLines.join("\n")}
+                  rows={5}
+                />
+              </details>
+            )}
             <p>
               Clear the editable component list first if you want to replace it.
               Check every row against the manufacturer source.
@@ -401,7 +480,13 @@ export function OriginalDiagram({
             setImage("");
             setReviewed(false);
             setSuggestions({});
+            setRepeated({});
+            setRepeatChecked([]);
             setExcluded([]);
+            setCropSuggestions({});
+            setReviewedCrops({});
+            setCropExcluded([]);
+            setScanMargins({ left: 0, top: 0, right: 0, bottom: 0 });
             const file = event.target.files?.[0];
             if (!file || file.size > 5000000) {
               setMessage("Choose an upright PNG, JPEG or WebP up to 5 MB.");
@@ -455,7 +540,7 @@ export function OriginalDiagram({
               point
                 ? [
                     <span
-                      key={item.item}
+                      key={item.item + ":" + point.x + ":" + point.y}
                       className="epc-marker"
                       style={{
                         left: point.x + "%",
@@ -494,12 +579,13 @@ export function OriginalDiagram({
         />
       </label>
       <p>
-        Spreadsheet headers: item, part_number, name, optionally x and y. Format
-        identifiers as text to preserve leading zeros. Import replaces the
-        editable rows below, not saved assemblies.
+        Spreadsheet headers: item, part_number, name, optionally x and y, then
+        quantity and note. Format identifiers as text to preserve leading zeros.
+        Import replaces editable rows below, not saved assemblies.
       </p>
       <label>
-        Component rows (tab separated: item, part number, name, X%, Y%)
+        Component rows (tab separated: item, part number, name, X%, Y%, optional
+        quantity, private note, optional additional marker JSON)
         <textarea
           required
           value={rows}
@@ -508,12 +594,35 @@ export function OriginalDiagram({
           rows={6}
         />
       </label>
-      <p>Leave both coordinates blank to suggest missing positions.</p>
+      <p>
+        Leave both coordinates blank to suggest missing positions. Leave
+        quantity blank if not stated by the source. Notes stay private.
+      </p>
       {previewRows.length > 0 && (
         <p>
           {previewRows.length - missingRows.length} of {previewRows.length}{" "}
-          markers placed.
+          references placed.{" "}
+          {previewRows.reduce(
+            (n, item) => n + item.points.filter(Boolean).length,
+            0,
+          )}{" "}
+          total markers.
         </p>
+      )}
+      {conflictingNumbers.length > 0 && (
+        <details open className="workspace-panel">
+          <summary>Review repeated part numbers with different names</summary>
+          <p>
+            Compare these references against the original source. Do not merge
+            them or invent a replacement number.
+          </p>
+          {conflictingNumbers.map((group) => (
+            <p key={group[0].number}>
+              {group[0].number}:{" "}
+              {group.map((item) => item.item + " — " + item.name).join("; ")}
+            </p>
+          ))}
+        </details>
       )}
       {image && target && (
         <label>
@@ -532,6 +641,50 @@ export function OriginalDiagram({
           Click the matching reference on the image above.
         </label>
       )}
+      <details>
+        <summary>Limit OCR to diagram area (optional)</summary>
+        <p>Exclude table edges without changing the source image.</p>
+        {(["left", "top", "right", "bottom"] as const).map((side) => (
+          <label key={side}>
+            Ignore {side} edge (%)
+            <input
+              type="number"
+              min={0}
+              max={90}
+              step={1}
+              disabled={busy}
+              value={scanMargins[side]}
+              onChange={(event) => {
+                setScanMargins((old) => ({
+                  ...old,
+                  [side]: Math.max(0, Math.min(90, Number(event.target.value))),
+                }));
+                setSuggestions({});
+                setRepeated({});
+                setRepeatChecked([]);
+                setExcluded([]);
+                setCropSuggestions({});
+                setCropExcluded([]);
+              }}
+            />
+          </label>
+        ))}
+      </details>
+      <label>
+        <input
+          type="checkbox"
+          checked={ignoreTable}
+          disabled={busy}
+          onChange={(event) => {
+            setIgnoreTable(event.target.checked);
+            setSuggestions({});
+            setRepeated({});
+            setRepeatChecked([]);
+            setExcluded([]);
+          }}
+        />{" "}
+        Ignore likely parts-table reference cells
+      </label>
       <button
         type="button"
         className="button secondary"
@@ -540,6 +693,109 @@ export function OriginalDiagram({
       >
         Suggest missing initial markers (OCR)
       </button>
+      {Object.keys(repeated).length > 0 && (
+        <details open className="workspace-panel">
+          <summary>Review repeated reference positions</summary>
+          <p>
+            Select only labels that genuinely identify the same component. Each
+            accepted position becomes a separate marker, not a new part.
+            Quantities are not used to infer marker counts.
+          </p>
+          {Object.entries(repeated).map(([item, points]) => (
+            <fieldset key={item}>
+              <legend>
+                Reference {item} · {points.length} candidates
+              </legend>
+              {points.map((point, index) => {
+                const key = item + ":" + index;
+                return (
+                  <label key={key}>
+                    <input
+                      type="checkbox"
+                      disabled={busy}
+                      checked={repeatChecked.includes(key)}
+                      onChange={(event) =>
+                        setRepeatChecked((old) =>
+                          event.target.checked
+                            ? [...old, key]
+                            : old.filter((value) => value !== key),
+                        )
+                      }
+                    />{" "}
+                    Position {index + 1}: {point.x.toFixed(1)}%,{" "}
+                    {point.y.toFixed(1)}%
+                    <svg
+                      role="img"
+                      aria-label={
+                        "Repeated label " + item + " position " + (index + 1)
+                      }
+                      viewBox={`${Math.max(0, Math.min(88, point.x - 6))} ${Math.max(0, Math.min(88, point.y - 6))} 12 12`}
+                      style={{ width: 100, height: 100 }}
+                    >
+                      <image
+                        href={image}
+                        width={100}
+                        height={100}
+                        preserveAspectRatio="none"
+                      />
+                      <circle
+                        cx={point.x}
+                        cy={point.y}
+                        r={1.4}
+                        fill="none"
+                        stroke="#2563eb"
+                        strokeWidth={0.3}
+                      />
+                    </svg>
+                  </label>
+                );
+              })}
+            </fieldset>
+          ))}
+          <button
+            type="button"
+            className="button secondary"
+            disabled={busy || !repeatChecked.length}
+            onClick={() => {
+              try {
+                const chosen = Object.fromEntries(
+                  Object.entries(repeated)
+                    .map(
+                      ([item, points]) =>
+                        [
+                          item,
+                          points.filter((_, index) =>
+                            repeatChecked.includes(item + ":" + index),
+                          ),
+                        ] as const,
+                    )
+                    .filter(([, points]) => points.length),
+                );
+                setRows(applyInitialSuggestions(rows, {}, chosen));
+                setReviewed(false);
+                setRepeated((old) =>
+                  Object.fromEntries(
+                    Object.entries(old).filter(
+                      ([item]) => !Object.hasOwn(chosen, item),
+                    ),
+                  ),
+                );
+                setRepeatChecked([]);
+                setCropSuggestions({});
+                setReviewedCrops({});
+                setCropExcluded([]);
+                setMessage("Reviewed repeated positions applied.");
+              } catch (error) {
+                setMessage(
+                  error instanceof Error ? error.message : "Invalid positions",
+                );
+              }
+            }}
+          >
+            Apply reviewed repeated positions
+          </button>
+        </details>
+      )}
       {Object.keys(suggestions).length > 0 && (
         <details open>
           <summary>
@@ -567,7 +823,7 @@ export function OriginalDiagram({
             disabled={busy || !accepted.length}
             onClick={() => {
               try {
-                changeRows(
+                setRows(
                   applyInitialSuggestions(
                     rows,
                     Object.fromEntries(
@@ -575,6 +831,12 @@ export function OriginalDiagram({
                     ),
                   ),
                 );
+                setReviewed(false);
+                setSuggestions({});
+                setExcluded([]);
+                setCropSuggestions({});
+                setReviewedCrops({});
+                setCropExcluded([]);
                 setMessage(
                   "Reviewed suggestions applied. Complete missing rows.",
                 );

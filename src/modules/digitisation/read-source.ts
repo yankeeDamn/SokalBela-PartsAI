@@ -1,4 +1,5 @@
 import type { PDFDocumentLoadingTask } from "pdfjs-dist";
+import { pdfTableText, type PdfTextCell } from "../epc/pdf-table-text";
 
 export const textLimit = 12_000;
 const imageTypes = ["image/jpeg", "image/png", "image/webp"];
@@ -65,7 +66,11 @@ async function openPdfPage(file: File, requestedPage: number) {
   }
 }
 
-export async function readSourcePage(file: File, requestedPage: number) {
+export async function readSourcePage(
+  file: File,
+  requestedPage: number,
+  preserveColumns = false,
+) {
   if (!isPdf(file)) {
     if (!imageTypes.includes(file.type) || file.size > 3_000_000)
       throw Error("Choose a PNG, JPEG or WebP image up to 3 MB.");
@@ -79,15 +84,38 @@ export async function readSourcePage(file: File, requestedPage: number) {
   try {
     const reader = page.streamTextContent().getReader();
     let text = "";
+    const cells: PdfTextCell[] = [];
+    let geometrySupported = true;
     try {
       while (text.length <= textLimit) {
         const { value, done } = await reader.read();
         if (done) break;
         for (const item of value.items) {
-          if ("str" in item)
+          if ("str" in item) {
             text +=
               item.str.slice(0, textLimit + 1 - text.length) +
               (item.hasEOL ? "\n" : " ");
+            if (preserveColumns && item.str.trim()) {
+              const [a, b, c, d, x, y] = item.transform;
+              if (
+                b !== 0 ||
+                c !== 0 ||
+                a <= 0 ||
+                d <= 0 ||
+                item.dir !== "ltr" ||
+                cells.length >= 6000
+              )
+                geometrySupported = false;
+              else
+                cells.push({
+                  text: item.str,
+                  x,
+                  y: -y,
+                  width: item.width,
+                  height: item.height,
+                });
+            }
+          }
           if (text.length > textLimit) break;
         }
       }
@@ -95,7 +123,17 @@ export async function readSourcePage(file: File, requestedPage: number) {
       await reader.cancel();
       reader.releaseLock();
     }
-    if (text.trim()) return { text, pages, confidence: null };
+    if (text.trim()) {
+      if (preserveColumns && text.length > textLimit)
+        throw Error(
+          "Table text exceeds the review limit. Use a smaller source page.",
+        );
+      const structured =
+        preserveColumns && geometrySupported ? pdfTableText(cells) : "";
+      if (structured.length > textLimit)
+        throw Error("Table text exceeds the review limit.");
+      return { text: structured || text, pages, confidence: null };
+    }
     const initial = page.getViewport({ scale: 1 });
     const maxDimension = Math.max(initial.width, initial.height);
     if (!Number.isFinite(maxDimension) || maxDimension <= 0)

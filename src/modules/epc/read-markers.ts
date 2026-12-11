@@ -107,6 +107,157 @@ export function markerSuggestionsAcrossReads(
   return result;
 }
 
+// Separate spatial occurrences of a printed label. Each proposed occurrence
+// needs independent OCR-pass corroboration. Never resolve an ambiguous cluster
+// by silently choosing its strongest member.
+export function repeatedMarkerCandidates(
+  passes: Word[][],
+  references: string[],
+  width: number,
+  height: number,
+): Record<string, Point[]> {
+  const result: Record<string, Point[]> = {};
+  if (width <= 0 || height <= 0) return result;
+  for (const reference of references) {
+    if (!/^\d+(?:\.\d+)*$/.test(reference)) continue;
+    const observations = passes
+      .flatMap((words, pass) =>
+        words
+          .filter((w) => normalizeMarkerLabel(w.text) === reference)
+          .map((w) => ({
+            pass,
+            confidence: w.confidence,
+            x: ((w.bbox.x0 + w.bbox.x1) / 2 / width) * 100,
+            y: ((w.bbox.y0 + w.bbox.y1) / 2 / height) * 100,
+          })),
+      )
+      .filter(
+        (p) =>
+          Number.isFinite(p.x) &&
+          Number.isFinite(p.y) &&
+          p.x >= 0 &&
+          p.x <= 100 &&
+          p.y >= 0 &&
+          p.y <= 100,
+      )
+      .sort((a, b) => b.confidence - a.confidence);
+    const groups: (typeof observations)[] = [];
+    let ambiguous = false;
+    for (const point of observations) {
+      const nearby = groups.filter((group) =>
+        group.some((p) => Math.hypot(p.x - point.x, p.y - point.y) <= 1.5),
+      );
+      if (
+        nearby.length > 1 ||
+        nearby.some((group) =>
+          group.some((p) => Math.hypot(p.x - point.x, p.y - point.y) > 1.5),
+        )
+      ) {
+        ambiguous = true;
+        break;
+      }
+      if (nearby.length) nearby[0].push(point);
+      else groups.push([point]);
+    }
+    if (
+      ambiguous ||
+      groups.length < 2 ||
+      groups.length > 10 ||
+      groups.some(
+        (group) =>
+          new Set(group.filter((p) => p.confidence >= 75).map((p) => p.pass))
+            .size < 2,
+      )
+    )
+      continue;
+    result[reference] = groups
+      .map(([best]) => ({ x: best.x, y: best.y }))
+      .sort((a, b) => a.y - b.y || a.x - b.x);
+  }
+  return result;
+}
+
+// Recognize repeated, aligned item-number cells next to a part number and
+// description. Exclude only corroborated table cells, not a guessed page area.
+export function tableReferenceCells(
+  words: Word[],
+  width: number,
+  height: number,
+) {
+  const rows: { item: Word; part: Word }[] = [];
+  if (width <= 0 || height <= 0 || words.length > 10000) return [];
+  const readable = words.filter(
+    (w) =>
+      w.confidence >= 65 &&
+      Object.values(w.bbox).every(Number.isFinite) &&
+      w.bbox.x1 > w.bbox.x0 &&
+      w.bbox.y1 > w.bbox.y0,
+  );
+  const centerY = (w: Word) => (w.bbox.y0 + w.bbox.y1) / 2;
+  for (const item of readable) {
+    if (!/^\d+(?:\.\d+)*$/.test(item.text.trim())) continue;
+    const h = item.bbox.y1 - item.bbox.y0;
+    if (h > height * 0.035) continue;
+    const neighbors = readable
+      .filter(
+        (w) =>
+          w.bbox.x0 >= item.bbox.x1 &&
+          w.bbox.x0 - item.bbox.x1 <= width * 0.3 &&
+          Math.abs(centerY(w) - centerY(item)) <= h * 0.5,
+      )
+      .sort((a, b) => a.bbox.x0 - b.bbox.x0);
+    const [part, description] = neighbors;
+    if (
+      part &&
+      description &&
+      /^[A-Za-z0-9][A-Za-z0-9./_-]*$/.test(part.text) &&
+      /\d/.test(part.text) &&
+      /[A-Za-z]{2}/.test(description.text)
+    )
+      rows.push({ item, part });
+  }
+  return rows
+    .filter(({ item, part }) => {
+      const aligned = rows.filter(
+        (r) =>
+          Math.abs(r.item.bbox.x0 - item.bbox.x0) <= width * 0.012 &&
+          Math.abs(r.part.bbox.x0 - part.bbox.x0) <= width * 0.02 &&
+          Math.abs(centerY(r.item) - centerY(item)) <= height * 0.2,
+      );
+      const distinct = new Set(
+        aligned.map((r) =>
+          Math.round(centerY(r.item) / Math.max(1, height * 0.003)),
+        ),
+      );
+      return distinct.size >= 4;
+    })
+    .map(({ item }) => item.bbox);
+}
+
+export function excludeTableReferences(
+  passes: Word[][],
+  width: number,
+  height: number,
+) {
+  const cells = tableReferenceCells(passes[0] ?? [], width, height);
+  return {
+    cells: cells.length,
+    passes: passes.map((words) =>
+      words.filter((word) => {
+        const x = (word.bbox.x0 + word.bbox.x1) / 2;
+        const y = (word.bbox.y0 + word.bbox.y1) / 2;
+        return !cells.some(
+          (box) =>
+            x >= box.x0 - width * 0.003 &&
+            x <= box.x1 + width * 0.003 &&
+            y >= box.y0 - height * 0.002 &&
+            y <= box.y1 + height * 0.002,
+        );
+      }),
+    ),
+  };
+}
+
 export type ScanMargins = {
   left: number;
   top: number;
@@ -138,6 +289,9 @@ export async function readMarkerSuggestions(
   image: string,
   references: string[],
   margins: ScanMargins = { left: 0, top: 0, right: 0, bottom: 0 },
+  ignoreTable = true,
+  onTableCells?: (count: number) => void,
+  onRepeated?: (candidates: Record<string, Point[]>) => void,
 ) {
   const img = new Image();
   img.src = image;
@@ -218,7 +372,20 @@ export async function readMarkerSuggestions(
         tiles.push(await read(x, y, w, h, true));
       }
     }
-    return markerSuggestionsAcrossReads(tiles, references, width, height);
+    const filtered = ignoreTable
+      ? excludeTableReferences(tiles, width, height)
+      : { cells: 0, passes: tiles };
+    onTableCells?.(filtered.cells);
+    if (onRepeated)
+      onRepeated(
+        repeatedMarkerCandidates(filtered.passes, references, width, height),
+      );
+    return markerSuggestionsAcrossReads(
+      filtered.passes,
+      references,
+      width,
+      height,
+    );
   } finally {
     canvas.width = canvas.height = 0;
     await worker.terminate().catch(() => undefined);
@@ -257,6 +424,54 @@ export function applyMarkerSuggestions<T extends MarkerMapping>(
   return mappings.map((m) =>
     eligible.has(m.item) && selected.has(m.item)
       ? { ...m, points: [suggestions[m.item]] }
+      : m,
+  );
+}
+
+// Replacement drafts retain the original number of marker slots. A repeated
+// group is eligible only if every slot is empty and the counts match.
+export function pendingRepeatedMarkers(
+  mappings: MarkerMapping[],
+  candidates: Record<string, Point[]>,
+): string[] {
+  return mappings
+    .filter((m) => {
+      const points = Object.hasOwn(candidates, m.item)
+        ? candidates[m.item]
+        : [];
+      return (
+        m.points.length > 1 &&
+        m.points.length <= 10 &&
+        m.points.every((p) => p === null) &&
+        points.length === m.points.length &&
+        points.every(
+          (p, index) =>
+            Number.isFinite(p.x) &&
+            Number.isFinite(p.y) &&
+            p.x >= 0 &&
+            p.x <= 100 &&
+            p.y >= 0 &&
+            p.y <= 100 &&
+            points.every(
+              (q, other) =>
+                other === index || Math.hypot(p.x - q.x, p.y - q.y) > 1.5,
+            ),
+        )
+      );
+    })
+    .map((m) => m.item);
+}
+
+export function applyRepeatedMarkers<T extends MarkerMapping>(
+  mappings: T[],
+  candidates: Record<string, Point[]>,
+  accepted: string[],
+): T[] {
+  const eligible = new Set(pendingRepeatedMarkers(mappings, candidates));
+  const selected = new Set(accepted);
+  return mappings.map((m) =>
+    eligible.has(m.item) && selected.has(m.item)
+      ? { ...m, points: candidates[m.item].map((p) => ({ ...p })) }
       : m,
   );
 }

@@ -57,12 +57,60 @@ describe("region suggestions", () => {
     ).toEqual({ "1": { x: 10, y: 30, width: 20, height: 20 } });
   });
 
+  it("excludes outside artwork and rejects crops clipped by scan margins", () => {
+    const anchors = [
+      { item: "1", point: { x: 20, y: 40 } },
+      { item: "2", point: { x: 70, y: 40 } },
+    ];
+    expect(
+      suggestRegions(diagram(), 100, 100, anchors, "dark", {
+        left: 0,
+        top: 0,
+        right: 45,
+        bottom: 0,
+      }),
+    ).toEqual({ "1": { x: 10, y: 30, width: 20, height: 20 } });
+    expect(
+      suggestRegions(diagram(), 100, 100, anchors, "dark", {
+        left: 15,
+        top: 0,
+        right: 0,
+        bottom: 0,
+      }),
+    ).toEqual({ "2": { x: 60, y: 30, width: 20, height: 20 } });
+  });
+
   it("does not assign the same artwork to multiple references", () => {
     expect(
       suggestRegions(diagram(), 100, 100, [
         { item: "1", point: { x: 20, y: 40 } },
         { item: "2", point: { x: 22, y: 40 } },
       ]),
+    ).toEqual({});
+  });
+
+  it("proposes smaller isolated shapes only in detail mode", () => {
+    const size = 200;
+    const pixels = new Uint8ClampedArray(size * size * 4).fill(255);
+    for (let y = 80; y < 84; y++) {
+      for (let x = 80; x < 90; x++) {
+        const i = (y * size + x) * 4;
+        pixels[i] = pixels[i + 1] = pixels[i + 2] = 0;
+      }
+    }
+    const anchors = [{ item: "1", point: { x: 42, y: 41 } }];
+    expect(suggestRegions(pixels, size, size, anchors)).toEqual({});
+    expect(suggestRegions(pixels, size, size, anchors, "detail")).toEqual({
+      "1": { x: 40, y: 40, width: 5, height: 2 },
+    });
+    expect(
+      suggestRegions(
+        pixels,
+        size,
+        size,
+        [...anchors, { item: "2", point: { x: 43, y: 41 } }],
+        "detail",
+      ),
     ).toEqual({});
   });
 

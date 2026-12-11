@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AdminNavigation } from "@/components/pilot/AdminNavigation";
 import { redirect } from "next/navigation";
 import { CategoryCentre } from "@/components/pilot/CategoryCentre";
 import { categoryInventory } from "@/server/category-management";
@@ -21,7 +22,10 @@ export default async function Categories({
     categoryInventory,
   );
   return (
-    <main id="main" className="content management-page portal-page">
+    <main
+      id="main"
+      className="content management-page portal-page phase-m-admin"
+    >
       <header className="portal-hero">
         <p className="kicker">Automotive master database</p>
         <h1>Category Management</h1>
@@ -41,6 +45,7 @@ export default async function Categories({
           </Link>
         </div>
       </header>
+      <AdminNavigation org={org.id} active="categories" />
       <CategoryCentre org={org.id} categories={categories} />
     </main>
   );

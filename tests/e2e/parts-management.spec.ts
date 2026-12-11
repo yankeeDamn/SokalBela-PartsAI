@@ -185,6 +185,41 @@ test("parts centre preserves private drafts and independent review", async ({
         )
       ).rows[0].n,
     ).toBe(1);
+    const reviewContext = await browser.newContext({
+      storageState: await admin.c.storageState(),
+      viewport: { width: 390, height: 844 },
+    });
+    try {
+      const page = await reviewContext.newPage();
+      await page.goto(
+        "/admin/parts/?org=" + org + "&q=" + encodeURIComponent(revised),
+      );
+      await expect(
+        page.getByRole("heading", {
+          name: "Published identities without independent review",
+        }),
+      ).toBeVisible();
+      await page
+        .getByLabel("Published identity review")
+        .selectOption("independent");
+      await page.getByRole("button", { name: "Apply filters" }).click();
+      await expect(
+        page.getByText("No parts match these filters."),
+      ).toBeVisible();
+      await page
+        .getByLabel("Published identity review")
+        .selectOption("not_recorded");
+      await page.getByRole("button", { name: "Apply filters" }).click();
+      await expect(page.getByRole("heading", { name: revised })).toBeVisible();
+      await page.getByRole("link", { name: "Open part details" }).click();
+      await expect(
+        page
+          .locator("#selected-part")
+          .getByText("Independent identity review not recorded"),
+      ).toBeVisible();
+    } finally {
+      await reviewContext.close();
+    }
     expect((await post(admin.c, direct, publish, org)).status()).toBe(409);
   } finally {
     await Promise.all([admin.c.dispose(), other.c.dispose()]);

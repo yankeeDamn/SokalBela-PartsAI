@@ -105,7 +105,7 @@ test("publication, reviewed references and dataset rights follow withdrawal", as
           "x-part": part.id,
           "x-view": "illustration",
           "x-source": "Test author",
-          "x-rights": "Test only",
+          "x-rights": "Synthetic fixture author grants public display rights",
           "x-dataset-rights": rights ? "yes" : "no",
         },
         data: pixels,

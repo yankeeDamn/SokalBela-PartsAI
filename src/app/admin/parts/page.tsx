@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AdminNavigation } from "@/components/pilot/AdminNavigation";
 import { redirect } from "next/navigation";
 import { PartEditor } from "@/components/pilot/PartEditor";
 import { Media } from "@/components/pilot/Media";
@@ -43,8 +44,12 @@ export default async function PartsCentre({
   const canUpload =
     selected !== undefined &&
     selected.owner_org === org.id &&
-    selected.contributor === user.id &&
-    ["draft", "needs_correction"].includes(selected.state) &&
+    ((selected.contributor === user.id &&
+      ["draft", "needs_correction"].includes(selected.state)) ||
+      (["verified", "published"].includes(selected.state) &&
+        selected.reviewer &&
+        selected.reviewer !== selected.contributor &&
+        selected.reviewer !== user.id)) &&
     [
       "owner",
       "inventory",
@@ -53,7 +58,10 @@ export default async function PartsCentre({
       "org_admin",
     ].includes(org.role);
   return (
-    <main id="main" className="content management-page portal-page">
+    <main
+      id="main"
+      className="content management-page portal-page phase-m-admin"
+    >
       <header className="portal-hero">
         <p className="kicker">Automotive master database</p>
         <h1>Spare Parts Management</h1>
@@ -73,6 +81,7 @@ export default async function PartsCentre({
           </Link>
         </div>
       </header>
+      <AdminNavigation org={org.id} active="parts" />
       <section className="dashboard-metrics" aria-label="Catalogue summary">
         {[
           ["All parts", data.counts.reduce((sum, c) => sum + c.n, 0)],
@@ -94,8 +103,37 @@ export default async function PartsCentre({
           </article>
         ))}
       </section>
-      <details className="workspace-panel">
+      {data.unreviewedPublished > 0 && (
+        <section className="workspace-panel">
+          <h2>Published identities without independent review</h2>
+          <p>
+            {data.unreviewedPublished} published records do not have an
+            independent reviewer recorded. Direct Super Admin publication is not
+            independent verification of identity, fitment or images.
+          </p>
+          <Link
+            className="button secondary"
+            href={
+              "/admin/parts/" + scope + "&state=published&review=not_recorded"
+            }
+          >
+            Review these published identities
+          </Link>
+        </section>
+      )}
+      <nav className="phase-m-steps" aria-label="Part management steps">
+        <a href="#find-parts">Find existing parts</a>
+        <a href="#add-part">Create a draft</a>
+        {selected && <a href="#selected-part">Review selected part</a>}
+        <Link href={"/operations/" + scope + "&section=review#review"}>
+          Review queue
+        </Link>
+      </nav>
+      <details className="workspace-panel" id="add-part">
         <summary>Add spare part</summary>
+        <p>
+          Search for the exact part number first to avoid duplicate records.
+        </p>
         {data.manufacturers.length && data.categories.length ? (
           <PartEditor
             org={org.id}
@@ -114,13 +152,20 @@ export default async function PartsCentre({
         )}
       </details>
       {selected && (
-        <section className="workspace-panel">
+        <section className="workspace-panel" id="selected-part">
           <h2>{selected.name}</h2>
           <p>
             {selected.original_number} · {selected.manufacturer} ·{" "}
             {selected.category} · {selected.state.replaceAll("_", " ")}
           </p>
           <Link href={href(filters.page)}>Close part details</Link>
+          {selected.state === "published" && (
+            <p>
+              {selected.reviewer && selected.reviewer !== selected.contributor
+                ? "Independent identity review recorded"
+                : "Independent identity review not recorded"}
+            </p>
+          )}
           <p>Source: {selected.source}</p>
           <p>Display permission: {selected.permission}</p>
           <p>Aliases: {selected.aliases || "None"}</p>
@@ -198,7 +243,7 @@ export default async function PartsCentre({
           </div>
         </section>
       )}
-      <section className="workspace-panel">
+      <section className="workspace-panel" id="find-parts">
         <h2>Find spare parts</h2>
         <form className="task" action="/admin/parts/">
           <input type="hidden" name="org" value={org.id} />
@@ -244,6 +289,16 @@ export default async function PartsCentre({
               ))}
             </select>
           </label>
+          <label>
+            Published identity review
+            <select name="review" defaultValue={filters.review}>
+              <option value="">Any review status</option>
+              <option value="independent">Independent review recorded</option>
+              <option value="not_recorded">
+                Independent review not recorded
+              </option>
+            </select>
+          </label>
           <button className="button primary">Apply filters</button>
           <Link href={"/admin/parts/" + scope}>Clear filters</Link>
         </form>
@@ -273,7 +328,19 @@ export default async function PartsCentre({
               {part.original_number} · {part.manufacturer} · {part.category} ·{" "}
               {part.state.replaceAll("_", " ")}
             </p>
-            <Link href={href(filters.page, part.id)}>Open part details</Link>
+            {part.state === "published" && (
+              <p>
+                {part.independently_reviewed
+                  ? "Independent identity review recorded"
+                  : "Independent identity review not recorded"}
+              </p>
+            )}
+            <Link
+              className="button secondary"
+              href={href(filters.page, part.id) + "#selected-part"}
+            >
+              Open part details
+            </Link>
           </article>
         ))}
         {data.total > 30 && (

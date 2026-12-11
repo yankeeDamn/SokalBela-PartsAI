@@ -70,3 +70,12 @@ export type EpcLink = {
   specifications: Record<string, string>;
   source: string;
 };
+
+export type EpcMedia = {
+  id: string;
+  view_type: string;
+  attribution: string;
+  licence: string;
+  illustrative: boolean;
+  approved: boolean;
+};

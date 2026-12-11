@@ -29,6 +29,7 @@ const filters = z.object({
     .union([z.enum(partStates), z.literal("")])
     .catch("")
     .default(""),
+  review: z.enum(["", "independent", "not_recorded"]).catch("").default(""),
   page: z.coerce.number().int().min(0).max(10000).catch(0).default(0),
   part: z
     .union([uuid, z.literal("")])
@@ -97,13 +98,22 @@ export async function partsInventory(
 ) {
   platform(ctx, "admin");
   const f = filters.parse(input);
-  const args = [f.q, f.manufacturer || null, f.category || null, f.state];
+  const args = [
+    f.q,
+    f.manufacturer || null,
+    f.category || null,
+    f.state,
+    f.review,
+  ];
   const where = `WHERE ($1='' OR strpos(lower(p.name),lower($1))>0
     OR strpos(lower(p.original_number),lower($1))>0
     OR strpos(lower(p.aliases),lower($1))>0)
     AND ($2::uuid IS NULL OR p.manufacturer_id=$2)
     AND ($3::uuid IS NULL OR p.category_id=$3)
-    AND ($4='' OR p.state=$4)`;
+    AND ($4='' OR p.state=$4)
+    AND ($5='' OR (p.state='published' AND
+      CASE WHEN $5='independent' THEN p.reviewer IS NOT NULL AND p.reviewer<>p.contributor
+      ELSE p.reviewer IS NULL OR p.reviewer=p.contributor END))`;
   const total = await ctx.db.query(
     "SELECT count(*)::int AS n FROM parts p " + where,
     args,
@@ -121,12 +131,13 @@ export async function partsInventory(
     state: string;
     owner_org: string;
     reviewer: string | null;
+    independently_reviewed: boolean;
     source: string;
   }>(
-    `SELECT p.id,p.name,p.original_number,p.state,p.owner_org,p.reviewer,p.source,m.name AS manufacturer,c.name AS category
+    `SELECT p.id,p.name,p.original_number,p.state,p.owner_org,p.reviewer,p.source,(p.reviewer IS NOT NULL AND p.reviewer<>p.contributor) AS independently_reviewed,m.name AS manufacturer,c.name AS category
       FROM parts p JOIN manufacturers m ON m.id=p.manufacturer_id
       JOIN categories c ON c.id=p.category_id ${where}
-      ORDER BY p.created_at DESC,p.id LIMIT 30 OFFSET $5`,
+      ORDER BY p.created_at DESC,p.id LIMIT 30 OFFSET $6`,
     [...args, page * 30],
   );
   const choices = async (sql: string) =>
@@ -139,6 +150,9 @@ export async function partsInventory(
   );
   const counts = await ctx.db.query<{ state: string; n: number }>(
     "SELECT state,count(*)::int AS n FROM parts GROUP BY state",
+  );
+  const reviewCounts = await ctx.db.query<{ n: number }>(
+    "SELECT count(*)::int AS n FROM parts WHERE state='published' AND (reviewer IS NULL OR reviewer=contributor)",
   );
   const selected = f.part
     ? (
@@ -206,6 +220,7 @@ export async function partsInventory(
     manufacturers,
     categories,
     counts: counts.rows,
+    unreviewedPublished: reviewCounts.rows[0].n,
     selected,
     media,
     claims,

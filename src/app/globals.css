@@ -1768,3 +1768,541 @@ figcaption {
   background: #3b82f61a;
   pointer-events: none;
 }
+
+/* Phase M: guided administration and catalogue surfaces. */
+.phase-m-admin .portal-hero,
+.epc-studio .portal-hero {
+  padding: clamp(20px, 3vw, 32px);
+}
+.phase-m-admin .portal-hero h1,
+.epc-studio .portal-hero h1 {
+  font-size: clamp(1.8rem, 4vw, 2.65rem);
+}
+.management-page .phase-m-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border-inline-start: 4px solid var(--sky);
+}
+.phase-m-next > div {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+.phase-m-next h2 {
+  margin-bottom: 6px;
+}
+.phase-m-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 16px;
+}
+.phase-m-steps a {
+  display: block;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+}
+.phase-m-steps a:hover,
+.phase-m-steps a:focus-visible {
+  border-color: var(--sky);
+}
+.phase-m-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.phase-m-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.phase-m-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-block: 16px;
+}
+.phase-m-metrics > div {
+  display: grid;
+  gap: 6px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.phase-m-metrics strong {
+  font-size: 1.75rem;
+  line-height: 1.1;
+  color: var(--ink);
+}
+.phase-m-metrics span {
+  font-size: 0.85rem;
+}
+.epc-studio .phase-m-readiness {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-block: 8px;
+}
+.epc-studio #epc-inspect,
+.epc-studio #epc-library,
+.epc-studio #epc-release,
+.epc-studio #epc-manage {
+  scroll-margin-top: 100px;
+}
+.epc-studio .phase-m-management {
+  border-inline-start: 3px solid #d97706;
+}
+.epc-studio .epc-inspector {
+  border: 1px solid var(--line);
+}
+.epc-studio .epc-table button {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+.epc-studio .epc-table button strong,
+.epc-studio .epc-table button span {
+  overflow-wrap: anywhere;
+}
+.epc-studio .epc-table button strong {
+  grid-column: 1 / -1;
+}
+.epc-studio .epc-viewport {
+  max-height: 75vh;
+}
+@media (max-width: 640px) {
+  .phase-m-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .phase-m-next > .button {
+    width: 100%;
+    text-align: center;
+  }
+  .phase-m-steps a {
+    flex: 1 1 145px;
+  }
+  .epc-studio .epc-table button {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Phase M customer discovery surfaces; leave administration and public demo alone. */
+.phase-m-customer {
+  --customer-accent: #60a5fa;
+}
+.phase-m-customer .customer-command,
+.phase-m-customer .catalogue-finder {
+  position: relative;
+  border: 1px solid #39587e;
+  border-radius: 20px;
+  background:
+    radial-gradient(ellipse at 90% 0%, #23548b66, transparent 65%),
+    linear-gradient(130deg, #0b1729, #132c4b);
+  box-shadow: 0 18px 48px #0003;
+}
+.phase-m-customer .customer-lead {
+  max-width: 58ch;
+  color: var(--muted);
+  margin-block: 0.4rem 1rem;
+}
+.phase-m-customer .customer-trust {
+  color: var(--muted);
+  font-size: 0.88rem;
+  line-height: 1.6;
+  margin-block: 0.75rem;
+}
+.phase-m-customer .button {
+  min-height: 44px;
+  border-radius: 10px;
+  white-space: normal;
+  text-align: center;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    box-shadow 160ms ease;
+}
+.phase-m-customer .button.primary {
+  color: #081a30;
+  background: #8bcaff;
+  border-color: #8bcaff;
+  font-weight: 700;
+}
+.phase-m-customer .button.primary:hover:not(:disabled) {
+  background: #b3ddff;
+  box-shadow: 0 0 20px #60a5fa35;
+}
+.phase-m-customer :is(a, button, input, select, textarea):focus-visible {
+  outline: 2px solid var(--customer-accent);
+  outline-offset: 3px;
+}
+.phase-m-customer .finder-row > input,
+.phase-m-customer .dashboard-search input {
+  min-height: 52px;
+  border: 1px solid #5278a3;
+  border-radius: 12px;
+  padding-inline: 14px;
+}
+.phase-m-customer .customer-action-row {
+  flex-wrap: wrap;
+}
+.customer-route-grid,
+.customer-assembly-grid,
+.customer-image-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-block: 16px;
+}
+.customer-route-grid > a {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+}
+.customer-route-grid > a:hover {
+  border-color: var(--customer-accent);
+}
+.customer-route-grid strong {
+  font-size: 1.1rem;
+}
+.customer-route-grid > a > span:last-child {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.phase-m-customer .part-result {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: clamp(16px, 2vw, 24px);
+  border-radius: 16px;
+  background: linear-gradient(145deg, var(--surface), var(--panel));
+}
+.phase-m-customer .part-result:hover {
+  border-color: var(--customer-accent);
+}
+.customer-card-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.customer-tag {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--link);
+  font-size: 0.78rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.phase-m-customer .customer-result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 12px;
+}
+.phase-m-customer .customer-result-actions .button {
+  flex: 1 1 140px;
+}
+.phase-m-customer .workspace-panel {
+  border-radius: 16px;
+  scroll-margin-top: 100px;
+}
+.customer-image-grid figure {
+  min-width: 0;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.customer-image-grid img {
+  display: block;
+  width: 100%;
+  object-fit: contain;
+  background: #fff;
+  border-radius: 8px;
+}
+.customer-empty-state {
+  padding: 14px;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  color: var(--muted);
+}
+.phase-m-customer .customer-viewer-toolbar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.phase-m-customer .customer-component-search {
+  margin-block: 14px;
+}
+.phase-m-customer .customer-component-panel .epc-viewport {
+  max-height: 78vh;
+  border-color: #5278a3;
+}
+.phase-m-customer .customer-component-panel .epc-inspector {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+}
+.phase-m-customer .customer-component-panel .epc-table button {
+  min-height: 58px;
+}
+.phase-m-customer
+  .customer-component-panel
+  .epc-table
+  button[aria-pressed="true"] {
+  background: var(--panel);
+  box-shadow: inset 3px 0 var(--customer-accent);
+}
+@media (max-width: 800px) {
+  .customer-route-grid,
+  .customer-assembly-grid,
+  .customer-image-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .phase-m-customer .customer-result-actions .button,
+  .phase-m-customer .customer-action-row .button {
+    flex: 1 1 100%;
+  }
+}
+
+/* Phase M: consistent navigation and controls for existing admin modules. */
+.admin-module-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px;
+  margin-block: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.admin-module-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  color: var(--ink);
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.admin-module-nav a:hover,
+.admin-module-nav a:focus-visible {
+  border-color: var(--sky);
+}
+.admin-module-nav a[aria-current="page"] {
+  background: #173b65;
+  color: #d8ecff;
+  border-color: #4b80ba;
+}
+.phase-m-admin .portal-hero {
+  border-color: #39587e;
+  border-radius: 18px;
+  background:
+    radial-gradient(ellipse at 90% 0%, #23548b55, transparent 65%),
+    linear-gradient(130deg, #0b1729, #132c4b);
+}
+.phase-m-admin .button,
+.epc-studio .button {
+  min-height: 44px;
+  white-space: normal;
+  text-align: center;
+  border-radius: 10px;
+}
+.phase-m-admin .dashboard-modules a {
+  min-height: 108px;
+  border-radius: 14px;
+}
+.phase-m-admin .dashboard-modules a:hover {
+  border-color: var(--sky);
+}
+.phase-m-admin .task :is(input, select, textarea),
+.epc-studio .task :is(input, select, textarea) {
+  min-width: 0;
+  max-width: 100%;
+}
+.phase-m-admin .workspace-panel summary {
+  cursor: pointer;
+}
+.phase-m-admin .workspace-panel[id] {
+  scroll-margin-top: 100px;
+}
+.phase-m-admin :is(a, button, input, select, textarea):focus-visible,
+.epc-studio :is(a, button, input, select, textarea):focus-visible {
+  outline: 2px solid #93c5fd;
+  outline-offset: 3px;
+}
+@media (max-width: 640px) {
+  .admin-module-nav {
+    padding: 8px;
+    gap: 4px;
+  }
+  .admin-module-nav a {
+    flex: 1 1 125px;
+  }
+}
+
+/* Phase M round 2: live discovery and concise EPC working areas. */
+.phase-m-home .hero-layout {
+  gap: clamp(20px, 4vw, 56px);
+}
+.phase-m-home .home-part-search input {
+  min-height: 54px;
+  border-color: #5278a3;
+  border-radius: 12px;
+}
+.phase-m-home .home-part-search .button,
+.phase-m-home .home-discovery-actions .button {
+  min-height: 46px;
+  border-radius: 10px;
+  white-space: normal;
+}
+.phase-m-home .home-discovery-actions {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.home-search-note {
+  max-width: 58ch;
+  margin-block: 12px 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+.home-component-study {
+  border-color: #4b739c;
+  border-radius: 18px;
+  box-shadow: 0 16px 48px #0004;
+}
+.home-component-study img {
+  animation: phase-m-bearing-float 8s ease-in-out infinite;
+}
+@keyframes phase-m-bearing-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+.home-discovery {
+  padding-block: clamp(24px, 4vw, 48px);
+}
+.home-discovery > p:not(.kicker) {
+  color: var(--muted);
+  margin-block: 10px;
+}
+.home-discovery-grid,
+.epc-work-areas {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-block: 16px;
+}
+.home-discovery-grid > a,
+.epc-work-areas > a {
+  min-width: 0;
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: linear-gradient(135deg, var(--surface), var(--panel));
+  color: var(--ink);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.home-discovery-grid > a:hover,
+.epc-work-areas > a:hover {
+  border-color: var(--sky);
+}
+.home-discovery-grid > a > span:last-child,
+.epc-work-areas small {
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+.epc-work-areas > a > span {
+  font-size: 0.8rem;
+  color: var(--link);
+  font-weight: 700;
+}
+.epc-release-progress {
+  display: grid;
+  gap: 8px;
+  margin-block: 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.epc-release-progress progress {
+  width: 100%;
+  height: 12px;
+  accent-color: #56b89b;
+}
+.epc-release-progress small {
+  color: var(--muted);
+}
+.epc-danger-actions {
+  border: 1px solid #a45e69;
+  border-radius: 10px;
+  padding: 12px;
+  margin-block: 12px;
+}
+.epc-danger-actions summary {
+  color: #fca5a5;
+}
+.epc-danger-actions .button.primary {
+  background: #7f1d1d;
+  border-color: #fca5a5;
+  color: #fff;
+}
+.epc-danger-actions .button.primary:hover:not(:disabled) {
+  background: #991b1b;
+}
+#capture-barcode {
+  scroll-margin-top: 100px;
+}
+@media (max-width: 800px) {
+  .phase-m-home .hero-layout,
+  .home-discovery-grid,
+  .epc-work-areas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .phase-m-home .home-part-search .button,
+  .phase-m-home .home-discovery-actions .button {
+    flex: 1 1 145px;
+  }
+}

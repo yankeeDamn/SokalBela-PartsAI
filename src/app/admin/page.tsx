@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AdminNavigation } from "@/components/pilot/AdminNavigation";
 import { PortalEntry, PortalLinks } from "@/components/pilot/PortalEntry";
 import { portalData, portalSession } from "@/server/portals";
 export const dynamic = "force-dynamic";
@@ -22,7 +23,8 @@ export default async function AdminPortal({
   const data = await portalData("admin", user.id, org.id, async (ctx) => {
     const {
       rows: [summary],
-    } = await ctx.db.query(`SELECT
+    } = await ctx.db.query(
+      `SELECT
       (SELECT count(*) FROM parts WHERE state='submitted') AS submissions,
       (SELECT count(*) FROM organizations o JOIN supplier_evidence e ON e.org_id=o.id WHERE NOT o.verified) AS suppliers,
       (SELECT count(*) FROM parts WHERE state='published') AS published,
@@ -33,15 +35,46 @@ export default async function AdminPortal({
       (SELECT count(*) FROM parts) AS parts,
       (SELECT count(*) FROM users) AS users,
       (SELECT count(*) FROM organizations) AS organizations,
-      (SELECT count(*) FROM organizations WHERE kind='supplier' AND verified) AS verified_suppliers`);
+      (SELECT count(*) FROM organizations WHERE kind='supplier' AND verified) AS verified_suppliers,
+      (SELECT count(*) FROM epc_assemblies WHERE org_id=$1 AND archived_at IS NULL) AS assemblies,
+      (SELECT count(*) FROM epc_assemblies WHERE org_id=$1 AND archived_at IS NULL AND published_at IS NOT NULL) AS released_assemblies`,
+      [ctx.org],
+    );
     const { rows: audit } = await ctx.db.query(
       "SELECT action,subject,created_at FROM audit_logs ORDER BY id DESC LIMIT 15",
     );
     return { summary, audit };
   });
   const scope = "?org=" + org.id;
+  const epc = "/admin/epc/" + scope;
+  const review = "/operations/" + scope + "&section=review#review";
+  const next =
+    Number(data.summary.submissions) > 0
+      ? {
+          title: "Review submitted catalogue parts",
+          detail: "Assign and verify pending part records before publication.",
+          href: review,
+          action: "Review submitted parts",
+        }
+      : Number(data.summary.assemblies) === 0
+        ? {
+            title: "Create your first interactive assembly",
+            detail: "Start with an authorized manufacturer diagram or PDF.",
+            href: epc + "&step=build#epc-build",
+            action: "Start diagram builder",
+          }
+        : {
+            title: "Check catalogue publication readiness",
+            detail:
+              "Open an assembly to review its markers, master matches and display rights.",
+            href: epc,
+            action: "Open catalogue studio",
+          };
   return (
-    <main className="content management-page portal-page" id="main">
+    <main
+      className="content management-page portal-page phase-m-admin"
+      id="main"
+    >
       <header className="portal-hero">
         <p className="kicker">Platform administration</p>
         <h1>Super Admin portal</h1>
@@ -75,16 +108,55 @@ export default async function AdminPortal({
         ))}
         <Link href={"/workspace/" + scope}>Workspace settings</Link>
       </nav>
+      <AdminNavigation org={org.id} active="overview" />
+      <section className="workspace-panel phase-m-next">
+        <div>
+          <p className="kicker">Recommended next step</p>
+          <h2>{next.title}</h2>
+          <p>{next.detail}</p>
+        </div>
+        <Link className="button primary" href={next.href}>
+          {next.action}
+        </Link>
+      </section>
+      <h2>Quick actions</h2>
+      <PortalLinks
+        links={[
+          {
+            name: "Manage spare parts",
+            href: "/admin/parts/" + scope,
+            detail: "Find, edit and review existing master records.",
+          },
+          {
+            name: "Open assembly library",
+            href: epc + "#epc-library",
+            detail: "Review saved interactive diagrams and release status.",
+          },
+          {
+            name: "Build interactive diagram",
+            href: epc + "&step=build#epc-build",
+            detail: "Use a source PDF or image and a component list.",
+          },
+          {
+            name: "Import mapped JSON package",
+            href: epc + "&step=import#epc-import",
+            detail: "Open the existing structured assembly import.",
+          },
+        ]}
+      />
+      <h2>Catalogue overview</h2>
       <section className="dashboard-metrics" aria-label="Platform activity">
         {[
+          [data.summary.parts, "Total catalogue records"],
+          [data.summary.published, "Published parts"],
+          [data.summary.assemblies, "Active workspace assemblies"],
+          [data.summary.released_assemblies, "Released workspace assemblies"],
           [data.summary.submissions, "Parts awaiting assignment"],
           [data.summary.suppliers, "Suppliers awaiting verification"],
-          [data.summary.published, "Published parts"],
           [data.summary.manufacturers, "Active manufacturers"],
           [data.summary.brands, "Active brands"],
           [data.summary.models, "Active vehicle models"],
           [data.summary.categories, "Active categories"],
-          [data.summary.parts, "Total catalogue records"],
           [data.summary.users, "Registered accounts"],
           [data.summary.organizations, "Organizations"],
           [data.summary.verified_suppliers, "Verified suppliers"],

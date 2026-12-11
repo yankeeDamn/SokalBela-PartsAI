@@ -5,7 +5,7 @@ import { Catalogue } from "@/components/Catalogue";
 export default function Home() {
   const live = process.env.NEXT_PUBLIC_PILOT_ONLY !== "1";
   return (
-    <main id="main">
+    <main id="main" className="phase-m-home">
       <section className="hero">
         <div className="content hero-layout">
           <div className="hero-copy">
@@ -40,7 +40,7 @@ export default function Home() {
                 </div>
               </form>
             )}
-            <div className="actions">
+            <div className="actions home-discovery-actions">
               {live && (
                 <Link
                   className="button secondary"
@@ -50,17 +50,31 @@ export default function Home() {
                 </Link>
               )}
               {live ? (
-                <Link className="text-link" href="/suppliers/">
-                  Browse verified suppliers →
-                </Link>
+                <>
+                  <Link
+                    className="button secondary"
+                    href="/discover/?camera=1#capture-barcode"
+                  >
+                    Read barcode
+                  </Link>
+                  <Link className="text-link" href="/suppliers/">
+                    Browse verified suppliers →
+                  </Link>
+                </>
               ) : (
                 <Link className="button secondary" href="/pilot/demo/">
                   Request a Business Demo
                 </Link>
               )}
             </div>
+            {live && (
+              <p className="home-search-note">
+                Photo and barcode search read markings. Confirm the extracted
+                text and check the catalogue evidence before ordering.
+              </p>
+            )}
           </div>
-          <figure className="plate">
+          <figure className="plate home-component-study">
             <div className="plate-caption">
               <span>Component study</span>
               <span>Wheel end</span>
@@ -89,17 +103,66 @@ export default function Home() {
           <strong>Industrial components</strong>
         </div>
       </div>
-      <div className="content sample-entry">
-        <a className="text-link" href="#search">
-          Explore sample parts
-        </a>
-        {live && (
-          <Link className="text-link" href="/discover/">
-            Open published catalogue
-          </Link>
-        )}
-      </div>
-      <Catalogue />
+      {live && (
+        <section
+          className="content home-discovery pilot-section"
+          aria-label="Live catalogue"
+        >
+          <p className="kicker">Published catalogue</p>
+          <h2>Explore real parts and assemblies</h2>
+          <p>
+            Search published records, inspect related interactive 2D diagrams
+            and check supplier-reported availability.
+          </p>
+          <div
+            className="home-discovery-grid"
+            style={{
+              display: "grid",
+              gridTemplateColumns:
+                "repeat(auto-fit, minmax(min(100%, 220px), 1fr))",
+              gap: 12,
+              marginBlock: 20,
+            }}
+          >
+            <article className="workspace-panel" style={{ margin: 0 }}>
+              <p className="kicker">01 / DISCOVER</p>
+              <h3>Open published catalogue</h3>
+              <p>Search part numbers, names and manufacturers.</p>
+              <Link
+                className="button secondary"
+                href="/discover/"
+                style={{ marginTop: 12, minHeight: 44 }}
+              >
+                Open published catalogue
+              </Link>
+            </article>
+            <article className="workspace-panel" style={{ margin: 0 }}>
+              <p className="kicker">02 / IDENTIFY</p>
+              <h3>Scan a marking</h3>
+              <p>Use a photo, OCR or barcode to find candidates.</p>
+              <Link
+                className="button secondary"
+                href="/discover/?camera=1#camera"
+                style={{ marginTop: 12, minHeight: 44 }}
+              >
+                Scan a marking
+              </Link>
+            </article>
+            <article className="workspace-panel" style={{ margin: 0 }}>
+              <p className="kicker">03 / SOURCE</p>
+              <h3>Explore suppliers</h3>
+              <p>Check verified businesses and reported availability.</p>
+              <Link
+                className="button secondary"
+                href="/suppliers/"
+                style={{ marginTop: 12, minHeight: 44 }}
+              >
+                Explore suppliers
+              </Link>
+            </article>
+          </div>
+        </section>
+      )}
       <section id="workflow" className="workflow">
         <div className="content">
           <p className="kicker">How the pilot works</p>
@@ -134,6 +197,15 @@ export default function Home() {
           </div>
         </div>
       </section>
+      <div className="content sample-entry">
+        <a className="text-link" href="#search">
+          Explore sample parts
+        </a>
+        {live && (
+          <span className="muted">Optional demonstration — not live stock</span>
+        )}
+      </div>
+      <Catalogue />
       <section className="content pilot-section">
         <p className="kicker">Pilot enquiries</p>
         <h2>Bring your business into the pilot</h2>

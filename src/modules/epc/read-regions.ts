@@ -1,4 +1,5 @@
 import type { EpcItem } from "./schema";
+import { markerScanBounds, type ScanMargins } from "./read-markers";
 
 type Point = EpcItem["points"][number];
 type Region = NonNullable<EpcItem["region"]>;
@@ -16,7 +17,8 @@ export function suggestRegions(
   width: number,
   height: number,
   anchors: Anchor[],
-  mode: "dark" | "color" = "dark",
+  mode: "dark" | "color" | "detail" = "dark",
+  margins: ScanMargins = { left: 0, top: 0, right: 0, bottom: 0 },
 ): Record<string, Region> {
   const result: Record<string, Region> = Object.create(null);
   const size = width * height;
@@ -25,13 +27,23 @@ export function suggestRegions(
     !Number.isInteger(height) ||
     width < 1 ||
     height < 1 ||
-    size > 1440000 ||
+    size > (mode === "detail" ? 2560000 : 1440000) ||
     pixels.length !== size * 4
   )
     return result;
 
+  const bounds = markerScanBounds(width, height, margins);
   const mask = new Uint8Array(size);
   for (let i = 0; i < size; i++) {
+    const x = i % width;
+    const y = Math.floor(i / width);
+    if (
+      x < bounds.x ||
+      x >= bounds.x + bounds.w ||
+      y < bounds.y ||
+      y >= bounds.y + bounds.h
+    )
+      continue;
     const j = i * 4;
     const r = pixels[j];
     const g = pixels[j + 1];
@@ -75,12 +87,20 @@ export function suggestRegions(
     }
     const w = ((right - left + 1) / width) * 100;
     const h = ((bottom - top + 1) / height) * 100;
-    if (w < 2.5 || h < 2.5 || w > 55 || h > 55 || end < 35) continue;
-    if (left === 0 || top === 0 || right === width - 1 || bottom === height - 1)
+    // Detail mode proposes smaller isolated shapes for human review.
+    // Keep the established conservative defaults for all other workflows.
+    const minimum = mode === "detail" ? 0.7 : 2.5;
+    if (w < minimum || h < minimum || w > 55 || h > 55 || end < 35) continue;
+    if (
+      left <= bounds.x ||
+      top <= bounds.y ||
+      right >= bounds.x + bounds.w - 1 ||
+      bottom >= bounds.y + bounds.h - 1
+    )
       continue;
     // Reject thin connected leader-line networks and mostly empty boxes.
     const area = (right - left + 1) * (bottom - top + 1);
-    if (end / area < 0.08) continue;
+    if (end / area < (mode === "detail" ? 0.18 : 0.08)) continue;
     candidates.push({
       x: (left / width) * 100,
       y: (top / height) * 100,
@@ -92,7 +112,15 @@ export function suggestRegions(
 
   const claims = new Map<number, string[]>();
   for (const { item, point } of anchors) {
-    if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) continue;
+    if (
+      !Number.isFinite(point.x) ||
+      !Number.isFinite(point.y) ||
+      point.x < margins.left ||
+      point.x > 100 - margins.right ||
+      point.y < margins.top ||
+      point.y > 100 - margins.bottom
+    )
+      continue;
     const ranked = candidates
       .map((r, index) => ({
         index,
@@ -103,7 +131,7 @@ export function suggestRegions(
       }))
       .sort((a, b) => a.distance - b.distance);
     const best = ranked[0];
-    if (!best || best.distance > 8) continue;
+    if (!best || best.distance > (mode === "detail" ? 5 : 8)) continue;
     if (ranked[1] && ranked[1].distance - best.distance < 2) continue;
     claims.set(best.index, [...(claims.get(best.index) ?? []), item]);
   }
@@ -116,7 +144,8 @@ export function suggestRegions(
 export async function readRegionSuggestions(
   image: string,
   anchors: Anchor[],
-  mode: "dark" | "color" = "dark",
+  mode: "dark" | "color" | "detail" = "dark",
+  margins: ScanMargins = { left: 0, top: 0, right: 0, bottom: 0 },
 ): Promise<Record<string, Region>> {
   const img = new Image();
   img.src = image;
@@ -125,7 +154,8 @@ export async function readRegionSuggestions(
     throw Error("Image exceeds the region detection pixel limit");
   const scale = Math.min(
     1,
-    1200 / Math.max(img.naturalWidth, img.naturalHeight),
+    (mode === "detail" ? 1600 : 1200) /
+      Math.max(img.naturalWidth, img.naturalHeight),
   );
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
@@ -135,7 +165,14 @@ export async function readRegionSuggestions(
     if (!ctx) throw Error("Image processing unavailable");
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
     const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-    return suggestRegions(pixels, canvas.width, canvas.height, anchors, mode);
+    return suggestRegions(
+      pixels,
+      canvas.width,
+      canvas.height,
+      anchors,
+      mode,
+      margins,
+    );
   } finally {
     canvas.width = canvas.height = 0;
   }

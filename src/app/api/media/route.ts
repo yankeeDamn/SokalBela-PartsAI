@@ -39,10 +39,14 @@ export async function POST(req: Request) {
           "org_admin",
         ]);
         const p = await ctx.db.query(
-          "SELECT id FROM parts WHERE id=$1 AND owner_org=$2 AND state IN ('draft','needs_correction') FOR UPDATE",
-          [part, org],
+          "SELECT id FROM parts WHERE id=$1 AND owner_org=$2 AND (state IN ('draft','needs_correction') OR (state IN ('verified','published') AND reviewer IS NOT NULL AND reviewer<>contributor AND reviewer<>$3)) FOR UPDATE",
+          [part, org, u.id],
         );
-        if (!p.rowCount) throw new Problem(404, "Editable draft unavailable");
+        if (!p.rowCount)
+          throw new Problem(
+            404,
+            "Editable draft or independently reviewed part unavailable",
+          );
         const quota = await ctx.db.query(
           "SELECT count(*) FROM part_media WHERE part_id=$1",
           [part],

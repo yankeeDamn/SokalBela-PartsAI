@@ -20,7 +20,10 @@ export default async function AssemblyPage({
   if (!a) notFound();
   const anchor = a.items.find((i) => i.part_id === part)?.part_id;
   return (
-    <main id="main" className="content customer-journey portal-page">
+    <main
+      id="main"
+      className="content customer-journey portal-page phase-m-customer customer-assembly"
+    >
       <Link
         className="text-link"
         href={anchor ? "/discover/" + anchor + "/" : "/discover/"}
@@ -34,6 +37,10 @@ export default async function AssemblyPage({
           {a.manufacturer} · Source: {a.source}
         </p>
         <p>Source assembly diagram released by the catalogue administrator.</p>
+        <p className="customer-trust">
+          {a.items.length} interactive component entries. Select a marker to
+          inspect the part, then check suppliers or request a quotation.
+        </p>
       </header>
       <CustomerEpc image={a.image} items={a.items} anchor={anchor} />
     </main>

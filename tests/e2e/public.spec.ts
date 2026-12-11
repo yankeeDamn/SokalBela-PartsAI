@@ -100,7 +100,53 @@ test("opens the customer camera workflow from the homepage", async ({
   page,
 }) => {
   await page.goto("/");
+  await expect(
+    page.getByRole("link", { name: "Open published catalogue" }),
+  ).toHaveAttribute("href", "/discover/");
+  await page.getByRole("link", { name: "Read barcode", exact: true }).click();
+  await expect(page.locator("#capture-barcode")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Read barcode" }),
+  ).toBeDisabled();
+  await page.goto("/");
   await page.getByRole("link", { name: "Identify with a photo" }).click();
   await expect(page.locator("#camera")).toHaveAttribute("open", "");
   await expect(page.getByRole("button", { name: "Open camera" })).toBeVisible();
+});
+
+test("published discovery cards are separated and usable at both widths", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const section = page.getByRole("region", { name: "Live catalogue" });
+  const cards = section.locator("article");
+  await expect(cards).toHaveCount(3);
+  await expect(section.locator(".home-discovery-grid")).toHaveCSS(
+    "display",
+    "grid",
+  );
+  for (const card of await cards.all()) {
+    await expect(card.getByRole("heading")).toBeVisible();
+    await expect(card.getByRole("link")).toBeVisible();
+  }
+  const boxes = await cards.evaluateAll((elements) =>
+    elements.map((element) => {
+      const r = element.getBoundingClientRect();
+      return { x: r.x, y: r.y, right: r.right, bottom: r.bottom };
+    }),
+  );
+  for (let i = 0; i < boxes.length; i++) {
+    for (let j = i + 1; j < boxes.length; j++) {
+      const a = boxes[i];
+      const b = boxes[j];
+      expect(
+        a.right <= b.x || b.right <= a.x || a.bottom <= b.y || b.bottom <= a.y,
+      ).toBe(true);
+    }
+  }
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
 });

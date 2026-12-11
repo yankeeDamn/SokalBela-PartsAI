@@ -186,6 +186,18 @@ export function ManufacturerCentre({
           )}
         </div>
         <p aria-live="polite">{visible.length} matching records</p>
+        <button
+          className="button secondary"
+          type="button"
+          onClick={() => {
+            setQuery("");
+            setParent("");
+            setStatus("active");
+            setPage(0);
+          }}
+        >
+          Reset record filters
+        </button>
       </section>
       <section className="workspace-panel">
         <h2>{titles[entity]}</h2>
