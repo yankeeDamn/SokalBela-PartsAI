@@ -39,6 +39,8 @@ export default async function EpcPage({
     group.push(entry.item);
     readinessGroups.set(entry.reason, group);
   }
+  const itemByRef = new Map(selected?.items.map((item) => [item.item, item]));
+  const linkByRef = new Map(selected?.links.map((link) => [link.item, link]));
   const base = "/admin/epc/" + scope;
   const assemblyUrl = selected ? base + "&assembly=" + selected.id : base;
   const exactCount = selected?.links.filter((l) => l.part).length ?? 0;
@@ -387,13 +389,32 @@ export default async function EpcPage({
                       ? "These components meet the current master part eligibility checks."
                       : "Review the affected master records before releasing these components."}
                   </p>
+                  {reason === "No exact master part" &&
+                    !selected.published &&
+                    !selected.draft && (
+                      <a className="button secondary" href="#epc-master-drafts">
+                        Check candidates for draft creation
+                      </a>
+                    )}
+                  {reason === "Part not published" &&
+                    !selected.published &&
+                    !selected.draft && (
+                      <Link
+                        className="button secondary"
+                        href={
+                          "/operations/" +
+                          scope +
+                          "&section=review&assembly=" +
+                          selected.id +
+                          "#review"
+                        }
+                      >
+                        Open independent verification
+                      </Link>
+                    )}
                   {references.map((reference) => {
-                    const item = selected.items.find(
-                      (i) => i.item === reference,
-                    );
-                    const part = selected.links.find(
-                      (l) => l.item === reference,
-                    )?.part;
+                    const item = itemByRef.get(reference);
+                    const part = linkByRef.get(reference)?.part;
                     return (
                       <article key={reference}>
                         <strong>
