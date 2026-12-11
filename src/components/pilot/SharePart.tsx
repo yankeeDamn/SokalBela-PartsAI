@@ -20,6 +20,7 @@ export function SharePart({
   async function copy() {
     const url = link();
     setManualLink("");
+    setMessage("");
     try {
       await navigator.clipboard.writeText(url);
       setMessage("Product link copied.");
@@ -36,11 +37,13 @@ export function SharePart({
     if (!navigator.share) return copy();
     setBusy(true);
     try {
-      await navigator.share({
+      const data = {
         title: name + " · SokalBela Parts AI",
         text: name + " · Part number: " + number,
         url: link(),
-      });
+      };
+      if (navigator.canShare && !navigator.canShare(data)) await copy();
+      else await navigator.share(data);
     } catch (err) {
       if (!(err instanceof Error && err.name === "AbortError")) await copy();
     } finally {
