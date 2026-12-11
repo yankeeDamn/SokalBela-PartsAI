@@ -73,7 +73,9 @@ export function CustomerEpc({
       viewport.scrollTo({
         left: (stage.offsetWidth * x) / 100 - viewport.clientWidth / 2,
         top: (stage.offsetHeight * y) / 100 - viewport.clientHeight / 2,
-        behavior: "smooth",
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "instant"
+          : "smooth",
       });
     });
   }
@@ -137,6 +139,7 @@ export function CustomerEpc({
         <button
           className="button secondary"
           aria-label="Zoom out"
+          disabled={zoom <= 100}
           onClick={() => setZoom(Math.max(100, zoom - 25))}
         >
           −
@@ -145,6 +148,7 @@ export function CustomerEpc({
         <button
           className="button secondary"
           aria-label="Zoom in"
+          disabled={zoom >= 300}
           onClick={() => setZoom(Math.min(300, zoom + 25))}
         >
           +
