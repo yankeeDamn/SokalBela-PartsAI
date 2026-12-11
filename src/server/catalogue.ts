@@ -6,7 +6,7 @@ export const short = z.string().trim().min(1).max(160);
 export const note = z.string().trim().min(1).max(1200);
 export const uuid = z.uuid();
 // Status notes do not establish public display rights.
-export function requirePublicPermission(value: string) {
+export function requirePublicPermission(value: unknown) {
   const permission = note.parse(value);
   if (
     /^(publish|yes|ok|approved|authorized|permission|n\/a|none)$/i.test(
