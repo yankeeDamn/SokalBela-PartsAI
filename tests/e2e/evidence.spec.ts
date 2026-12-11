@@ -80,6 +80,11 @@ test("publication, reviewed references and dataset rights follow withdrawal", as
       value: "Synthetic test model",
       vehicle: model.id,
     });
+    const oem = await addClaim({
+      kind: "oem",
+      label: "Fixture cross-reference",
+      value: "OEM-" + nonce,
+    });
     const cross = await addClaim({
       kind: "alternative",
       label: "Alternative",
@@ -142,7 +147,7 @@ test("publication, reviewed references and dataset rights follow withdrawal", as
       await act(admin.c, a, "review", { id, step: "published" });
     };
     await assign(part.id);
-    for (const v of [fit, cross])
+    for (const v of [fit, cross, oem])
       await act(reviewer.c, r, "approve-claim", { id: v.id });
     for (const id of [licensed, displayOnly])
       await act(reviewer.c, r, "approve-media", { id });
@@ -182,7 +187,7 @@ test("publication, reviewed references and dataset rights follow withdrawal", as
     ).toBeVisible();
     const detail = await get(root);
     expect(detail.fitment).toBe("Verified for listed vehicle models");
-    expect(detail.claims).toHaveLength(1);
+    expect(detail.claims).toHaveLength(2);
     const compatibility = await get(root + "/compatibility");
     expect(compatibility).toEqual([
       expect.objectContaining({
@@ -220,6 +225,7 @@ test("publication, reviewed references and dataset rights follow withdrawal", as
     await expect(
       page.getByRole("link", { name: "View reviewed alternative" }),
     ).toHaveAttribute("href", "/discover/" + alt.id + "/");
+    await expect(page.locator("#part-oem")).toContainText("OEM-" + nonce);
     await expect(page.locator("main")).not.toContainText(
       "Private test document",
     );
@@ -238,6 +244,9 @@ test("publication, reviewed references and dataset rights follow withdrawal", as
     await expect(
       table.getByRole("row", { name: /Approved alternatives/ }),
     ).toContainText(reference);
+    await expect(
+      table.getByRole("row", { name: /Reviewed OEM cross-references/ }),
+    ).toContainText("OEM-" + nonce);
     await expect(table).not.toContainText("Private test document");
     const width = await page.evaluate(
       () =>

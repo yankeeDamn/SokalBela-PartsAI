@@ -101,6 +101,7 @@ export default async function Compare({
                 ))}
                 {(
                   [
+                    ["oem", "Reviewed OEM cross-references"],
                     ["specification", "Technical specifications"],
                     ["compatibility", "Vehicle fitment"],
                     ["alternative", "Approved alternatives"],
