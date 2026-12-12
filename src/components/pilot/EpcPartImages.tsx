@@ -39,6 +39,30 @@ export function EpcPartImages({
   const [message, setMessage] = useState("");
   const photo = media.find((m) => m.id === chosen) ?? media[0];
 
+  const draft = photo?.editable_draft && !photo.approved;
+  async function updateDraft(operation: "remove" | "restore") {
+    if (!part || !draft || busy) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      await send(
+        "/api/v1/workspace/manage-photo-draft",
+        { operation, id: photo.id, part: part.id },
+        org,
+      );
+      setMode("");
+      setMessage(
+        operation === "remove"
+          ? "Draft removed. You can restore it from image history."
+          : "Private draft restored.",
+      );
+      router.refresh();
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : "Draft update failed");
+    } finally {
+      setBusy(false);
+    }
+  }
   const current = photo?.approved && !photo.removed;
   const live = part && ["verified", "published"].includes(part.state);
   const toggle = (action: string) => setMode(mode === action ? "" : action);
@@ -104,7 +128,9 @@ export function EpcPartImages({
                 ? "Primary"
                 : photo.approved
                   ? "Approved"
-                  : "Pending independent review"}{" "}
+                  : draft
+                    ? "Private draft"
+                    : "Pending independent review"}{" "}
             · {photo.illustrative ? "Illustration" : "Technical image"} ·{" "}
             {photo.view_type}
           </figcaption>
@@ -122,6 +148,7 @@ export function EpcPartImages({
             value={photo?.id ?? ""}
             onChange={(e) => {
               setChosen(e.target.value);
+              setMessage("");
               setMode("");
             }}
           >
@@ -134,7 +161,9 @@ export function EpcPartImages({
                     ? "Primary"
                     : m.approved
                       ? "Approved"
-                      : "Pending"}
+                      : m.editable_draft
+                        ? "Private draft"
+                        : "Pending"}
               </option>
             ))}
           </select>
@@ -196,6 +225,35 @@ export function EpcPartImages({
             >
               Upload
             </button>
+            {draft &&
+              (photo.removed ? (
+                <button
+                  type="button"
+                  className="button secondary"
+                  disabled={busy}
+                  onClick={() => updateDraft("restore")}
+                >
+                  Restore draft
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="button secondary"
+                    onClick={() => toggle("replace")}
+                  >
+                    Replace draft
+                  </button>
+                  <button
+                    type="button"
+                    className="button secondary"
+                    disabled={busy}
+                    onClick={() => updateDraft("remove")}
+                  >
+                    Remove draft
+                  </button>
+                </>
+              ))}
             {live &&
               photo &&
               photo.approved &&
@@ -237,18 +295,31 @@ export function EpcPartImages({
               ))}
           </div>
           <p>
-            Changes require independent approval and apply everywhere this
-            master part is used. Original images and markers are retained.
+            Drafts stay private. Customers see changes only after independent
+            approval. The original diagram and markers stay in place.
           </p>
           {(mode === "upload" ||
-            (mode === "replace" && current && !photo.pending_change)) && (
+            (mode === "replace" &&
+              (current || draft) &&
+              !photo.removed &&
+              !photo.pending_change)) && (
             <Media
               key={mode + photo?.id}
               org={org}
               part={part.id}
+              draft={mode === "replace" ? draft : Boolean(reviewers)}
+              onSaved={(id) => {
+                setChosen(id);
+                setMode("");
+                setMessage(
+                  "Photo saved privately. Independent approval is required for customer display.",
+                );
+              }}
               replace={mode === "replace" ? photo?.id : undefined}
               before={
-                current ? "/api/media/" + photo.id + "?org=" + org : undefined
+                current || draft
+                  ? "/api/media/" + photo.id + "?org=" + org
+                  : undefined
               }
             />
           )}
@@ -289,8 +360,8 @@ export function EpcPartImages({
           />
         ) : (
           <p>
-            A different active verifier or admin is needed. Photo review does
-            not verify technical claims.
+            A different active verifier or admin is needed for publication. You
+            can save private drafts now.
           </p>
         ))}
       {part && !canUpload && (

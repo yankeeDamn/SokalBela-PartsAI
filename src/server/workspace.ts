@@ -1,4 +1,5 @@
 import {
+  managePhotoDraft,
   requestPhoto,
   decidePhoto,
   assignPhotoReviewer,
@@ -43,6 +44,7 @@ export async function act(
     return serviceEnquiry(ctx, op, f);
   if (foundationOps.includes(op)) return foundation(ctx, op, f);
   if (op === "assign-photo-reviewer") return assignPhotoReviewer(ctx, f);
+  if (op === "manage-photo-draft") return managePhotoDraft(ctx, f);
   if (op === "request-photo") return requestPhoto(ctx, f);
   if (op === "decide-photo") return decidePhoto(ctx, f);
   if (op === "approve-media") {
