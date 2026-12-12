@@ -62,9 +62,9 @@ export async function customerAssembly(id: string) {
   }>(
     `SELECT m.part_id,m.id,m.illustrative,m.view_type
       FROM part_media m JOIN parts p ON p.id=m.part_id
-      WHERE m.part_id=ANY($1::uuid[]) AND m.approved_at IS NOT NULL
+      WHERE m.part_id=ANY($1::uuid[]) AND m.approved_at IS NOT NULL AND m.removed_at IS NULL
       AND p.state='published'
-      ORDER BY m.part_id,m.illustrative,m.approved_at DESC,m.created_at DESC,m.id`,
+      ORDER BY m.part_id,m.is_primary DESC,m.illustrative,m.approved_at DESC,m.created_at DESC,m.id`,
     [a.items.map((i) => i.part_id)],
   );
   const byPart = new Map<string, typeof media.rows>();

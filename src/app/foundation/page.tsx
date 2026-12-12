@@ -275,10 +275,54 @@ export default async function FoundationCentre({
       <section id="technical-images" className="workspace-panel">
         <h2>Technical Image Library</h2>
         <p>Only authorized evidence is eligible for independent approval.</p>
+        <h3>Photo requests and recent decisions</h3>
+        {data.photoChanges.map((c) => (
+          <article key={c.id}>
+            <h4>
+              {c.operation} · {c.original_number} · {c.name}
+            </h4>
+            <p>
+              {c.reason} · {new Date(c.requested_at).toISOString().slice(0, 10)}{" "}
+              · {c.decision ?? "Awaiting independent review"}
+            </p>
+            <a href={"/api/media/" + c.media_id + "?org=" + active.id}>
+              Inspect original · {c.attribution} · {c.licence}
+            </a>
+            {c.replacement && (
+              <p>
+                <a href={"/api/media/" + c.replacement + "?org=" + active.id}>
+                  Inspect replacement · {c.new_source} · {c.new_rights}
+                </a>{" "}
+                {c.quality_warning}
+              </p>
+            )}
+            {!c.decision &&
+              data.verifier &&
+              c.reviewer === user.id &&
+              c.requester !== user.id && (
+                <>
+                  <p>
+                    Check part identity, clarity and display rights before
+                    approving. This affects every catalogue using this master.
+                  </p>
+                  {task("decide-photo", "Approve " + c.operation, [], {
+                    id: c.id,
+                    decision: "approve",
+                  })}
+                  {task("decide-photo", "Reject " + c.operation, [], {
+                    id: c.id,
+                    decision: "reject",
+                  })}
+                </>
+              )}
+          </article>
+        ))}
+        <h3>Image evidence</h3>
         {data.media.map((r) => (
           <article key={r.id}>
             <Link href={"/api/media/" + r.id + "?org=" + active.id}>
-              {r.name} · {r.view_type}
+              {r.original_number} · {r.name} · {r.view_type} ·{" "}
+              {r.quality_warning}
             </Link>
             <p>
               {r.attribution} · {r.licence}
@@ -290,7 +334,7 @@ export default async function FoundationCentre({
             </p>
             {data.verifier &&
               !r.approved_at &&
-              r.state === "under_review" &&
+              ["under_review", "verified", "published"].includes(r.state) &&
               r.reviewer === user.id &&
               r.contributor !== user.id &&
               task("approve-media", "Approve image rights", [], { id: r.id })}

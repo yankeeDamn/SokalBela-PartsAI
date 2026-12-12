@@ -18,7 +18,7 @@ export async function GET(req: Request) {
       ).rows[0];
       if (!ds) throw new Problem(404, "Dataset unavailable");
       const result = await ctx.db.query(
-        "SELECT t.task_type,t.label,t.geometry,m.id AS image_id,m.attribution,m.licence FROM dataset_items i JOIN annotation_tasks t ON t.id=i.task_id JOIN part_media m ON m.id=t.media_id JOIN parts p ON p.id=m.part_id WHERE dataset_id=$1 AND p.state='published' AND m.approved_at IS NOT NULL AND m.dataset_rights AND t.state='approved' ORDER BY t.id",
+        "SELECT t.task_type,t.label,t.geometry,m.id AS image_id,m.attribution,m.licence FROM dataset_items i JOIN annotation_tasks t ON t.id=i.task_id JOIN part_media m ON m.id=t.media_id JOIN parts p ON p.id=m.part_id WHERE dataset_id=$1 AND p.state='published' AND m.approved_at IS NOT NULL AND m.removed_at IS NULL AND m.dataset_rights AND t.state='approved' ORDER BY t.id",
         [id],
       );
       const total = (
