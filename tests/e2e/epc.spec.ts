@@ -894,6 +894,7 @@ test("private EPC links existing parts and rejects other workspaces", async ({
       404,
     );
     const photoContext = await browser.newContext({
+      hasTouch: true,
       viewport: { width: 390, height: 844 },
     });
     try {
@@ -919,6 +920,30 @@ test("private EPC links existing parts and rejects other workspaces", async ({
       });
       await viewer.getByRole("button", { name: "Enlarge photo" }).click();
       await expect(viewer).toContainText("150%");
+      const touch = await photoContext.newCDPSession(page);
+      await touch.send("Emulation.setTouchEmulationEnabled", {
+        enabled: true,
+        maxTouchPoints: 5,
+      });
+      await expect(viewer).toHaveCSS("width", "390px");
+      await expect(viewer).toHaveCSS("height", "844px");
+      const fingers = (spread: number) => [
+        { x: 190 - spread, y: 400, id: 1 },
+        { x: 190 + spread, y: 400, id: 2 },
+      ];
+      await touch.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: fingers(40),
+      });
+      await touch.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: fingers(80),
+      });
+      await touch.send("Input.dispatchTouchEvent", {
+        type: "touchEnd",
+        touchPoints: [],
+      });
+      await expect(viewer).toContainText("300%");
       await page.keyboard.press("Escape");
       await expect(viewer).toBeHidden();
       await expect(page.getByLabel("Other approved images")).toBeVisible();

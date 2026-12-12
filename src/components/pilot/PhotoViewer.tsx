@@ -1,6 +1,6 @@
 "use client";
 import { useRef, useState, type ReactNode } from "react";
-import styles from "./PhotoViewer.module.css";
+import "./PhotoViewer.css";
 
 const initial = { scale: 1, x: 0, y: 0 };
 type Point = { x: number; y: number };
@@ -38,7 +38,7 @@ export function PhotoViewer({
   return (
     <>
       <button
-        className={styles.open}
+        className="photo-viewer-open"
         type="button"
         aria-label={"Expand photo · " + label}
         onClick={() => {
@@ -51,7 +51,7 @@ export function PhotoViewer({
       </button>
       <dialog
         ref={dialog}
-        className={styles.modal}
+        className="photo-viewer-modal"
         aria-label={"Photo viewer · " + label}
         onClose={() => {
           pointers.current.clear();
@@ -71,7 +71,7 @@ export function PhotoViewer({
           }
         }}
       >
-        <div className={styles.tools}>
+        <div className="photo-viewer-tools">
           <button type="button" onClick={() => dialog.current?.close()}>
             Close
           </button>
@@ -97,7 +97,7 @@ export function PhotoViewer({
           </button>
         </div>
         <div
-          className={styles.stage}
+          className="photo-viewer-stage"
           ref={stage}
           onPointerDown={(e) => {
             e.currentTarget.setPointerCapture(e.pointerId);
