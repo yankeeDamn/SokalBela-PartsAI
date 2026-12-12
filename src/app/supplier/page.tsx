@@ -26,6 +26,7 @@ export default async function SupplierPortal({
     } = await ctx.db.query(
       `SELECT o.verified, EXISTS(SELECT 1 FROM supplier_evidence WHERE org_id=o.id) AS submitted,
       (SELECT count(*) FROM listings WHERE supplier=o.id) AS listings,
+      (SELECT count(*) FROM listings l JOIN parts p ON p.id=l.part_id WHERE l.supplier=o.id AND p.state='published' AND l.updated_at<now()-interval '7 days') AS stale,
       (SELECT count(*) FROM invitations i JOIN rfqs r ON i.rfq_id=r.id WHERE i.supplier=o.id AND r.status IN ('open','quoted') AND (r.quote_deadline IS NULL OR r.quote_deadline>=current_date)) AS enquiries,
       (SELECT count(*) FROM purchase_orders WHERE supplier=o.id) AS orders
       FROM organizations o WHERE o.id=$1`,
@@ -114,6 +115,18 @@ export default async function SupplierPortal({
           </article>
         ))}
       </section>
+      {Number(summary.stale) > 0 && ["owner", "inventory"].includes(role) && (
+        <section className="workspace-panel">
+          <h2>Stock updates needed ({summary.stale})</h2>
+          <p>
+            These listings are over seven days old. Check physical quantities
+            and current prices before saving.
+          </p>
+          <Link className="button secondary" href={section("stock")}>
+            Review stale listings
+          </Link>
+        </section>
+      )}
       {Number(summary.listings) === 0 && (
         <section className="workspace-panel">
           <h2>No stock listings yet</h2>

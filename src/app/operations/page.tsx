@@ -117,6 +117,16 @@ export default async function Workspace({
     : [[], []];
   const operationLink = (section: string) =>
     "/operations/?org=" + org + "&section=" + section + "#" + section;
+  const stockRow =
+    p.section === "stock" &&
+    org === p.org &&
+    supplier &&
+    data &&
+    ["owner", "inventory"].includes(data.role)
+      ? data.listings.find(
+          (r) => r.part_id === p.part && r.state === "published",
+        )
+      : undefined;
   const selectedPart =
     quotePart && buyers.some((b) => b.id === org)
       ? (
@@ -317,15 +327,49 @@ export default async function Workspace({
                 ],
                 {},
                 <PublishedPartPicker
-                  key={org + ":listing"}
+                  key={org + ":listing" + (stockRow?.part_id ?? "")}
+                  initial={
+                    stockRow
+                      ? {
+                          id: stockRow.part_id,
+                          name: stockRow.name,
+                          original_number: stockRow.original_number,
+                          manufacturer: stockRow.manufacturer,
+                        }
+                      : undefined
+                  }
                   name="part"
                   label="Part to list"
                 />,
               )}
+              {data.listings.length > 0 && (
+                <h3>Stock records (up to 50, stale listings first)</h3>
+              )}
               {data.listings.map((r) => (
                 <p key={r.id}>
-                  {r.name} · {r.stock} units · {price(r.unit_paise)} · updated{" "}
+                  {r.manufacturer} · {r.original_number} · {r.name} · {r.stock}{" "}
+                  units · {price(r.unit_paise)} · updated{" "}
                   {new Date(r.updated_at).toISOString().slice(0, 10)}
+                  {r.state === "published" ? (
+                    <>
+                      {" "}
+                      {r.stale && <strong>Update required · </strong>}
+                      <a
+                        className="text-link"
+                        href={
+                          "/operations/?org=" +
+                          org +
+                          "&section=stock&part=" +
+                          r.part_id +
+                          "#stock"
+                        }
+                      >
+                        Review stock for {r.original_number}
+                      </a>
+                    </>
+                  ) : (
+                    " · Not published"
+                  )}
                 </p>
               ))}
             </Panel>
