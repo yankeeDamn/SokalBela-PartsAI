@@ -982,9 +982,9 @@ test("private EPC links existing parts and rejects other workspaces", async ({
     ).toBe(404);
     await decide(await requestChange("restore"));
     expect(await publicPhoto(firstPhotoId)).toBe(200);
-    const replacement = await imageUpload(permission, firstPhotoId);
-    expect(replacement.status()).toBe(201);
-    const nextId = (await replacement.json()).id;
+    const photoUploadResult = await imageUpload(permission, firstPhotoId);
+    expect(photoUploadResult.status()).toBe(201);
+    const nextId = (await photoUploadResult.json()).id;
     expect(
       (await post(outsider.c, approvePath, { id: nextId }, otherOrg)).status(),
     ).toBe(403);
