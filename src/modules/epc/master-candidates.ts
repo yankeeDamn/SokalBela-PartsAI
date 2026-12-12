@@ -92,3 +92,16 @@ export function suggestedCategory(
     )?.id ?? ""
   );
 }
+
+export function sourceChecks(candidates: MasterCandidate[]) {
+  return candidates
+    .filter((c) => c.status === "conflict" || c.status === "missing")
+    .map((c) => ({
+      references: c.references,
+      reason: c.reason,
+      guidance:
+        c.status === "missing"
+          ? "Check the source for a separately orderable number. Leave unnumbered kit items unlinked unless documented."
+          : "Compare each marking and description with the original page and master record before linking. Never infer a replacement number.",
+    }));
+}
