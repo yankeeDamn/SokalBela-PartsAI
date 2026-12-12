@@ -862,13 +862,17 @@ test("private EPC links existing parts and rejects other workspaces", async ({
       await customer.close();
     }
     // New image evidence never changes the published part identity or mapping.
-    const imageUpload = (rights: string, replace?: string) =>
+    const imageUpload = (
+      rights: string,
+      replace?: string,
+      target = second.id,
+    ) =>
       admin.c.post("/api/media", {
         headers: {
           origin,
           "content-type": "image/png",
           "x-organization": org,
-          "x-part": second.id,
+          "x-part": target,
           ...(replace ? { "x-replace": replace } : {}),
           "x-view": "front",
           "x-source": "Disposable photograph fixture",
@@ -1041,6 +1045,105 @@ test("private EPC links existing parts and rejects other workspaces", async ({
         )
       ).rows[0].count,
     ).toBe("1");
+    const assignPath = "/api/v1/workspace/assign-photo-reviewer";
+    expect(
+      (
+        await post(admin.c, assignPath, { id: part, reviewer: admin.id }, org)
+      ).status(),
+    ).toBe(409);
+    await success(
+      admin.c,
+      assignPath,
+      { id: part, reviewer: outsider.id },
+      org,
+    );
+    expect(
+      (await db.query("SELECT reviewer FROM parts WHERE id=$1", [part])).rows[0]
+        .reviewer,
+    ).toBeNull();
+    const directPhoto = await imageUpload(permission, undefined, part);
+    expect(directPhoto.status()).toBe(201);
+    const directId = (await directPhoto.json()).id;
+    await success(outsider.c, approvePath, { id: directId }, otherOrg);
+    expect(await publicPhoto(directId)).toBe(200);
+    const photoAdmin = await browser.newContext({
+      storageState: await admin.c.storageState(),
+      viewport: { width: 390, height: 844 },
+    });
+    try {
+      const page = await photoAdmin.newPage();
+      await page.goto("/admin/epc/?org=" + org + "&assembly=" + id);
+      const coverage = page.getByRole("region", {
+        name: "Component photo coverage",
+      });
+      await coverage.getByText("Bulk upload by part number").click();
+      const input = {
+        name: second.number + ".png",
+        mimeType: "image/png",
+        buffer: Buffer.from(payload.image, "base64"),
+      };
+      await coverage
+        .getByLabel("Choose component photos")
+        .setInputFiles([
+          input,
+          { ...input, name: number + ".png" },
+          { ...input, name: "unmatched.png" },
+        ]);
+      await expect(coverage.getByText(/Ambiguous match/)).toBeVisible();
+      await expect(coverage.getByText(/No exact printed number/)).toBeVisible();
+      await expect(
+        coverage.getByRole("button", { name: "Submit 1 matched photos" }),
+      ).toBeVisible();
+      await coverage.getByLabel("I checked this part and image").check();
+      await coverage
+        .getByLabel("Source for all matched images")
+        .fill("Disposable bulk fixture");
+      await coverage
+        .getByLabel("Display licence for all matched images")
+        .fill(permission);
+      const uploaded = page.waitForResponse(
+        (r) =>
+          r.url().endsWith("/api/media") && r.request().method() === "POST",
+      );
+      await coverage
+        .getByRole("button", { name: "Submit 1 matched photos" })
+        .click();
+      expect((await uploaded).status()).toBe(201);
+      const batchRows = await db.query(
+        "SELECT id,part_id FROM part_media WHERE owner_org=$1 AND attribution='Disposable bulk fixture'",
+        [org],
+      );
+      expect(batchRows.rows).toHaveLength(1);
+      expect(batchRows.rows[0].part_id).toBe(second.id);
+      const uploadedId = batchRows.rows[0].id;
+      await expect(
+        coverage.getByText("Sent for approval", { exact: true }),
+      ).toBeVisible();
+      expect(await publicPhoto(uploadedId)).toBe(404);
+      await success(outsider.c, approvePath, { id: uploadedId }, otherOrg);
+      expect(await publicPhoto(uploadedId)).toBe(200);
+      await page
+        .getByRole("button", { name: "Item 2: " + second.name, exact: true })
+        .click();
+      const panel = page.getByRole("region", {
+        name: "Component image management",
+      });
+      await panel.getByRole("button", { name: "Replace", exact: true }).click();
+      await panel.getByLabel("Use phone camera").check();
+      const camera = panel.getByLabel(/Authorized image/);
+      await expect(camera).toHaveAttribute("capture", "environment");
+      await camera.setInputFiles(input);
+      await expect(panel.getByText("Before · current")).toBeVisible();
+      await expect(panel.getByText("After · proposed")).toBeVisible();
+      await panel
+        .getByLabel("View image history and angles")
+        .selectOption(firstPhotoId);
+      await expect(
+        panel.getByRole("button", { name: "Restore", exact: true }),
+      ).toBeVisible();
+    } finally {
+      await photoAdmin.close();
+    }
     const privatePhoto = await imageUpload("Internal testing");
     expect(privatePhoto.status()).toBe(201);
     expect(
@@ -1150,6 +1253,7 @@ test("private EPC links existing parts and rejects other workspaces", async ({
     try {
       const page = await mappedCustomer.newPage();
       await page.goto(publicPath);
+      await page.getByRole("button", { name: "Show source crop" }).click();
       await expect(
         page.getByRole("img", {
           name: "Magnified diagram region for Fixture axle part",

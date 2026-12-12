@@ -9,6 +9,7 @@ import {
   type EpcLink,
   type EpcMedia,
 } from "@/modules/epc/schema";
+import { PhotoDashboard } from "./PhotoDashboard";
 import { EpcPartImages } from "./EpcPartImages";
 import { ComponentCrop, EpcCropEditor } from "./EpcCropEditor";
 
@@ -31,6 +32,7 @@ type Assembly = {
     ambiguous: boolean;
     identityConflict: boolean;
     media: EpcMedia[];
+    photoReviewers: { id: string; name: string }[] | null;
     canUpload: boolean;
   }[];
 };
@@ -206,6 +208,27 @@ export function EpcViewer({
       </p>
       <p>Source: {assembly.source}</p>
       <p>Usage: {assembly.rights}</p>
+      {!editing && !cropEditing && !assembly.archived && (
+        <PhotoDashboard
+          org={org}
+          inspect={(ref) => {
+            select(ref);
+            document.getElementById("photo-inspector")?.focus();
+          }}
+          rows={items.map((i) => {
+            const link = linksByItem.get(i.item);
+            return {
+              item: i.item,
+              name: i.name,
+              number: i.number,
+              id: link?.part?.id,
+              blocked: Boolean(link?.identityConflict || link?.ambiguous),
+              canUpload: Boolean(link?.canUpload),
+              media: link?.media ?? [],
+            };
+          })}
+        />
+      )}
       <div className="actions flex-wrap">
         <button
           className="button secondary"
@@ -369,7 +392,7 @@ export function EpcViewer({
               )}
           </div>
         </div>
-        <aside className="epc-inspector">
+        <aside className="epc-inspector" tabIndex={-1} id="photo-inspector">
           <p className="kicker">Selected component</p>
           <h3>
             Item {selected.item} · {selected.name}
@@ -387,6 +410,7 @@ export function EpcViewer({
               item={selected}
               part={part ?? null}
               media={link?.media ?? []}
+              reviewers={link?.photoReviewers ?? null}
               canUpload={Boolean(link?.canUpload)}
               conflict={Boolean(link?.ambiguous || link?.identityConflict)}
               manufacturerId={assembly.manufacturerId}
