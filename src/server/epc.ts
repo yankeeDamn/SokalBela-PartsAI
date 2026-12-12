@@ -529,7 +529,7 @@ export async function epcData(ctx: Context, requested?: string) {
   }
   const media = (
     await ctx.db.query<EpcMedia & { part_id: string }>(
-      "SELECT id,part_id,view_type,attribution,licence,illustrative,approved_at IS NOT NULL AS approved,removed_at IS NOT NULL AS removed,is_primary,quality_warning,(SELECT operation FROM photo_changes c WHERE c.media_id=part_media.id AND c.decision IS NULL) AS pending_change FROM part_media WHERE owner_org=$1 AND part_id=ANY($2::uuid[]) ORDER BY part_id,removed_at IS NOT NULL,is_primary DESC,approved_at IS NULL,illustrative,approved_at DESC NULLS LAST,created_at DESC,id",
+      "SELECT id,part_id,view_type,attribution,licence,illustrative,approved_at IS NOT NULL AS approved,(platform_access('admin') AND contributor=actor_id() AND approved_at IS NULL AND reviewer IS NULL AND NOT EXISTS(SELECT 1 FROM photo_changes c WHERE c.replacement=part_media.id)) AS editable_draft,removed_at IS NOT NULL AS removed,is_primary,quality_warning,(SELECT operation FROM photo_changes c WHERE c.media_id=part_media.id AND c.decision IS NULL) AS pending_change FROM part_media WHERE owner_org=$1 AND part_id=ANY($2::uuid[]) ORDER BY part_id,removed_at IS NOT NULL,is_primary DESC,approved_at IS NULL,illustrative,approved_at DESC NULLS LAST,created_at DESC,id",
       [ctx.org, matches.map((part) => part.id)],
     )
   ).rows;
@@ -627,11 +627,12 @@ export async function epcData(ctx: Context, requested?: string) {
           photoRole &&
           part &&
           ((["draft", "needs_correction"].includes(part.state) &&
-            part.contributor === ctx.user) ||
+            (part.contributor === ctx.user || ctx.grants.includes("admin"))) ||
             (["verified", "published"].includes(part.state) &&
-              part.reviewer &&
-              part.reviewer !== part.contributor &&
-              part.reviewer !== ctx.user)),
+              (part.reviewer
+                ? part.reviewer !== part.contributor &&
+                  part.reviewer !== ctx.user
+                : ctx.grants.includes("admin")))),
         ),
         part: part
           ? {

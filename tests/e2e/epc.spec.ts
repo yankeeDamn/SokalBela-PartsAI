@@ -1046,6 +1046,111 @@ test("private EPC links existing parts and rejects other workspaces", async ({
       ).rows[0].count,
     ).toBe("1");
     const assignPath = "/api/v1/workspace/assign-photo-reviewer";
+    // A published part without a reviewer can receive a private admin draft.
+    const sample = await extra("Draft photo fixture", permission);
+    await publish(sample.id);
+    const single = await success(
+      admin.c,
+      path,
+      {
+        ...payload,
+        title: "Draft photo pilot",
+        items: [{ ...items[0], name: sample.name, number: sample.number }],
+      },
+      org,
+    );
+    const draftContext = await browser.newContext({
+      storageState: await admin.c.storageState(),
+      viewport: { width: 390, height: 844 },
+    });
+    try {
+      const page = await draftContext.newPage();
+      await page.goto("/admin/epc/?org=" + org + "&assembly=" + single.id);
+      const panel = page.getByRole("region", {
+        name: "Component image management",
+      });
+      const draftButton = (name: string) =>
+        panel.getByRole("button", { name, exact: true });
+      const save = async (replace: boolean) => {
+        await draftButton(replace ? "Replace draft" : "Upload").click();
+        await panel.getByLabel(/Authorized image/).setInputFiles({
+          name: sample.number + ".png",
+          mimeType: "image/png",
+          buffer: Buffer.from(payload.image, "base64"),
+        });
+        await panel
+          .getByLabel("Source attribution")
+          .fill(replace ? "Replacement fixture" : "First fixture");
+        await panel.getByLabel("Display licence").fill(permission);
+        await draftButton(
+          replace ? "Replace private draft" : "Save private draft",
+        ).click();
+        await expect(
+          panel.getByText(
+            "Source: " + (replace ? "Replacement fixture" : "First fixture"),
+            { exact: true },
+          ),
+        ).toBeVisible();
+        const photo = (
+          await db.query(
+            "SELECT id,approved_at FROM part_media WHERE part_id=$1 AND removed_at IS NULL",
+            [sample.id],
+          )
+        ).rows;
+        expect(photo).toHaveLength(1);
+        expect(photo[0].approved_at).toBeNull();
+        expect(await publicPhoto(photo[0].id)).toBe(404);
+        return photo[0].id;
+      };
+      const first = await save(false);
+      const next = await save(true);
+      expect(next).not.toBe(first);
+      const draftPath = "/api/v1/workspace/manage-photo-draft";
+      expect(
+        (
+          await post(
+            outsider.c,
+            draftPath,
+            { id: next, part: sample.id, operation: "remove" },
+            otherOrg,
+          )
+        ).status(),
+      ).toBe(409);
+      expect(
+        (
+          await post(
+            admin.c,
+            draftPath,
+            { id: secondPhotoId, part: second.id, operation: "remove" },
+            org,
+          )
+        ).status(),
+      ).toBe(409);
+      expect(
+        (await post(admin.c, approvePath, { id: next }, org)).status(),
+      ).toBe(403);
+      expect(
+        (await post(outsider.c, approvePath, { id: next }, otherOrg)).status(),
+      ).toBe(403);
+      await draftButton("Remove draft").click();
+      await expect(draftButton("Restore draft")).toBeVisible();
+      await draftButton("Restore draft").click();
+      await expect(draftButton("Replace draft")).toBeVisible();
+      expect(await publicPhoto(next)).toBe(404);
+      await success(
+        admin.c,
+        "/api/v1/workspace/assign-photo-reviewer",
+        { id: sample.id, reviewer: outsider.id },
+        org,
+      );
+      expect(
+        (await post(outsider.c, approvePath, { id: first }, otherOrg)).status(),
+      ).toBe(403);
+      await success(outsider.c, approvePath, { id: next }, otherOrg);
+      expect(await publicPhoto(next)).toBe(200);
+    } finally {
+      await draftContext.close();
+    }
     expect(
       (
         await post(admin.c, assignPath, { id: part, reviewer: admin.id }, org)

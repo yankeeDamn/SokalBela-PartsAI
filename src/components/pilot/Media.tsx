@@ -7,11 +7,15 @@ export function Media({
   part,
   replace,
   before,
+  draft,
+  onSaved,
 }: {
   org: string;
   part: string;
   replace?: string;
   before?: string;
+  draft?: boolean;
+  onSaved?: (id: string) => void;
 }) {
   const [file, setFile] = useState<File>();
   const [version, bump] = useState(0);
@@ -41,17 +45,24 @@ export function Media({
             headers: {
               "x-organization": org,
               "x-part": part,
-              ...(replace ? { "x-replace": replace } : {}),
+              ...(replace
+                ? { [draft ? "x-replace-draft" : "x-replace"]: replace }
+                : {}),
               "x-source": encodeURIComponent(String(f.get("source"))),
               "x-rights": encodeURIComponent(String(f.get("rights"))),
               "x-view": String(f.get("view")),
               "x-dataset-rights": f.get("datasets") ? "yes" : "no",
             },
           });
-          if (!r.ok) throw Error((await r.json()).error);
+          const result = await r.json();
+          if (!r.ok)
+            throw Error(
+              result.error?.message ?? result.error ?? "Upload failed",
+            );
           form.reset();
           setFile(undefined);
           set("Image saved for review.");
+          onSaved?.(result.id);
           router.refresh();
         } catch (err) {
           set(err instanceof Error ? err.message : "Upload failed");
@@ -123,7 +134,15 @@ export function Media({
         redistribution
       </label>
       <button className="button primary" disabled={busy}>
-        {busy ? "Uploading…" : replace ? "Submit replacement" : "Add image"}
+        {busy
+          ? "Uploading…"
+          : draft
+            ? replace
+              ? "Replace private draft"
+              : "Save private draft"
+            : replace
+              ? "Submit replacement"
+              : "Add image"}
       </button>
       <output>{msg}</output>
     </form>

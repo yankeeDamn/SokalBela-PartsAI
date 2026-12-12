@@ -1,4 +1,8 @@
-import { lockPhotos, requestPhoto } from "@/server/photo-changes";
+import {
+  managePhotoDraft,
+  lockPhotos,
+  requestPhoto,
+} from "@/server/photo-changes";
 import { photoWarning } from "@/modules/epc/photo-quality";
 import sharp from "sharp";
 import { z } from "zod";
@@ -23,6 +27,9 @@ export async function POST(req: Request) {
     const org = z.uuid().parse(req.headers.get("x-organization"));
     const part = z.uuid().parse(req.headers.get("x-part"));
     const replaces = req.headers.get("x-replace");
+    const draft = req.headers.get("x-replace-draft");
+    if (draft && replaces)
+      throw new Problem(400, "Select only one photo to replace");
     const view = z
       .enum(["front", "rear", "side", "dimensions", "exploded", "illustration"])
       .parse(req.headers.get("x-view"));
@@ -47,21 +54,21 @@ export async function POST(req: Request) {
         "org_admin",
       ]);
       const p = await ctx.db.query(
-        "SELECT id FROM parts p WHERE id=$1 AND owner_org=$2 AND (state IN ('draft','needs_correction') OR (state IN ('verified','published') AND photo_reviewer(p) IS NOT NULL AND photo_reviewer(p)<>contributor AND photo_reviewer(p)<>$3))" +
+        "SELECT id FROM parts p WHERE id=$1 AND owner_org=$2 AND (state IN ('draft','needs_correction') OR (state IN ('verified','published') AND ((photo_reviewer(p) IS NULL AND platform_access('admin')) OR (photo_reviewer(p)<>contributor AND photo_reviewer(p)<>$3))))" +
           (lock ? " FOR UPDATE" : ""),
         [part, org, u.id],
       );
       if (!p.rowCount)
         throw new Problem(
           404,
-          "Editable draft or independently reviewed part unavailable",
+          "This part is unavailable for photo uploads in your workspace.",
         );
       if (lock) await lockPhotos(ctx, part);
       const quota = await ctx.db.query(
         "SELECT count(*) FROM part_media WHERE part_id=$1 AND removed_at IS NULL",
         [part],
       );
-      if (Number(quota.rows[0].count) >= (replaces ? 13 : 12))
+      if (Number(quota.rows[0].count) >= (replaces || draft ? 13 : 12))
         throw new Problem(409, "Twelve images per part allowed");
     }
     await asMember(u.id, org, (ctx) => checkPart(ctx, false));
@@ -136,6 +143,8 @@ export async function POST(req: Request) {
             warning || null,
           ],
         );
+        if (draft)
+          await managePhotoDraft(ctx, { id: draft, part }, r.rows[0].id);
         if (replaces)
           await requestPhoto(
             ctx,

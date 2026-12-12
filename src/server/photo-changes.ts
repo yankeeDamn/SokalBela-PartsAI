@@ -157,3 +157,47 @@ export async function assignPhotoReviewer(
   await audit(ctx, "assign-photo-reviewer", id);
   return { id };
 }
+
+// The upload route calls this inside its insert transaction. A failed replacement
+// rolls back both operations and leaves the original draft intact.
+export async function managePhotoDraft(
+  ctx: Context,
+  f: Record<string, unknown>,
+  replacementId?: string,
+) {
+  platform(ctx, "admin");
+  memberRole(ctx, [
+    "owner",
+    "inventory",
+    "annotator",
+    "manufacturer_rep",
+    "org_admin",
+  ]);
+  const id = uuid.parse(f.id),
+    part = uuid.parse(f.part);
+  const action = replacementId
+    ? "replace"
+    : z.enum(["remove", "restore"]).parse(f.operation);
+  await lockPhotos(ctx, part);
+  const result = await ctx.db.query(
+    `UPDATE part_media m
+ SET removed_at=CASE WHEN $5='restore' THEN NULL ELSE now() END
+ FROM parts p WHERE p.id=m.part_id AND p.id=$2 AND m.id=$1 AND p.owner_org=$3 AND m.owner_org=$3
+ AND p.state IN ('draft','needs_correction','verified','published')
+ AND m.contributor=$4 AND m.reviewer IS NULL AND m.approved_at IS NULL AND NOT m.is_primary
+ AND NOT EXISTS (SELECT 1 FROM photo_changes c WHERE c.replacement=m.id)
+ AND (m.removed_at IS NOT NULL)=($5='restore')
+ AND ($5<>'restore' OR (SELECT count(*) FROM part_media WHERE part_id=p.id AND removed_at IS NULL)<12)
+ RETURNING m.id`,
+    [id, part, ctx.org, ctx.user, action],
+  );
+  if (!result.rowCount)
+    throw new Problem(
+      409,
+      "Draft unavailable or image limit reached. Refresh and check the selected photo.",
+    );
+  await audit(ctx, action + "-photo-draft", id);
+  if (replacementId)
+    await audit(ctx, "replacement-draft-for-" + id, replacementId);
+  return { id };
+}
