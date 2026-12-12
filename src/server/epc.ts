@@ -529,7 +529,7 @@ export async function epcData(ctx: Context, requested?: string) {
   }
   const media = (
     await ctx.db.query<EpcMedia & { part_id: string }>(
-      "SELECT id,part_id,view_type,attribution,licence,illustrative,approved_at IS NOT NULL AS approved FROM part_media WHERE owner_org=$1 AND part_id=ANY($2::uuid[]) ORDER BY part_id,approved_at IS NULL,illustrative,approved_at DESC NULLS LAST,created_at DESC,id",
+      "SELECT id,part_id,view_type,attribution,licence,illustrative,approved_at IS NOT NULL AS approved,removed_at IS NOT NULL AS removed,is_primary,quality_warning,(SELECT operation FROM photo_changes c WHERE c.media_id=part_media.id AND c.decision IS NULL) AS pending_change FROM part_media WHERE owner_org=$1 AND part_id=ANY($2::uuid[]) ORDER BY part_id,removed_at IS NOT NULL,is_primary DESC,approved_at IS NULL,illustrative,approved_at DESC NULLS LAST,created_at DESC,id",
       [ctx.org, matches.map((part) => part.id)],
     )
   ).rows;
@@ -538,6 +538,14 @@ export async function epcData(ctx: Context, requested?: string) {
       "SELECT id,name FROM categories WHERE archived_at IS NULL ORDER BY name",
     )
   ).rows;
+  const reviewers = ctx.grants.includes("admin")
+    ? (
+        await ctx.db.query<{ id: string; name: string }>(
+          "SELECT DISTINCT u.id,coalesce(u.name,u.id) AS name FROM platform_roles r JOIN users u ON u.id=r.user_id WHERE r.role IN ('admin','verifier') AND NOT u.suspended AND u.id<>$1 ORDER BY name",
+          [ctx.user],
+        )
+      ).rows
+    : [];
   const photoRole = [
     "owner",
     "inventory",
@@ -608,6 +616,13 @@ export async function epcData(ctx: Context, requested?: string) {
       links: links.map(({ part, ...link }) => ({
         ...link,
         media: part ? media.filter((m) => m.part_id === part.id) : [],
+        photoReviewers:
+          part &&
+          part.state === "published" &&
+          !part.reviewer &&
+          ctx.grants.includes("admin")
+            ? reviewers.filter((r) => r.id !== part.contributor)
+            : null,
         canUpload: Boolean(
           photoRole &&
           part &&

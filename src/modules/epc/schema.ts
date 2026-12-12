@@ -72,6 +72,10 @@ export type EpcLink = {
 };
 
 export type EpcMedia = {
+  removed: boolean;
+  is_primary: boolean;
+  quality_warning: string | null;
+  pending_change: string | null;
   id: string;
   view_type: string;
   attribution: string;

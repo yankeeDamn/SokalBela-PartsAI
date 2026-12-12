@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import type { EpcItem, EpcLink, EpcMedia } from "@/modules/epc/schema";
 import { Media } from "./Media";
-import { send } from "./Forms";
+import { send, Task } from "./Forms";
 
 export function EpcPartImages({
   org,
@@ -14,6 +14,7 @@ export function EpcPartImages({
   part,
   media,
   canUpload,
+  reviewers,
   conflict,
   manufacturerId,
   categories,
@@ -24,6 +25,7 @@ export function EpcPartImages({
   part: EpcLink | null;
   media: EpcMedia[];
   canUpload: boolean;
+  reviewers: { id: string; name: string }[] | null;
   conflict: boolean;
   manufacturerId: string;
   categories: { id: string; name: string }[];
@@ -31,11 +33,15 @@ export function EpcPartImages({
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState("");
   const [chosen, setChosen] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const photo = media.find((m) => m.id === chosen) ?? media[0];
 
+  const current = photo?.approved && !photo.removed;
+  const live = part && ["verified", "published"].includes(part.state);
+  const toggle = (action: string) => setMode(mode === action ? "" : action);
   async function createDraft(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy || conflict || !item.number) return;
@@ -92,11 +98,21 @@ export function EpcPartImages({
             />
           </PhotoViewer>
           <figcaption>
-            {photo.approved ? "Approved" : "Pending independent review"} ·{" "}
-            {photo.illustrative ? "Illustration" : "Technical image"} ·{" "}
+            {photo.removed
+              ? "Removed"
+              : photo.is_primary
+                ? "Primary"
+                : photo.approved
+                  ? "Approved"
+                  : "Pending independent review"}{" "}
+            · {photo.illustrative ? "Illustration" : "Technical image"} ·{" "}
             {photo.view_type}
           </figcaption>
           <p>Source: {photo.attribution}</p>
+          {photo.quality_warning && <p>{photo.quality_warning}</p>}
+          {photo.pending_change && (
+            <p>Awaiting review · {photo.pending_change}</p>
+          )}
         </figure>
       )}
       {media.length > 1 && (
@@ -104,12 +120,21 @@ export function EpcPartImages({
           View image history and angles
           <select
             value={photo?.id ?? ""}
-            onChange={(e) => setChosen(e.target.value)}
+            onChange={(e) => {
+              setChosen(e.target.value);
+              setMode("");
+            }}
           >
             {media.map((m, index) => (
               <option key={m.id} value={m.id}>
                 {index + 1} · {m.view_type} ·{" "}
-                {m.approved ? "Approved" : "Pending"}
+                {m.removed
+                  ? "Removed"
+                  : m.is_primary
+                    ? "Primary"
+                    : m.approved
+                      ? "Approved"
+                      : "Pending"}
               </option>
             ))}
           </select>
@@ -163,20 +188,111 @@ export function EpcPartImages({
       )}
       {part && canUpload && (
         <>
-          <button
-            type="button"
-            className="button secondary"
-            onClick={() => setOpen(!open)}
-          >
-            {open ? "Close upload" : "Upload / replace component photo"}
-          </button>
-          {open && <Media org={org} part={part.id} />}
+          <div className="actions flex-wrap">
+            <button
+              type="button"
+              className="button primary"
+              onClick={() => toggle("upload")}
+            >
+              Upload
+            </button>
+            {live &&
+              photo &&
+              photo.approved &&
+              !photo.pending_change &&
+              (current ? (
+                <>
+                  <button
+                    type="button"
+                    className="button secondary"
+                    onClick={() => toggle("replace")}
+                  >
+                    Replace
+                  </button>
+                  {!photo.is_primary && (
+                    <button
+                      type="button"
+                      className="button secondary"
+                      onClick={() => toggle("primary")}
+                    >
+                      Set as primary
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="button secondary"
+                    onClick={() => toggle("remove")}
+                  >
+                    Remove
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  className="button secondary"
+                  onClick={() => toggle("restore")}
+                >
+                  Restore
+                </button>
+              ))}
+          </div>
           <p>
-            New photos require independent approval before customer display.
-            Earlier images and the original source crop are retained.
+            Changes require independent approval and apply everywhere this
+            master part is used. Original images and markers are retained.
           </p>
+          {(mode === "upload" ||
+            (mode === "replace" && current && !photo.pending_change)) && (
+            <Media
+              key={mode + photo?.id}
+              org={org}
+              part={part.id}
+              replace={mode === "replace" ? photo?.id : undefined}
+              before={
+                current ? "/api/media/" + photo.id + "?org=" + org : undefined
+              }
+            />
+          )}
+          {photo &&
+            !photo.pending_change &&
+            ["remove", "primary", "restore"].includes(mode) && (
+              <Task
+                key={mode + photo.id}
+                org={org}
+                op="request-photo"
+                title={"Submit for review · " + mode}
+                fields={[
+                  {
+                    key: "reason",
+                    label: "Reason for change (up to 300 characters)",
+                  },
+                ]}
+                fixed={{ operation: mode, id: photo.id }}
+              />
+            )}
         </>
       )}
+      {part &&
+        reviewers &&
+        (reviewers.length ? (
+          <Task
+            org={org}
+            op="assign-photo-reviewer"
+            title="Assign photo reviewer"
+            fields={[
+              {
+                key: "reviewer",
+                label: "Independent image verifier",
+                options: reviewers,
+              },
+            ]}
+            fixed={{ id: part.id }}
+          />
+        ) : (
+          <p>
+            A different active verifier or admin is needed. Photo review does
+            not verify technical claims.
+          </p>
+        ))}
       {part && !canUpload && (
         <p>
           Photo updates require an eligible master draft or a verified part with
