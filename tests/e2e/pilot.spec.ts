@@ -219,9 +219,22 @@ test("independent identities, governed import, supplier matching and idempotent 
         storageState: await seller.c.storageState(),
       });
     try {
+      await owner.query(
+        "UPDATE listings SET updated_at=now()-interval '8 days' WHERE supplier=$1 AND part_id=$2",
+        [seller.org, part],
+      );
       const stockPage = await sellerContext.newPage();
       await stockPage.goto("/operations/?org=" + seller.org + "&section=stock");
       const stock = stockPage.locator("#stock");
+      await expect(stock).toContainText("Update required");
+      await stock
+        .getByRole("link", {
+          name: "Review stock for " + row.original_part_number,
+        })
+        .click();
+      await expect(stock.getByLabel("Selected part")).toHaveValue(part);
+      await expect(stock.getByLabel("Available quantity")).toHaveValue("");
+
       await stock
         .getByLabel("Search by part number or name")
         .fill(row.original_part_number);

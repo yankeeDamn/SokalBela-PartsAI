@@ -1,3 +1,4 @@
+import { sourceChecks } from "@/modules/epc/master-candidates";
 import Link from "next/link";
 import { AdminNavigation } from "@/components/pilot/AdminNavigation";
 import { redirect } from "next/navigation";
@@ -39,6 +40,7 @@ export default async function EpcPage({
     group.push(entry.item);
     readinessGroups.set(entry.reason, group);
   }
+  const checks = sourceChecks(selected?.masterCandidates ?? []);
   const itemByRef = new Map(selected?.items.map((item) => [item.item, item]));
   const linkByRef = new Map(selected?.links.map((link) => [link.item, link]));
   const base = "/admin/epc/" + scope;
@@ -374,6 +376,37 @@ export default async function EpcPage({
           )}
           <section>
             <h3>Publication readiness by component</h3>
+            {checks.length > 0 && (
+              <details className="phase-m-readiness" open>
+                <summary>
+                  Check original catalogue (
+                  {checks.reduce((total, c) => total + c.references.length, 0)}{" "}
+                  references)
+                </summary>
+                <p>
+                  Source checks can overlap the publication counts below. An
+                  eligible number match alone does not verify identity or
+                  fitment.
+                </p>
+                {checks.map((check) => (
+                  <article key={check.references[0]}>
+                    <strong>{check.reason}</strong>
+                    <ul>
+                      {check.references.map((ref) => {
+                        const row = itemByRef.get(ref);
+                        return (
+                          <li key={ref}>
+                            Ref {ref} · {row?.number || "No printed number"} ·{" "}
+                            {row?.name}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                    <p>{check.guidance}</p>
+                  </article>
+                ))}
+              </details>
+            )}
             {Array.from(readinessGroups.entries())
               .sort(
                 ([a], [b]) =>
@@ -397,7 +430,7 @@ export default async function EpcPage({
                       </a>
                     )}
                   {reason === "Part not published" &&
-                    !selected.published &&
+                    !selected.archived &&
                     !selected.draft && (
                       <Link
                         className="button secondary"

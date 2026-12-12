@@ -118,7 +118,7 @@ export async function snapshot(user: string, org: string, assembly?: string) {
         [org, user, assembly ?? ""],
       ),
       listings: await list(
-        "SELECT l.id,p.name,l.stock,l.unit_paise,l.updated_at FROM listings l JOIN parts p ON p.id=l.part_id WHERE supplier=$1 ORDER BY updated_at DESC LIMIT 50",
+        "SELECT l.id,p.id AS part_id,p.name,p.original_number,m.name AS manufacturer,p.state,l.stock,l.unit_paise,l.updated_at,l.updated_at<now()-interval '7 days' AS stale FROM listings l JOIN parts p ON p.id=l.part_id JOIN manufacturers m ON m.id=p.manufacturer_id WHERE l.supplier=$1 ORDER BY (p.state='published' AND l.updated_at<now()-interval '7 days') DESC,l.updated_at DESC,l.id LIMIT 50",
         [org],
       ),
       rfqs: await list(
