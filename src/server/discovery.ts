@@ -34,7 +34,7 @@ export async function details(id: string): Promise<Detail | null> {
   if (!r.rowCount) return null;
   const [media, claims] = await Promise.all([
     pool().query(
-      "SELECT id,view_type,attribution,licence,illustrative FROM part_media WHERE part_id=$1 AND approved_at IS NOT NULL ORDER BY created_at",
+      "SELECT id,view_type,attribution,licence,illustrative FROM part_media WHERE part_id=$1 AND approved_at IS NOT NULL AND removed_at IS NULL ORDER BY is_primary DESC,illustrative,approved_at DESC,created_at DESC,id",
       [id],
     ),
     pool().query(

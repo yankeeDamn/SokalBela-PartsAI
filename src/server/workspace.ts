@@ -1,3 +1,8 @@
+import {
+  requestPhoto,
+  decidePhoto,
+  assignPhotoReviewer,
+} from "./photo-changes";
 import { platform, audit, asMember, Problem, type Context } from "./db";
 import {
   draft,
@@ -37,18 +42,21 @@ export async function act(
   if (["request-service", "quote-service", "close-service"].includes(op))
     return serviceEnquiry(ctx, op, f);
   if (foundationOps.includes(op)) return foundation(ctx, op, f);
+  if (op === "assign-photo-reviewer") return assignPhotoReviewer(ctx, f);
+  if (op === "request-photo") return requestPhoto(ctx, f);
+  if (op === "decide-photo") return decidePhoto(ctx, f);
   if (op === "approve-media") {
     platform(ctx, "verifier");
     const id = uuid.parse(f.id);
     const evidence = await db.query<{ licence: string }>(
-      "SELECT m.licence FROM part_media m JOIN parts p ON p.id=m.part_id WHERE m.id=$1 AND p.reviewer=$2 AND m.contributor<>$2 AND m.approved_at IS NULL AND p.state IN ('under_review','verified','published')",
+      "SELECT m.licence FROM part_media m JOIN parts p ON p.id=m.part_id WHERE m.id=$1 AND photo_reviewer(p)=$2 AND m.contributor<>$2 AND m.approved_at IS NULL AND m.removed_at IS NULL AND NOT EXISTS(SELECT 1 FROM photo_changes c WHERE c.replacement=m.id) AND p.state IN ('under_review','verified','published')",
       [id, ctx.user],
     );
     if (!evidence.rowCount)
       throw new Problem(403, "Assigned independent reviewer required");
     requirePublicPermission(evidence.rows[0].licence);
     const result = await db.query(
-      "UPDATE part_media m SET approved_at=now(),reviewer=$2 FROM parts p WHERE m.part_id=p.id AND m.id=$1 AND p.state IN ('under_review','verified','published') AND p.reviewer=$2 AND m.contributor<>$2 AND m.approved_at IS NULL RETURNING m.id",
+      "UPDATE part_media m SET approved_at=now(),reviewer=$2 FROM parts p WHERE m.part_id=p.id AND m.id=$1 AND p.state IN ('under_review','verified','published') AND photo_reviewer(p)=$2 AND m.contributor<>$2 AND m.approved_at IS NULL AND m.removed_at IS NULL AND NOT EXISTS(SELECT 1 FROM photo_changes c WHERE c.replacement=m.id) RETURNING m.id",
       [id, ctx.user],
     );
     if (!result.rowCount)

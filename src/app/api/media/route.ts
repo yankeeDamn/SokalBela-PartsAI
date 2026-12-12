@@ -1,3 +1,5 @@
+import { lockPhotos, requestPhoto } from "@/server/photo-changes";
+import { photoWarning } from "@/modules/epc/photo-quality";
 import sharp from "sharp";
 import { z } from "zod";
 import { requireUser } from "@/server/auth";
@@ -20,6 +22,7 @@ export async function POST(req: Request) {
     await throttle("media:" + u.id, 15);
     const org = z.uuid().parse(req.headers.get("x-organization"));
     const part = z.uuid().parse(req.headers.get("x-part"));
+    const replaces = req.headers.get("x-replace");
     const view = z
       .enum(["front", "rear", "side", "dimensions", "exploded", "illustration"])
       .parse(req.headers.get("x-view"));
@@ -44,7 +47,7 @@ export async function POST(req: Request) {
         "org_admin",
       ]);
       const p = await ctx.db.query(
-        "SELECT id FROM parts WHERE id=$1 AND owner_org=$2 AND (state IN ('draft','needs_correction') OR (state IN ('verified','published') AND reviewer IS NOT NULL AND reviewer<>contributor AND reviewer<>$3))" +
+        "SELECT id FROM parts p WHERE id=$1 AND owner_org=$2 AND (state IN ('draft','needs_correction') OR (state IN ('verified','published') AND photo_reviewer(p) IS NOT NULL AND photo_reviewer(p)<>contributor AND photo_reviewer(p)<>$3))" +
           (lock ? " FOR UPDATE" : ""),
         [part, org, u.id],
       );
@@ -53,11 +56,12 @@ export async function POST(req: Request) {
           404,
           "Editable draft or independently reviewed part unavailable",
         );
+      if (lock) await lockPhotos(ctx, part);
       const quota = await ctx.db.query(
-        "SELECT count(*) FROM part_media WHERE part_id=$1",
+        "SELECT count(*) FROM part_media WHERE part_id=$1 AND removed_at IS NULL",
         [part],
       );
-      if (Number(quota.rows[0].count) >= 12)
+      if (Number(quota.rows[0].count) >= (replaces ? 13 : 12))
         throw new Problem(409, "Twelve images per part allowed");
     }
     await asMember(u.id, org, (ctx) => checkPart(ctx, false));
@@ -97,6 +101,18 @@ export async function POST(req: Request) {
         413,
         "Optimized image exceeds 3 MB. Export a smaller image.",
       );
+    const sample = await sharp(img)
+      .resize(192, 192, { fit: "inside" })
+      .removeAlpha()
+      .greyscale()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    const warning = photoWarning(
+      "width" in meta ? meta.width : 0,
+      "height" in meta ? meta.height : 0,
+      sample.data,
+      sample.info.width,
+    );
     const thumb = await sharp(img)
       .resize(300, 240, { fit: "inside" })
       .webp()
@@ -105,7 +121,7 @@ export async function POST(req: Request) {
       await asMember(u.id, org, async (ctx) => {
         await checkPart(ctx, true);
         const r = await ctx.db.query(
-          "INSERT INTO part_media(part_id,owner_org,contributor,view_type,attribution,licence,illustrative,dataset_rights,image,thumbnail) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id",
+          "INSERT INTO part_media(part_id,owner_org,contributor,view_type,attribution,licence,illustrative,dataset_rights,image,thumbnail,quality_warning) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id",
           [
             part,
             org,
@@ -117,8 +133,15 @@ export async function POST(req: Request) {
             req.headers.get("x-dataset-rights") === "yes",
             img,
             thumb,
+            warning || null,
           ],
         );
+        if (replaces)
+          await requestPhoto(
+            ctx,
+            { id: replaces, reason: "Replace with new photograph" },
+            { id: r.rows[0].id, part },
+          );
         await audit(ctx, "add-media", r.rows[0].id);
         return r.rows[0];
       }),

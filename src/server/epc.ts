@@ -516,7 +516,7 @@ export async function epcData(ctx: Context, requested?: string) {
         contributor: string;
       }
     >(
-      "SELECT p.id,p.name,p.original_number,p.state,p.specifications,p.source,p.permission,p.reviewer,p.contributor,c.name AS category FROM parts p JOIN categories c ON c.id=p.category_id WHERE p.owner_org=$1 AND p.manufacturer_id=$2 AND lower(p.original_number)=ANY($3::text[])",
+      "SELECT p.id,p.name,p.original_number,p.state,p.specifications,p.source,p.permission,photo_reviewer(p) AS reviewer,p.contributor,c.name AS category FROM parts p JOIN categories c ON c.id=p.category_id WHERE p.owner_org=$1 AND p.manufacturer_id=$2 AND lower(p.original_number)=ANY($3::text[])",
       [ctx.org, selected.manufacturer_id, numbers],
     )
   ).rows;

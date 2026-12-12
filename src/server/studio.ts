@@ -24,7 +24,7 @@ export async function studio(ctx: Context, f: Record<string, unknown>) {
         .parse(f);
       row = (
         await db.query(
-          "INSERT INTO annotation_tasks(media_id,assigned_to,created_by,task_type) SELECT m.id,$2,$3,$4 FROM part_media m JOIN parts p ON p.id=m.part_id WHERE m.id=$1 AND m.dataset_rights AND m.approved_at IS NOT NULL AND p.state='published' AND EXISTS(SELECT 1 FROM organization_memberships a WHERE a.user_id=$2 AND a.role='annotator') RETURNING id",
+          "INSERT INTO annotation_tasks(media_id,assigned_to,created_by,task_type) SELECT m.id,$2,$3,$4 FROM part_media m JOIN parts p ON p.id=m.part_id WHERE m.id=$1 AND m.dataset_rights AND m.approved_at IS NOT NULL AND m.removed_at IS NULL AND p.state='published' AND EXISTS(SELECT 1 FROM organization_memberships a WHERE a.user_id=$2 AND a.role='annotator') RETURNING id",
           [v.media, v.assignee, user, v.type],
         )
       ).rows[0];
@@ -89,7 +89,7 @@ export async function studio(ctx: Context, f: Record<string, unknown>) {
         )
       ).rows[0];
       const r = await db.query(
-        "INSERT INTO dataset_items(dataset_id,task_id) SELECT $1,t.id FROM annotation_tasks t JOIN part_media m ON m.id=t.media_id JOIN parts p ON p.id=m.part_id WHERE t.id=ANY($2::uuid[]) AND t.state='approved' AND m.approved_at IS NOT NULL AND m.dataset_rights AND p.state='published'",
+        "INSERT INTO dataset_items(dataset_id,task_id) SELECT $1,t.id FROM annotation_tasks t JOIN part_media m ON m.id=t.media_id JOIN parts p ON p.id=m.part_id WHERE t.id=ANY($2::uuid[]) AND t.state='approved' AND m.approved_at IS NOT NULL AND m.removed_at IS NULL AND m.dataset_rights AND p.state='published'",
         [row.id, v.tasks],
       );
       if (r.rowCount !== v.tasks.length)

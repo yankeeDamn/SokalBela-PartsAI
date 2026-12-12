@@ -42,7 +42,7 @@ export default async function ImageLibrary({
       `SELECT m.id,m.part_id,p.name,p.original_number,m.view_type,
         m.attribution,m.licence,m.approved_at IS NOT NULL AS approved,m.illustrative
         FROM part_media m JOIN parts p ON p.id=m.part_id
-        WHERE m.owner_org=$1 AND p.owner_org=$1
+        WHERE m.removed_at IS NULL AND m.owner_org=$1 AND p.owner_org=$1
         AND ($2='' OR strpos(lower(p.name),lower($2))>0
         OR strpos(lower(p.original_number),lower($2))>0)
         AND ($3='' OR ($3='approved' AND m.approved_at IS NOT NULL)

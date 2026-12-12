@@ -27,7 +27,7 @@ export async function GET(
           await pool().query(
             "SELECT m." +
               field +
-              " AS bytes FROM part_media m JOIN parts p ON p.id=m.part_id WHERE m.id=$1 AND m.approved_at IS NOT NULL AND p.state='published'",
+              " AS bytes FROM part_media m JOIN parts p ON p.id=m.part_id WHERE m.id=$1 AND m.approved_at IS NOT NULL AND m.removed_at IS NULL AND p.state='published'",
             [id],
           )
         ).rows[0];

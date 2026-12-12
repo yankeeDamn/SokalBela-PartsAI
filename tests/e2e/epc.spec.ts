@@ -862,13 +862,14 @@ test("private EPC links existing parts and rejects other workspaces", async ({
       await customer.close();
     }
     // New image evidence never changes the published part identity or mapping.
-    const imageUpload = (rights: string) =>
+    const imageUpload = (rights: string, replace?: string) =>
       admin.c.post("/api/media", {
         headers: {
           origin,
           "content-type": "image/png",
           "x-organization": org,
           "x-part": second.id,
+          ...(replace ? { "x-replace": replace } : {}),
           "x-view": "front",
           "x-source": "Disposable photograph fixture",
           "x-rights": rights,
@@ -925,6 +926,86 @@ test("private EPC links existing parts and rejects other workspaces", async ({
     } finally {
       await photoContext.close();
     }
+    const requestPath = "/api/v1/workspace/request-photo";
+    const decisionPath = "/api/v1/workspace/decide-photo";
+    const requestChange = async (operation: string) =>
+      (
+        await success(
+          admin.c,
+          requestPath,
+          { id: firstPhotoId, operation, reason: "Review fixture" },
+          org,
+        )
+      ).id;
+    const decide = (id: string, decision = "approve") =>
+      success(outsider.c, decisionPath, { id, decision }, otherOrg);
+    const publicPhoto = async (id: string) =>
+      (await outsider.c.get("/api/media/" + id)).status();
+    expect(
+      (
+        await post(
+          outsider.c,
+          requestPath,
+          { id: firstPhotoId, operation: "remove", reason: "Wrong tenant" },
+          otherOrg,
+        )
+      ).status(),
+    ).toBe(404);
+    const primary = await requestChange("primary");
+    expect(
+      (
+        await post(
+          admin.c,
+          decisionPath,
+          { id: primary, decision: "approve" },
+          org,
+        )
+      ).status(),
+    ).toBe(403);
+    await decide(primary);
+    expect(
+      (
+        await db.query("SELECT is_primary FROM part_media WHERE id=$1", [
+          firstPhotoId,
+        ])
+      ).rows[0].is_primary,
+    ).toBe(true);
+    await decide(await requestChange("remove"), "reject");
+    const removal = await requestChange("remove");
+    expect(await publicPhoto(firstPhotoId)).toBe(200);
+    await decide(removal);
+    expect(await publicPhoto(firstPhotoId)).toBe(404);
+    expect(
+      (
+        await outsider.c.get("/api/media/" + firstPhotoId + "?thumb=1")
+      ).status(),
+    ).toBe(404);
+    await decide(await requestChange("restore"));
+    expect(await publicPhoto(firstPhotoId)).toBe(200);
+    const replacement = await imageUpload(permission, firstPhotoId);
+    expect(replacement.status()).toBe(201);
+    const nextId = (await replacement.json()).id;
+    expect(
+      (await post(outsider.c, approvePath, { id: nextId }, otherOrg)).status(),
+    ).toBe(403);
+    expect(await publicPhoto(nextId)).toBe(404);
+    await decide(
+      (
+        await db.query("SELECT id FROM photo_changes WHERE replacement=$1", [
+          nextId,
+        ])
+      ).rows[0].id,
+    );
+    expect(await publicPhoto(nextId)).toBe(200);
+    expect(await publicPhoto(firstPhotoId)).toBe(404);
+    expect(
+      (
+        await db.query(
+          "SELECT count(*) FROM audit_logs WHERE subject=$1 AND action='approve-photo-remove'",
+          [firstPhotoId],
+        )
+      ).rows[0].count,
+    ).toBe("1");
     const privatePhoto = await imageUpload("Internal testing");
     expect(privatePhoto.status()).toBe(201);
     expect(

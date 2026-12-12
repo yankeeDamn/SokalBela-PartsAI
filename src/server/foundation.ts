@@ -130,8 +130,14 @@ export async function foundationSnapshot(ctx: Context) {
       "SELECT c.id,c.kind,c.label,c.value,c.public_source,c.approved_at,p.name,p.reviewer,p.state,c.contributor FROM part_claims c JOIN parts p ON p.id=c.part_id WHERE p.owner_org=$1 OR p.reviewer=$2 OR platform_access('catalogue') ORDER BY c.id LIMIT 100",
       [org, user],
     ),
+    photoChanges: await rows(
+      `SELECT c.*,p.name,p.original_number, photo_reviewer(p) AS reviewer,m.attribution,m.licence,n.attribution AS new_source,n.licence AS new_rights,n.quality_warning
+    FROM photo_changes c JOIN part_media m ON m.id=c.media_id JOIN parts p ON p.id=m.part_id LEFT JOIN part_media n ON n.id=c.replacement
+    WHERE m.owner_org=$1 OR photo_reviewer(p)=$2 ORDER BY c.decision IS NULL DESC,c.requested_at DESC LIMIT 100`,
+      [org, user],
+    ),
     media: await rows(
-      "SELECT m.id,m.part_id,m.view_type,m.attribution,m.licence,m.approved_at,m.dataset_rights,m.created_at,p.name,p.state,p.reviewer,m.contributor FROM part_media m JOIN parts p ON p.id=m.part_id WHERE m.owner_org=$1 OR p.reviewer=$2 OR platform_access('catalogue') ORDER BY m.created_at DESC LIMIT 100",
+      "SELECT m.id,m.part_id,m.view_type,m.attribution,m.licence,m.approved_at,m.dataset_rights,m.created_at,m.quality_warning,p.original_number,p.name,p.state,photo_reviewer(p) AS reviewer,m.contributor FROM part_media m JOIN parts p ON p.id=m.part_id WHERE (m.owner_org=$1 OR photo_reviewer(p)=$2 OR platform_access('catalogue')) AND m.removed_at IS NULL AND NOT EXISTS(SELECT 1 FROM photo_changes c WHERE c.replacement=m.id AND c.decision IS NULL) ORDER BY m.approved_at IS NULL DESC,m.created_at DESC LIMIT 100",
       [org, user],
     ),
     users: admin
