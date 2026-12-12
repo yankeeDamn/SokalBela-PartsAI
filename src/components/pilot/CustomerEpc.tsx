@@ -36,6 +36,10 @@ export function CustomerEpc({
   const [zoom, setZoom] = useState(100);
   const viewportRef = useRef<HTMLDivElement>(null);
   const inspectorRef = useRef<HTMLElement>(null);
+  const markerDialog = useRef<HTMLDialogElement>(null);
+  const [choices, setChoices] = useState<
+    { component: PublicComponent; position: number }[]
+  >([]);
   const [wide, setWide] = useState(false);
   const [q, setQ] = useState("");
   const [wearOnly, setWearOnly] = useState(false);
@@ -61,6 +65,13 @@ export function CustomerEpc({
       ),
   );
   const markers = visible.filter((i) => !onlySelected || i.item === selected);
+  function selectPosition(component: PublicComponent, position: number) {
+    setSelected(component.item);
+    setPointIndex(position);
+    setPhotoId("");
+    setShowCrop(preview || !component.media);
+  }
+
   function focusSelected() {
     setZoom(200);
     requestAnimationFrame(() => {
@@ -252,12 +263,40 @@ export function CustomerEpc({
                   }}
                   aria-label={"Item " + i.item + ": " + i.name}
                   aria-pressed={selected === i.item}
-                  onClick={() => {
-                    setSelected(i.item);
-                    setPointIndex(index);
-                    setPhotoId("");
-                    setShowCrop(preview || !i.media);
+                  data-position={index}
+                  onClick={(event) => {
+                    // Keyboard activation already identifies a specific marker.
+                    if (event.detail && markerDialog.current) {
+                      const hits = document
+                        .elementsFromPoint(event.clientX, event.clientY)
+                        .flatMap((element) => {
+                          if (
+                            !(element instanceof HTMLButtonElement) ||
+                            !element.classList.contains("epc-marker") ||
+                            !viewportRef.current?.contains(element)
+                          )
+                            return [];
+                          const component = markers.find(
+                            (entry) => entry.item === element.dataset.item,
+                          );
+                          return component
+                            ? [
+                                {
+                                  component,
+                                  position: Number(element.dataset.position),
+                                },
+                              ]
+                            : [];
+                        });
+                      if (hits.length > 1) {
+                        setChoices(hits);
+                        markerDialog.current.showModal();
+                        return;
+                      }
+                    }
+                    selectPosition(i, index);
                   }}
+                  data-item={i.item}
                 >
                   {i.item}
                 </button>
@@ -265,6 +304,35 @@ export function CustomerEpc({
             )}
           </div>
         </div>
+        <dialog
+          ref={markerDialog}
+          aria-label="Choose a component"
+          className="marker-choices"
+          onClose={() => setChoices([])}
+        >
+          <h3>Choose a component</h3>
+          {choices.map(({ component, position }) => (
+            <button
+              type="button"
+              className="button secondary"
+              key={component.item + ":" + position}
+              onClick={() => {
+                selectPosition(component, position);
+                markerDialog.current?.close();
+              }}
+            >
+              {component.item} · {component.name} · {component.number}
+              {component.points.length > 1 && " · Position " + (position + 1)}
+            </button>
+          ))}
+          <button
+            type="button"
+            className="text-link"
+            onClick={() => markerDialog.current?.close()}
+          >
+            Cancel
+          </button>
+        </dialog>
         <aside
           className="epc-inspector"
           aria-label="Selected component"
@@ -429,10 +497,7 @@ export function CustomerEpc({
             type="button"
             aria-pressed={selected === i.item}
             onClick={() => {
-              setSelected(i.item);
-              setPointIndex(0);
-              setPhotoId("");
-              setShowCrop(preview || !i.media);
+              selectPosition(i, 0);
               if (window.matchMedia("(max-width: 800px)").matches) {
                 inspectorRef.current?.scrollIntoView({ block: "nearest" });
               }
