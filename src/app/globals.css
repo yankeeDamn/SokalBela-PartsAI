@@ -1673,6 +1673,27 @@ figcaption {
   font-weight: bold;
   z-index: 2;
 }
+.marker-choices {
+  margin: auto;
+  width: min(28rem, 92vw);
+  max-height: 80dvh;
+  overflow: auto;
+  padding: 1rem;
+  border-radius: 14px;
+  background: var(--surface);
+  color: inherit;
+}
+.marker-choices::backdrop {
+  background: rgb(0 0 0 / 60%);
+}
+.marker-choices button {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  margin-top: 0.75rem;
+}
 .epc-marker.wear {
   border-color: #ea580c;
   background: #fff7ed;

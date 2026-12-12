@@ -785,6 +785,20 @@ test("private EPC links existing parts and rejects other workspaces", async ({
       await expect(page.getByText(hidden.name)).toHaveCount(0);
       await expect(page.getByText(placeholder.name)).toHaveCount(0);
       await expect(page.getByText("Private component note")).toHaveCount(0);
+      // Simulate coincident positions without changing the saved diagram.
+      const overlap = await page.addStyleTag({
+        content:
+          '.epc-marker[data-item="1"], .epc-marker[data-item="2"] {left:50% !important;top:50% !important;}',
+      });
+      await page.locator('.epc-marker[data-item="1"]').first().click();
+      const chooser = page.getByRole("dialog", { name: "Choose a component" });
+      await expect(chooser.getByText(/Fixture axle part/)).toBeVisible();
+      await chooser.getByRole("button", { name: new RegExp("^2 · ") }).click();
+      await expect(chooser).toBeHidden();
+      await expect(page.locator("aside.epc-inspector .part-number")).toHaveText(
+        second.number,
+      );
+      await overlap.evaluate((style) => style.parentNode?.removeChild(style));
       await page
         .getByRole("button", { name: "Item 2: " + second.name, exact: true })
         .click();
