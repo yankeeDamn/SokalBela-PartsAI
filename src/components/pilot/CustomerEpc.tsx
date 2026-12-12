@@ -1,5 +1,6 @@
 "use client";
 
+import { PhotoViewer } from "@/components/pilot/PhotoViewer";
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { SharePart } from "./SharePart";
@@ -347,7 +348,7 @@ export function CustomerEpc({
           {part.wear && <p>Wear and tear part (catalogue classification)</p>}
           {!preview && photo && (
             <figure className="epc-component-focus">
-              <a href={"/api/media/" + photo.id}>
+              <PhotoViewer src={"/api/media/" + photo.id} label={part.name}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={"/api/media/" + photo.id}
@@ -358,7 +359,7 @@ export function CustomerEpc({
                     objectFit: "contain",
                   }}
                 />
-              </a>
+              </PhotoViewer>
               <figcaption>
                 Approved {photo.illustrative ? "illustrative" : "technical"}{" "}
                 image · {photo.view_type}

@@ -1,3 +1,4 @@
+import { PhotoViewer } from "@/components/pilot/PhotoViewer";
 import { availabilityReport } from "@/modules/procurement/availability";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -186,7 +187,10 @@ export default async function Part({
         <div className="customer-image-grid">
           {p.media.map((m) => (
             <figure key={m.id}>
-              <a href={"/api/media/" + m.id} target="_blank" rel="noreferrer">
+              <PhotoViewer
+                src={"/api/media/" + m.id}
+                label={m.view_type + " · " + m.attribution}
+              >
                 <Image
                   unoptimized
                   src={"/api/media/" + m.id + "?thumb=1"}
@@ -195,7 +199,7 @@ export default async function Part({
                   width={300}
                   style={{ maxWidth: "100%", height: "auto" }}
                 />
-              </a>
+              </PhotoViewer>
               <figcaption>
                 {m.illustrative ? "Illustrative · " : ""}
                 {m.view_type} · {m.attribution} · {m.licence}

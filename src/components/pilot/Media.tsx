@@ -1,7 +1,20 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-export function Media({ org, part }: { org: string; part: string }) {
+import { PhotoPreview } from "./PhotoPreview";
+export function Media({
+  org,
+  part,
+  replace,
+  before,
+}: {
+  org: string;
+  part: string;
+  replace?: string;
+  before?: string;
+}) {
+  const [file, setFile] = useState<File>();
+  const [version, bump] = useState(0);
   const [msg, set] = useState("");
   const [busy, setBusy] = useState(false);
   const [camera, setCamera] = useState(false);
@@ -28,6 +41,7 @@ export function Media({ org, part }: { org: string; part: string }) {
             headers: {
               "x-organization": org,
               "x-part": part,
+              ...(replace ? { "x-replace": replace } : {}),
               "x-source": encodeURIComponent(String(f.get("source"))),
               "x-rights": encodeURIComponent(String(f.get("rights"))),
               "x-view": String(f.get("view")),
@@ -36,6 +50,7 @@ export function Media({ org, part }: { org: string; part: string }) {
           });
           if (!r.ok) throw Error((await r.json()).error);
           form.reset();
+          setFile(undefined);
           set("Image saved for review.");
           router.refresh();
         } catch (err) {
@@ -50,7 +65,10 @@ export function Media({ org, part }: { org: string; part: string }) {
           type="checkbox"
           checked={camera}
           disabled={busy}
-          onChange={(e) => setCamera(e.target.checked)}
+          onChange={(e) => {
+            setCamera(e.target.checked);
+            setFile(undefined);
+          }}
         />{" "}
         Use phone camera
       </label>
@@ -60,12 +78,23 @@ export function Media({ org, part }: { org: string; part: string }) {
           required
           type="file"
           name="file"
+          onChange={(e) => {
+            setFile(e.target.files?.[0]);
+            bump((v) => v + 1);
+            set("");
+          }}
           key={camera ? "camera" : "file"}
           capture={camera ? "environment" : undefined}
           disabled={busy}
           accept="image/png,image/jpeg,image/webp"
         />
       </label>
+      {file &&
+        (file.size > 5000000 ? (
+          <p role="alert">Choose an image up to 5 MB.</p>
+        ) : (
+          <PhotoPreview key={version} file={file} before={before} />
+        ))}
       <label>
         View
         <select name="view">
@@ -94,7 +123,7 @@ export function Media({ org, part }: { org: string; part: string }) {
         redistribution
       </label>
       <button className="button primary" disabled={busy}>
-        {busy ? "Uploading…" : "Add image"}
+        {busy ? "Uploading…" : replace ? "Submit replacement" : "Add image"}
       </button>
       <output>{msg}</output>
     </form>

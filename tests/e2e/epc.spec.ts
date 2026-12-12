@@ -911,6 +911,16 @@ test("private EPC links existing parts and rejects other workspaces", async ({
         "src",
         "/api/media/" + secondPhotoId,
       );
+      await page
+        .getByRole("button", { name: "Expand photo · " + second.name })
+        .click();
+      const viewer = page.getByRole("dialog", {
+        name: "Photo viewer · " + second.name,
+      });
+      await viewer.getByRole("button", { name: "Enlarge photo" }).click();
+      await expect(viewer).toContainText("150%");
+      await page.keyboard.press("Escape");
+      await expect(viewer).toBeHidden();
       await expect(page.getByLabel("Other approved images")).toBeVisible();
       await page.getByLabel("Other approved images").selectOption(firstPhotoId);
       await expect(page.getByRole("img", { name: photoName })).toHaveAttribute(

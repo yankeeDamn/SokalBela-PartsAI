@@ -1,5 +1,6 @@
 "use client";
 
+import { PhotoViewer } from "@/components/pilot/PhotoViewer";
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -79,14 +80,17 @@ export function EpcPartImages({
       <h3>Component photographs</h3>
       {photo && (
         <figure className="epc-component-focus">
-          <a href={"/api/media/" + photo.id + "?org=" + org}>
+          <PhotoViewer
+            src={"/api/media/" + photo.id + "?org=" + org}
+            label={item.name}
+          >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={"/api/media/" + photo.id + "?org=" + org}
               alt={"Component photograph: " + item.name}
               style={{ width: "100%", maxHeight: 240, objectFit: "contain" }}
             />
-          </a>
+          </PhotoViewer>
           <figcaption>
             {photo.approved ? "Approved" : "Pending independent review"} ·{" "}
             {photo.illustrative ? "Illustration" : "Technical image"} ·{" "}
