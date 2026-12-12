@@ -1,3 +1,4 @@
+import { availabilityReport } from "@/modules/procurement/availability";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { pool } from "@/server/db";
@@ -13,12 +14,14 @@ export default async function Suppliers({
   searchParams: Promise<{ region?: string; category?: string; part?: string }>;
 }) {
   const p = await searchParams;
-  const region = (p.region ?? "").slice(0, 160),
+  const region = (typeof p.region === "string" ? p.region : "")
+      .trim()
+      .slice(0, 160),
     category = (p.category ?? "").slice(0, 160);
   if (p.part && !uuid.safeParse(p.part).success) notFound();
   const part = p.part ? await details(p.part) : null;
   if (p.part && !part) notFound();
-  const rows = part
+  const results = part
     ? await exactSuppliers(part.id, region)
     : (
         await pool().query("SELECT * FROM supplier_directory($1,$2)", [
@@ -26,6 +29,8 @@ export default async function Suppliers({
           category,
         ])
       ).rows;
+  const report = results ? availabilityReport(results) : null;
+  const rows = report?.ordered ?? null;
   const quoteLink = (region: string) =>
     "/operations/?" +
     new URLSearchParams({ part: part!.id, region, section: "rfq" }) +
@@ -77,6 +82,17 @@ export default async function Suppliers({
         Availability is supplier-reported, not a stock guarantee. Exact
         quantities, prices and verification contacts are private.
       </p>
+      {rows && rows.length > 0 && (
+        <p>
+          <strong>{report?.summary}</strong>. Reports older than seven days need
+          confirmation.
+        </p>
+      )}
+      {part && region && rows && (
+        <Link className="text-link" href={"/suppliers/?part=" + part.id}>
+          Check this part across all regions
+        </Link>
+      )}
       {rows?.map((r, i) => (
         <article className="workspace-panel" key={i}>
           <h3>{r.supplier_name}</h3>

@@ -1,3 +1,4 @@
+import { availabilityReport } from "@/modules/procurement/availability";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
@@ -24,10 +25,12 @@ export default async function Part({
   if (!uuid.safeParse(id).success) notFound();
   const p = await details(id);
   if (!p) notFound();
-  const [suppliers, assemblies] = await Promise.all([
+  const [results, assemblies] = await Promise.all([
     exactSuppliers(id),
     relatedAssemblies(id),
   ]);
+  const report = results ? availabilityReport(results) : null;
+  const suppliers = report?.ordered ?? null;
   return (
     <main
       id="main"
@@ -125,6 +128,12 @@ export default async function Part({
         aria-label="Verified suppliers for this part"
       >
         <h2>Verified suppliers for this part</h2>
+        {suppliers && suppliers.length > 0 && (
+          <p>
+            <strong>{report?.summary}</strong>. Reports older than seven days
+            need confirmation.
+          </p>
+        )}
         {suppliers === null ? (
           <p>Exact-part supplier discovery is not available yet.</p>
         ) : suppliers.length === 0 ? (
