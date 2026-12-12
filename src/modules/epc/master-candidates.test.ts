@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { masterCandidates, suggestedCategory } from "./master-candidates";
+import {
+  masterCandidates,
+  sourceChecks,
+  suggestedCategory,
+} from "./master-candidates";
 import type { EpcItem } from "./schema";
 
 function item(item: string, number: string, name: string): EpcItem {
@@ -73,4 +77,21 @@ describe("EPC master candidates", () => {
     ).toBe("a");
     expect(suggestedCategory("Washer", [])).toBe("");
   });
+});
+
+it("keeps every conflicting reference together and separates unnumbered items from draft candidates", () => {
+  const checks = sourceChecks(
+    masterCandidates(
+      [
+        item("1", "0012", "Nut"),
+        item("2", "0012", "Washer"),
+        item("3", "", "Unknown"),
+        item("4", "A12", "Bolt"),
+      ],
+      [],
+      "org",
+    ),
+  );
+  expect(checks.map((x) => x.references)).toEqual([["1", "2"], ["3"]]);
+  expect(checks[1].guidance).toContain("unlinked");
 });
